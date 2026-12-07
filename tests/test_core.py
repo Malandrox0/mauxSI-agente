@@ -41,5 +41,22 @@ class T(unittest.TestCase):
     def test_sessao_modos(self):
         s = Session("operar", ContextMode.SHARED, linked_session_id="abc")
         self.assertEqual(s.context_mode.value, "shared")
+    def test_proprio_ambiente_no_android_nao_e_protegido(self):
+        """No Termux o HOME/TMPDIR ficam em /data/data/com.termux (mesmo prefixo dos apps)."""
+        from security import is_protected
+        saved = {k: os.environ.get(k) for k in ("HOME", "TMPDIR", "PREFIX")}
+        os.environ["HOME"] = "/data/data/com.termux/files/home"
+        os.environ["TMPDIR"] = "/data/data/com.termux/files/usr/tmp"
+        os.environ["PREFIX"] = "/data/data/com.termux/files/usr"
+        try:
+            self.assertFalse(is_protected("/data/data/com.termux/files/home/x.txt"))
+            self.assertFalse(is_protected("/data/data/com.termux/files/usr/tmp/t1.txt"))
+            self.assertTrue(is_protected("/data/data/com.outro.app/files/x"))
+            self.assertTrue(is_protected("/data/app/com.outro/base.apk"))
+            self.assertTrue(is_protected("/system/build.prop"))
+        finally:
+            for k, v in saved.items():
+                if v is None: os.environ.pop(k, None)
+                else: os.environ[k] = v
 
 if __name__ == "__main__": unittest.main()
