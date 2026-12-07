@@ -1,4 +1,4 @@
-# Windows Runtime — Integração com Agent Core (PC-002)
+# Windows Runtime — Integração com Agent Core (PC-002 + PC-003)
 
 ## 1. Objetivo
 
@@ -65,6 +65,10 @@ Nenhum contrato compartilhado foi alterado.
 O adaptador usa `packages/tools.ToolRegistry` e `packages/security.PolicyEngine`
 sem reimplementá-los. O caminho de importação de `packages` é ajustado localmente
 pelo adaptador porque o repositório não possui um pacote `packages/__init__.py`.
+
+A PC-003 alterou apenas a implementação interna da verificação de caminhos do
+`PolicyEngine`. A API pública (`PolicyEngine(level, custom)` e `evaluate(spec, call)`)
+e o contrato `PolicyDecision` permanecem iguais.
 
 ## 4. Ferramenta `describe_capabilities`
 
@@ -174,6 +178,21 @@ retorna `DENY`. O teste garante que o runtime **não** é chamado e que
 Mesmo com `Risk.READ`, um `ToolCall` com `args={"path": "C:\\Windows\\System32\\..."}`
 é negado antes da execução pelo `PolicyEngine`. O runtime não é chamado.
 
+A partir da PC-003, a verificação:
+
+- compara caminhos por componentes (`commonpath`), não por `startswith`;
+- no Windows, ignora maiúsculas/minúsculas e aceita `/` e `\`;
+- bloqueia exatamente as raízes `BLOCKED_PREFIXES` preservadas pelo projeto;
+- não bloqueia `C:\WindowsApps`, `C:\WindowsBackup`, `/system_backup` ou
+  `/data/application`;
+- normaliza `.` e `..` de forma controlada;
+- trata `\\?\`, `//` repetido, variável não resolvida e caminho relativo à unidade
+  Windows como ambíguos e nega;
+- inspeciona também argumentos alternativos (`target`, `destino`, listas e dicionários);
+- não bloqueia caminho vazio, argumento ausente, `None` ou ferramenta sem caminho;
+- nega argumento `path` de tipo inválido;
+- continua valendo em `Autonomy.TOTAL` e antes da categoria em `PERSONALIZADO`.
+
 ### Capacidade não é permissão
 
 Testes ponta a ponta registram:
@@ -201,6 +220,19 @@ Fluxo testado:
 Testes adicionais cobrem cache do relatório, falha do runtime, argumento inválido,
 id inexistente e serialização JSON.
 
+A PC-003 acrescentou verificação da **quantidade real de chamadas**:
+
+- ALLOW: runtime chamado exatamente 1 vez;
+- DENY: runtime chamado 0 vezes;
+- ASK aprovado: `approver` chamado 1 vez e runtime 1 vez;
+- ASK negado: `approver` chamado 1 vez e runtime 0 vezes;
+- caminho protegido: runtime 0 vezes;
+- argumento de caminho inválido: runtime 0 vezes;
+- argumento alternativo protegido: runtime 0 vezes.
+
+Arquivos: `tests/pc/test_integration.py`, `tests/pc/test_policy_paths.py` e
+`tests/pc/test_path_preservation.py`.
+
 ## 7. Limitações
 
 - O cache do relatório é em memória e vive enquanto o provider existir.
@@ -209,12 +241,21 @@ id inexistente e serialização JSON.
 - O adaptador ajusta `sys.path` para importar os pacotes compartilhados; uma
   evolução futura pode tornar `packages` um pacote instalável.
 - O relatório reflete o momento da descoberta/cache; não é monitoramento contínuo.
+- A verificação do Policy Engine é textual. Ela normaliza `.`/`..`, prefixos
+  estendidos e separadores, mas não consulta o sistema de arquivos. Formas como
+  nomes 8.3 (`WINDOW~1`), pontos/espaços finais ou links reais não são resolvidas
+  nessa camada; a proteção física de escrita continua sendo do
+  `PathSafetyChecker`, que usa `lstat`/`realpath`.
+- Assim como na PC-002, a revalidação de caminho reduz mas não elimina a janela
+  TOCTOU.
 
 ## 8. Comandos de validação
 
 ```bash
 python tests/test_core.py -v
 python -m unittest discover -s tests/pc -v
-python -m compileall -q runtimes tests/pc
+python -m unittest discover -s tests/pc -p "test_path_preservation.py" -v
+python -m unittest discover -s tests/pc -p "test_policy_paths.py" -v
+python -m compileall -q packages runtimes tests
 python -m runtimes.desktop.cli --format json --no-version-probes
 ```

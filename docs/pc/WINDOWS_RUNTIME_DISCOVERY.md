@@ -1,4 +1,4 @@
-# Windows Runtime — Descoberta de capacidades (PC-001 + PC-002)
+# Windows Runtime — Descoberta de capacidades (PC-001 + PC-002 + PC-003)
 
 ## 1. Objetivo
 
@@ -11,6 +11,8 @@ estruturado, serializável e legível.
 autorizado a usá-lo. A autorização continua sendo do Policy Engine.
 
 A PC-002 adicionou hardening de caminhos e a ferramenta `describe_capabilities`.
+A PC-003 corrigiu a preservação do caminho original no fluxo real de inicialização
+e tornou a proteção de caminhos do Policy Engine component-aware.
 
 ## 2. Arquitetura do módulo
 
@@ -48,7 +50,8 @@ Responsabilidades separadas:
 6. Interface Python: `runtimes.desktop`.
 7. Integração com Agent Core: `integration.py`.
 8. Interface CLI: `python -m runtimes.desktop.cli`.
-9. Testes: `tests/pc/test_discovery.py`, `test_hardening.py`, `test_integration.py`.
+9. Testes: `tests/pc/test_discovery.py`, `test_hardening.py`, `test_integration.py`,
+   `test_path_preservation.py` e `test_policy_paths.py`.
 
 ## 3. Modelo de capacidade
 
@@ -154,14 +157,14 @@ e garante que nenhuma sondagem externa seja executada.
 | `workspace.readable` | Possibilidade de leitura no workspace |
 | `workspace.writable` | Escrita segura com arquivo temporário próprio |
 
-## 7. Hardening de caminhos (PC-002)
+## 7. Hardening de caminhos (PC-002 + PC-003)
 
 `workspace.writable` não usa mais comparação textual de prefixos. O novo
 `PathSafetyChecker` faz:
 
 1. Expansão de `~` e variáveis de ambiente.
 2. Detecção de variáveis não resolvidas (retorna `unknown`).
-3. Normalização de caminhos relativos contra o `cwd` do contexto.
+3. Resolução de caminhos relativos contra o `cwd` do contexto, sem colapsar `..`.
 4. Normalização absoluta e comparação de componentes com `ntpath`/`posixpath`.
 5. Verificação de diretórios protegidos com `commonpath`, não `startswith`.
    - `C:\Windows` bloqueia `C:\Windows\System32`.
@@ -189,6 +192,39 @@ e garante que nenhuma sondagem externa seja executada.
 Limitação honesta: a revalidação reduz a janela TOCTOU, mas não elimina a
 possibilidade de corrida em sistemas de arquivos externos. O runtime não promete
 atomicidade impossível; quando não consegue comprovar a condição, retorna `unknown`.
+
+### 7.1 Preservação do caminho original (PC-003)
+
+A PC-002 ainda normalizava o workspace cedo demais: `_resolve_workspace()` chamava
+`os.path.abspath()`, que colapsa `link\..` para o diretório pai. Com isso, o
+`PathSafetyChecker` recebia um caminho já limpo e nunca inspecionava o componente
+`link`. O teste antigo de `link\..` só funcionava porque injetava o contexto
+manualmente.
+
+A partir da PC-003, `ProbeContext` carrega três valores distintos:
+
+| Campo | Conteúdo |
+|---|---|
+| `workspace_original` | valor exato recebido pelo Runtime (ou `MAUXSI_WORKSPACE`) |
+| `workspace_expanded` | resultado de `~` e variáveis de ambiente |
+| `workspace_candidate` | caminho absoluto obtido com `join(cwd, ...)`, **sem** `normpath` |
+
+Regras aplicadas:
+
+1. Nenhum `abspath`, `normpath` ou equivalente é aplicado antes da inspeção.
+2. Caminhos relativos são resolvidos contra o `cwd` registrado no contexto.
+3. O `PathSafetyChecker` recebe `workspace_original` (via `workspace_input`).
+4. As operações reais de `exists`, `is_dir`, `is_symlink`, leitura e escrita usam
+   `workspace_candidate` (via `workspace_path`), que ainda contém `..`.
+5. Variável de ambiente não resolvida retorna `unknown` antes de qualquer escrita.
+6. O relatório expõe os três valores em `system.environment` e em
+   `workspace.writable.evidence`.
+7. A revalidação antes da escrita verifica o mesmo caminho original, não uma
+   versão normalizada.
+
+Assim, `C:\tmp\link\..` mantém o componente `link` na inspeção. Se `link` for
+junction, symlink ou reparse point, o resultado é `unknown` e nenhum arquivo é
+criado, mesmo que o caminho normalizado final seja um diretório seguro.
 
 ## 8. Sondagens externas
 
@@ -280,10 +316,11 @@ python tests/test_core.py -v
 python -m unittest discover -s tests/pc -v
 ```
 
-Os testes usam `ProbeContext` injetado e funções `lstat`/`realpath` simuladas,
-portanto funcionam em Windows, Linux ou macOS. Há um teste de integração condicional
-(`skipUnless(platform.system() == "Windows")`) que executa a descoberta real com
-`probe_versions=False` em um diretório temporário.
+Os testes simulados usam `ProbeContext` injetado e funções `lstat`/`realpath`
+simuladas, portanto funcionam em Windows, Linux ou macOS. Os testes da PC-003 usam
+o fluxo real (`default_context()` → `discover_capabilities()` →
+`WindowsRuntimeDiscovery`) com diretórios temporários, junctions reais no Windows e
+skip condicional quando o recurso não está disponível.
 
 Cobertura PC-002:
 
@@ -307,7 +344,38 @@ Cobertura PC-002:
 - fluxo ponta a ponta;
 - capacidade disponível não autoriza `EXECUTE` nem `WRITE`.
 
+Cobertura PC-003 (`tests/pc/test_path_preservation.py`):
+
+- `default_context()` preserva original, expandido e candidato sem normalizar;
+- caminho relativo resolvido pelo `cwd` sem colapsar `..`;
+- link seguido de `..` usando junction real, com prova de que o componente do link
+  foi inspecionado antes de qualquer normalização;
+- junction em componente intermediário;
+- junction apontando para diretório protegido;
+- variável de ambiente resolvida e não resolvida no fluxo real;
+- separadores alternativos no Windows;
+- caminho protegido com variação de maiúsculas no fluxo real;
+- componentes inexistentes;
+- workspace alterado entre verificação e escrita (TOCTOU) no fluxo real;
+- nenhum arquivo `.mauxsi-probe-*` permanece após os testes.
+
+Cobertura PC-003 do Policy Engine (`tests/pc/test_policy_paths.py`):
+
+- caminhos protegidos Windows sem depender de maiúsculas ou separador;
+- caminhos semelhantes que não são descendentes (`WindowsApps`, `system_backup`,
+  `data/application`);
+- proteção POSIX e sensibilidade a maiúsculas;
+- componentes `.` e `..`;
+- caminho relativo POSIX conservador e caminho relativo à unidade Windows ambíguo;
+- prefixo estendido `\\?\` e barras POSIX repetidas;
+- caminho vazio, argumento ausente, `None` e tipo inválido;
+- argumentos alternativos (`target`, `destino`, `opcoes`, listas);
+- autonomia `TOTAL`, `PERSONALIZADO` e risco `READ`/`WRITE`/`EXECUTE`/`DESTRUCTIVE`.
+
 ## 12. Limites e próximas etapas
+
+A PC-003 não adicionou novas capacidades: ela corrige a validação de caminhos e a
+integração existente.
 
 Não implementado nesta missão:
 
@@ -326,5 +394,7 @@ Próximas etapas recomendadas:
 4. Evoluir os contratos compartilhados somente por proposta em
    `docs/contract-changes/`, se necessário.
 
-Nenhuma alteração em `packages/contracts`, `packages/agent_core`, Policy Engine,
-equipe Cell, `README.md` global ou `ROADMAP_CELL.md` foi necessária.
+Nenhuma alteração em `packages/contracts`, `packages/agent_core`, equipe Cell,
+`README.md` global ou `ROADMAP_CELL.md` foi necessária. O Policy Engine compartilhado
+foi corrigido internamente, preservando API e comportamento de autorização; os
+detalhes estão em `docs/pc/WINDOWS_RUNTIME_SECURITY_REVIEW.md`.
