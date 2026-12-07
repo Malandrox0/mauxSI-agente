@@ -44,18 +44,25 @@
         <aside class="status" aria-labelledby="status-title">
           <h2 id="status-title">Status</h2>
           <p id="status-text" class="muted">
-            Núcleo Python não conectado neste esqueleto.
+            Núcleo Python não conectado.
           </p>
           <button type="button" id="check-connection" class="primary">
             Verificar conexão
           </button>
+          <button type="button" id="list-tools" class="secondary">
+            Listar ferramentas
+          </button>
+          <button type="button" id="describe-capabilities" class="secondary">
+            Consultar capacidades
+          </button>
+          <pre id="output" class="output" aria-live="polite"></pre>
           <dl class="facts">
             <dt>Interface</dt>
             <dd>Tauri 2 + TypeScript (P9.1)</dd>
             <dt>Núcleo</dt>
             <dd>Python — composition root (A-02)</dd>
             <dt>Ponte</dt>
-            <dd>Pendente (P9.8)</dd>
+            <dd>REST local com token (P9.8)</dd>
           </dl>
         </aside>
       </main>

@@ -1,36 +1,69 @@
-# mauxSI desktop — UI (P9.1)
+# mauxSI desktop — UI (P9.1 + P9.8a)
 
-Esqueleto da interface do `mauxSI.exe`, conforme `docs/ROADMAP_PC.md` (P9.1).
-Esta fase entrega **apenas a estrutura** Tauri 2 + TypeScript, sem lógica de
-agente e sem executar ferramentas.
+Esqueleto da interface do `mauxSI.exe` (Tauri 2 + TypeScript) e ponte REST local
+com o composition root Python.
 
 ## O que existe
 
 - `index.html` com os ambientes **Chat** e **Operar** (abas estáticas).
-- Painel de **Status** com o botão "Verificar conexão" (ainda sem ponte real).
-- `src/lib/bridge.ts` com o contrato tipado da futura ponte com o núcleo Python.
-- `src-tauri/` com o esqueleto Rust/Tauri 2 e a capability mínima `core:default`.
-- O composition root Python (A-02) fica em `apps/desktop/composition.py` e é
-  exercised por `python -m apps.desktop ...`.
+- Painel de **Status** com:
+  - “Verificar conexão” (health da ponte);
+  - “Listar ferramentas” (metadados READ do registry);
+  - “Consultar capacidades” (executa `describe_capabilities` pelo AgentCore).
+- `src/lib/bridge.ts` com o cliente HTTP tipado e a resolução da ponte.
+- `src-tauri/` com o esqueleto Rust/Tauri 2, capability mínima `core:default`
+  e o comando `bridge_config` (lê `MAUXSI_BRIDGE_URL`/`MAUXSI_BRIDGE_TOKEN`).
+- Ponte Python em `apps/desktop/bridge.py` (loopback, token, corpo limitado).
 
 ## O que NÃO existe nesta fase
 
-- Conversa real, histórico, memória, modelos (P9.4–P9.7).
-- Ponte UI ↔ núcleo Python (REST/WebSocket) — P9.8.
+- Conversa real com modelo, histórico, memória, seleção de modelos
+  (P9.4–P9.7).
+- Início automático da ponte como sidecar e injeção de token pelo shell
+  (P9.8b).
 - Workspace autônomo, terminal, aprovações (P10).
 - Ícones, instalador e assinatura (P13).
 - CSP definitiva e hardening de produção (P11/P13).
 
-## Como rodar (quando a toolchain estiver completa)
+## Como rodar (desenvolvimento, sem Tauri)
 
-```bash
+Terminal 1 — núcleo + ponte:
+
+```powershell
+python -m apps.desktop.bridge `
+  --workspace C:\caminho\do\workspace `
+  --audit C:\caminho\fora\do\workspace\audit.jsonl `
+  --port 8765 `
+  --token dev-token-com-16-ou-mais-caracteres `
+  --print-token
+```
+
+Terminal 2 — UI:
+
+```powershell
+cd apps/desktop/ui
+npm install
+$env:VITE_MAUXSI_BRIDGE_URL="http://127.0.0.1:8765"
+$env:VITE_MAUXSI_BRIDGE_TOKEN="dev-token-com-16-ou-mais-caracteres"
+npm run dev
+```
+
+Abra `http://localhost:1420`. Os três botões do painel chamam a ponte real; toda
+execução passa por `AgentCore`/`PolicyEngine` e grava auditoria.
+
+## Como rodar (Tauri, quando Rust/MSVC estiverem instalados)
+
+```powershell
+$env:MAUXSI_BRIDGE_URL="http://127.0.0.1:8765"
+$env:MAUXSI_BRIDGE_TOKEN="dev-token-com-16-ou-mais-caracteres"
 cd apps/desktop/ui
 npm install
 npm run tauri dev
 ```
 
-A ponte real ainda é `null`; o botão "Verificar conexão" apenas informa que a
-integração entra na P9.8. Nenhum comando é executado.
+A UI chama o comando `bridge_config` e obtém URL/token sem embuti-los no bundle.
+Em produção (P9.8b), o shell deve iniciar a ponte como sidecar e gerar o token
+por sessão.
 
 ## Estado verificado no Windows real (2026-12-07)
 
@@ -43,14 +76,21 @@ integração entra na P9.8. Nenhum comando é executado.
 | Rust / cargo | **ausente** |
 | Python | 3.14.7 |
 
-Por falta de Rust/cargo, **não** foram executados `npm install`, `npm run build`
-nem `npm run tauri dev`. O esqueleto é estrutural e deve ser validado quando a
-toolchain Rust estiver instalada. O Python e o composition root foram validados
-separadamente.
+- `npm install` executado com sucesso (18 pacotes; `esbuild` aprovado e
+  reconstruído).
+- `npm run build` executado com sucesso (`tsc` + `vite build`).
+- Fluxo real validado no navegador (Vite + ponte Python): “Conectado ✓”,
+  “Listar ferramentas” e “Consultar capacidades” com dados reais do runtime.
+- A ponte Python foi testada no Windows real (14 testes).
+- `npm run tauri dev` / build do `.exe` **não** foram validados porque
+  Rust/cargo não estão instalados e não há admin para instalar MSVC.
+- Os JSONs de configuração foram validados por parser.
 
 ## Segurança
 
-- A UI não executa comandos, não acessa arquivos e não cria processos.
-- A capability padrão é `core:default`; permissões adicionais exigem revisão.
-- A ponte futura deve passar pelo `AgentCore`/`PolicyEngine` e pela auditoria,
-  nunca chamar callables do registry diretamente.
+- Bind exclusivo em `127.0.0.1`; sem exposição na rede.
+- Token obrigatório em `/tools` e `/run`, comparação em tempo constante.
+- `/health` é público e retorna apenas o nome do serviço.
+- Corpo limitado a 64 KB, `Connection: close`, erros sem stack trace.
+- Origens permitidas: Vite (`localhost:1420`) e o shell Tauri.
+- A UI não recebe callables; a execução sempre passa pelo `AgentCore`.

@@ -33,6 +33,7 @@ foram medidos na máquina real; nada foi presumido.
 | npm | 11.19.0 | `npm --version` |
 | Rust (`rustc`) | **ausente** | `rustc --version` falhou |
 | Cargo (`cargo`) | **ausente** | `cargo --version` falhou |
+| MSVC Build Tools | **ausente** | `vswhere`/`cl.exe`/`link.exe` não encontrados |
 | Tauri CLI | 2.13.0 | `npx @tauri-apps/cli --version` |
 | WebView2 Runtime | 158.0.4370.61 | registro `EdgeUpdate\Clients` |
 
@@ -50,16 +51,20 @@ foram medidos na máquina real; nada foi presumido.
 
 ## 4. Bloqueio conhecido
 
-O esqueleto Tauri 2 (P9.1) foi criado, mas **não foi compilado** porque
-`rustc`/`cargo` não estão instalados. Até a instalação da toolchain Rust, os
-comandos `npm run build` e `npm run tauri dev` não podem ser validados.
+O esqueleto Tauri 2 (P9.1) e a UI já **compilam** com `npm install` e
+`npm run build` (Vite/TypeScript). O que ainda **não** foi validado é o lado
+Rust/Tauri (`npm run tauri dev` e `npm run tauri build`), porque `rustc`/`cargo`
+e o MSVC Build Tools não estão instalados e não há admin nesta sessão para
+aprovar o UAC da instalação.
 
-O núcleo Python e o composition root (A-02) **foram** validados no Windows real,
-independentemente do Tauri:
+O núcleo Python, o composition root (A-02) e a ponte REST local (P9.8a) **foram**
+validados no Windows real, independentemente do Tauri:
 
 ```bash
 python -m unittest tests.pc.test_composition_root -v
+python -m unittest tests.pc.test_desktop_bridge -v
 python -m apps.desktop --workspace <workspace> --audit <audit> --json
+python -m apps.desktop.bridge --workspace <workspace> --audit <audit> --port 8765 --print-token
 ```
 
 ## 5. Comandos de build e teste registrados
@@ -73,13 +78,26 @@ python -m compileall -q packages runtimes apps tests
 python -m apps.desktop --workspace <workspace> --audit <audit> --json
 ```
 
-### Interface Tauri (não validada — Rust ausente)
+### Interface Vite/TypeScript (validada)
 
 ```bash
 cd apps/desktop/ui
 npm install
 npm run build
+npm run dev -- --host 127.0.0.1
+```
+
+- `npm install`: 18 pacotes; `esbuild` aprovado/reconstruído.
+- `npm run build`: `tsc && vite build` OK.
+- Fluxo Vite + ponte Python validado no navegador: health, `/tools` e
+  `describe_capabilities` com dados reais.
+
+### Interface Tauri (não validada — Rust/MSVC ausentes)
+
+```bash
+cd apps/desktop/ui
 npm run tauri dev
+npm run tauri build
 ```
 
 ## 6. Observações

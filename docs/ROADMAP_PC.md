@@ -1104,7 +1104,7 @@ Status resumido em **2026-12-07** (branch `pc/app-desktop-composition`, base
 | P4–P6 | não iniciadas |
 | P7 — Agent Core | parcial: `AgentCore` + composition root; falta planejador/pausa/cancelamento |
 | P8 — MCP/Skills | não iniciada |
-| P9 — app desktop | parcial: **P9.1 concluída** (esqueleto Tauri); P9.2–P9.8 pendentes |
+| P9 — app desktop | parcial: **P9.1** (esqueleto Tauri) e **P9.8a** (ponte REST local validada); P9.2–P9.7 e P9.8b pendentes |
 | P10 — Operar | não iniciada |
 | P11 — segurança/qualidade | parcial: hardening PC-004.3.1; faltam evals/emergência |
 | P12 — Android | não iniciada |
@@ -1116,10 +1116,14 @@ Entregas recentes:
   `require_audit=True`, workspace dedicado, auditoria fora do workspace e apenas
   ferramentas READ (`describe_capabilities`, `read_file`).
 - **P9.1:** esqueleto Tauri 2 + TypeScript em `apps/desktop/ui`, com Chat/Operar
-  estáticos e ponte com o núcleo pendente (P9.8).
+  estáticos.
+- **P9.8a:** ponte REST local (`apps/desktop/bridge.py`) em `127.0.0.1`, com token
+  obrigatório, CORS allowlist, corpo limitado e execução sempre via
+  `DesktopApplication.run_tool`; UI ligada e validada no navegador real
+  (health, ferramentas READ e `describe_capabilities`).
 - **P0.6:** perfil do dispositivo e comandos de build/teste registrados.
 
-O `mauxSI.exe` **não** é considerado pronto. Ele depende de P9 (incluindo a
-ponte UI ↔ núcleo), P13 e das validações de P11. A ausência de Rust/cargo
-bloqueia o build Tauri até a toolchain ser instalada.
+O `mauxSI.exe` **não** é considerado pronto. Ele depende de P9 (P9.2–P9.7 e
+P9.8b), P13 e das validações de P11. A ausência de Rust/cargo e do MSVC bloqueia
+o build Tauri até a toolchain ser instalada com admin no PC.
 

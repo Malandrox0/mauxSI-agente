@@ -29,7 +29,7 @@ feito, como e com quais ferramentas fica em `docs/pc/EXECUCAO_PC.md`.
 | P6 — Provedores externos / router | **Não iniciada** | — | Adaptadores, credenciais, fallback, custo |
 | P7 — Agent Core e tarefas | **Parcial** | `AgentCore` com política, auditoria, revalidação; composition root A-02 | Planejador, limites de passos, pausa/cancelamento/retomada, ciclo completo |
 | P8 — MCP e Skills | **Não iniciada** | — | Client/Server MCP e carregador de Skills |
-| P9 — Aplicativo desktop | **Parcial** | P9.1: `apps/desktop/ui` (Tauri 2 + TS) e composition root Python | P9.2–P9.8 (inicialização, Chat, histórico, modelos, Skills, ponte com o núcleo) |
+| P9 — Aplicativo desktop | **Parcial** | P9.1: `apps/desktop/ui` (Tauri 2 + TS); P9.8a: ponte REST local com token sobre `DesktopApplication.run_tool` | P9.2–P9.7, P9.8b (sidecar/token por sessão) e build Tauri |
 | P10 — Operar/Workspace | **Não iniciada** | — | Tudo |
 | P11 — Segurança/autonomia/qualidade | **Parcial** | PC-004.3/PC-004.3.1: policy, paths, hard links, auditoria encadeada, 321 testes | Prompt injection, evals, recuperação, recursos, parada de emergência |
 | P12 — Sincronização Android | **Não iniciada** | — | Pareamento, canal seguro, sync |
@@ -47,6 +47,9 @@ feito, como e com quais ferramentas fica em `docs/pc/EXECUCAO_PC.md`.
 - **Composition root (A-02)** em `apps/desktop/composition.py`, com auditoria
   obrigatória e apenas ferramentas READ.
 - **Esqueleto do app (P9.1)** em `apps/desktop/ui`, sem execução de ferramentas.
+- **Ponte UI ↔ núcleo (P9.8a)** em `apps/desktop/bridge.py`, loopback com token
+  obrigatório, CORS allowlist, corpo limitado e execução sempre via
+  `DesktopApplication.run_tool`. Validada com Vite + navegador real.
 
 ## 3. Próximas missões recomendadas
 
@@ -54,15 +57,16 @@ A ordem abaixo respeita dependências técnicas e evita expor operações de ris
 antes de existir aprovação, auditoria e isolamento mínimos.
 
 1. **P0.2/P0.3 — instalar e validar a toolchain Tauri**
-   - Instalar Rust/cargo e validar `npm install`, `npm run build` e
-     `npm run tauri dev`.
+   - Instalar Rust/cargo e o MSVC Build Tools (exige admin/UAC no PC).
+   - `npm install` e `npm run build` já foram validados; falta
+     `npm run tauri dev` e `npm run tauri build`.
    - Sem essa missão, o `mauxSI.exe` não pode ser gerado.
 
-2. **P9.8 — ponte UI ↔ núcleo Python**
-   - Definir transporte local (REST/WebSocket) em loopback, com token, timeout,
-     limite de corpo e autorização.
-   - A ponte deve chamar `DesktopApplication.run_tool`, nunca o registry direto.
-   - Registrar decisões e testes de Path/PATH adulterado.
+2. **P9.8b — produção da ponte (sidecar + token por sessão)**
+   - P9.8a já entrega a ponte REST em loopback com token, CORS, limite de corpo
+     e execução via `DesktopApplication.run_tool`, validada no navegador real.
+   - Falta o shell Tauri iniciar a ponte como sidecar, gerar o token por sessão e
+     injetá-lo na UI; depois CSP/hardening de produção (P11/P13).
 
 3. **P9.2–P9.7 — Chat funcional**
    - Inicialização/encerramento controlados, interface principal, Chat,

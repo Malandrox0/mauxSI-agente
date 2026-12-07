@@ -157,6 +157,68 @@ Convenção de entrada:
 
 ---
 
+## 2026-12-07 — P9.8a: ponte UI ↔ núcleo (REST local)
+
+- **Objetivo:** ligar a UI do `mauxSI.exe` ao composition root Python por uma
+  ponte local segura, sem expor callables e sem permitir execução fora do
+  `AgentCore`/`PolicyEngine`/auditoria.
+- **Branch/commit:** `pc/app-desktop-composition` (base `36e1496`).
+- **O que foi feito:**
+  - `apps/desktop/bridge.py`: servidor REST em `127.0.0.1`, rotas `/health`
+    (pública), `/tools` e `/run` (token obrigatório), CORS com allowlist, corpo
+    limitado a 64 KB, `Connection: close`, erros genéricos e chamadas
+    serializadas no núcleo.
+  - `/run` valida `name`/`args`/`task_id` e chama exclusivamente
+    `DesktopApplication.run_tool`; ferramenta desconhecida é negada sem quebrar
+    o servidor.
+  - `apps/desktop/__init__.py`: exposição preguiçosa da ponte (`__getattr__`)
+    para evitar o aviso do `runpy` em `python -m apps.desktop.bridge`.
+  - CLI `python -m apps.desktop.bridge` com `--workspace`, `--audit`,
+    `--autonomy`, `--port`, `--token`, `--print-token`.
+  - UI: `src/lib/bridge.ts` (cliente HTTP tipado e resolução da ponte por
+    `window.__MAUXSI_BRIDGE__`, variáveis Vite ou comando Tauri
+    `bridge_config`); `src/main.ts` (conexão, ferramentas e capacidades);
+    `index.html`/`styles.css` com os novos controles e saída.
+  - `src-tauri/src/lib.rs`: comando `bridge_config` lê
+    `MAUXSI_BRIDGE_URL`/`MAUXSI_BRIDGE_TOKEN` sem embutir segredo no bundle.
+  - README da UI atualizado com os dois modos (Vite e Tauri) e o estado real.
+- **Como (ferramentas/comandos):**
+  - Windows 11 real, Python 3.14.7, Node 24.21.0, npm 11.19.0, PowerShell.
+  - `python -m unittest tests.pc.test_desktop_bridge -v` → **14/14 OK**.
+  - `npm install --no-audit --no-fund` → 18 pacotes; `esbuild` aprovado e
+    reconstruído (`npm install-scripts approve esbuild`, `npm rebuild esbuild`).
+  - `npm run build` (`tsc && vite build`) → **OK**.
+  - Ponte real em `127.0.0.1:8765` + Vite em `1420`; navegador in-app validou
+    “Conectado ✓ — mauxsi-desktop-bridge”, a lista READ
+    (`describe_capabilities`, `read_file`) e o JSON real de
+    `describe_capabilities`. Auditoria verificada (`verify_audit`) com registros
+    gravados fora do workspace.
+- **Arquivos criados:**
+  - `apps/desktop/bridge.py`
+  - `tests/pc/test_desktop_bridge.py`
+  - `apps/desktop/ui/src/vite-env.d.ts`
+  - `apps/desktop/ui/package-lock.json`
+- **Arquivos alterados:**
+  - `apps/desktop/__init__.py`
+  - `apps/desktop/ui/src/lib/bridge.ts`
+  - `apps/desktop/ui/src/main.ts`
+  - `apps/desktop/ui/index.html`
+  - `apps/desktop/ui/src/styles.css`
+  - `apps/desktop/ui/src-tauri/src/lib.rs`
+  - `apps/desktop/ui/README.md`
+  - `apps/desktop/ui/package.json`
+- **Resultados/evidências:** suíte PC em **351/351** (337 anteriores + 14 da
+  ponte); `tests/test_core.py` 8/8; `compileall` OK; UI compilada e fluxo
+  completo validado no navegador com o runtime real.
+- **Limitações:** a ponte ainda é iniciada manualmente; não há sidecar nem token
+  por sessão gerado pelo shell (P9.8b); sem TLS (loopback); sem streaming;
+  `npm run tauri dev`/build do `.exe` continuam bloqueados por Rust/MSVC
+  ausentes e ausência de admin para instalar a toolchain.
+- **Próximo:** P9.8b (sidecar + token por sessão + injeção no shell) e, quando a
+  toolchain estiver instalada, `npm run tauri dev`/`npm run tauri build`.
+
+---
+
 ## Próximas atualizações obrigatórias
 
 Ao concluir qualquer missão, acrescentar uma entrada com:
