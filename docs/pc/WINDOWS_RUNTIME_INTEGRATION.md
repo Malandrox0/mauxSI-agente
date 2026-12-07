@@ -84,8 +84,9 @@ CAPABILITY_TOOL_SPEC = ToolSpec(
     name="describe_capabilities",
     category="diagnostico",
     description=(
-        "Descreve as capacidades detectadas pelo Windows Runtime. "
-        "Somente leitura; nao executa comandos nem altera o sistema."
+        "Descreve as capacidades detectadas pelo Windows Runtime usando "
+        "descoberta passiva. Nao cria, escreve ou remove arquivos, nao executa "
+        "subprocessos e nao altera o sistema."
     ),
     risk=Risk.READ,
     platforms=("windows",),
@@ -151,12 +152,19 @@ retorna:
 
 ### Garantias
 
-- Não executa comandos externos.
-- Não escreve arquivos.
+- Não executa comandos externos nem subprocessos.
+- Não cria, escreve ou remove arquivos.
 - Não altera o sistema.
 - Não concede autorização.
 - Não usa caminho alternativo para chamar a função diretamente.
-- O relatório é produzido com `probe_versions=False` por padrão.
+- A descoberta é passiva (`discover_passive`); `workspace.writable` reflete
+  permissão (`os.access`), não um teste de escrita.
+- Sondagens de versão (PowerShell/Git) são desligadas na ferramenta READ; quando
+  necessárias, são uma operação explícita fora dela.
+- O teste real de escrita é `workspace_write_probe`, `Risk.WRITE`, registrado
+  separadamente e sujeito a aprovação; não é ferramenta operacional.
+- `register_describe_capabilities`/`create_describe_capabilities_tool` não aceitam
+  `**runtime_kwargs`; runtime ou relatório devem ser explícitos.
 
 ## 5. Fluxo de autorização comprovado nos testes
 
@@ -260,15 +268,23 @@ Arquivos: `tests/pc/test_integration.py`, `tests/pc/test_policy_paths.py` e
 - A verificação do Policy Engine é textual. Ela normaliza `.`/`..`, prefixos
   estendidos, separadores e pontos/espaços finais, mas não consulta o sistema de
   arquivos. A validação canônica de links/reparse/workspace ocorre no ponto de
-  execução (`validate_path`/`WorkspacePolicy`). Nomes 8.3 e hard links permanecem
-  limitações.
-- Assim como na PC-002, a revalidação de caminho reduz mas não elimina a janela
-  TOCTOU; a operação não é atômica.
+  execução (`validate_path`/`WorkspacePolicy`). Nomes 8.3 continuam sem expansão.
+- A leitura de arquivos usa identidade por handle (`read_file_verified`): hard
+  links com mais de um link e reparse points são negados e a janela TOCTOU é
+  reduzida. Isso não é atomicidade total nem sandbox: o conteúdo do objeto pode
+  mudar após a abertura e não há isolação de processo.
 - A composição de produção (`apps/desktop`) continua pendente (A-02). O adaptador e
   os testes não constituem composition root.
 - O manifesto e o snapshot imutável protegem nome/risco/plataformas contra mutação
   pós-registro (A-03 resolvido quanto à integridade). Eles não provam o
   comportamento da função e não substituem sandbox.
+- A auditoria persistente (`PersistentAuditSink`) tem hash chain, rotação,
+  retenção e redaction, mas `require_audit` é opt-in nesta missão. A composição de
+  produção deve fornecer o sink e `require_audit=True`. A integridade é local e
+  detectável, não resistente a um adversário com controle total do arquivo.
+- O workspace precisa ser dedicado e específico (`WorkspacePolicy`); raiz de
+  unidade, UNC, diretórios de sistema, home/Documents e caminhos ambíguos são
+  rejeitados. `allow_broad=True` é uma exceção explícita e justificada.
 
 ## 8. Comandos de validação
 
@@ -301,11 +317,12 @@ operação do desktop:
 - `read_file` exige workspace explícito e revalida antes do `open`;
 - `ToolManifest` registra revisão explícita de nome, risco e plataformas.
 
-Status: C-01..C-05, A-01, A-04, M-01..M-03 e B-01/B-02 corrigidos com regressão;
-A-03 resolvido quanto à integridade dos metadados pós-registro; A-02 (composition
-root) continua pendente. A PC-003 não é declarada consolidada automaticamente.
-Consulte a seção 11 de `WINDOWS_RUNTIME_SECURITY_REVIEW.md` para detalhes e
-limitações.
+Status: C-01..C-05, A-04, M-01..M-03 e B-01/B-02 corrigidos com regressão; A-03
+resolvido quanto à integridade dos metadados pós-registro; A-01 parcialmente
+resolvido (hard links negados e identidade por handle; sem sandbox/atomicidade
+total); A-02 (composition root) continua pendente. A PC-003 não é declarada
+consolidada automaticamente. Consulte a seção 11 de
+`WINDOWS_RUNTIME_SECURITY_REVIEW.md` para detalhes e limitações.
 
 ## 10. PC-004.1.1 — integridade do registro
 
@@ -328,3 +345,52 @@ A PC-004.1.1 corrigiu a fronteira de registro levantada pela revisão independen
 O manifesto continua sendo revisão, não sandbox: não prova que uma função READ não
 escreve arquivos. Código não confiável ainda exige isolamento de processo. A
 composição de produção (A-02) e a sandbox continuam pendentes.
+
+## 11. PC-004.3 — correções P0 da auditoria PC-004.2
+
+A PC-004.3 corrigiu F01, F02, F03/F04, F05 e F09 antes do composition root, sem
+criar ferramentas reais de operação do desktop:
+
+- **F01 — READ sem efeitos colaterais:** `describe_capabilities` usa
+  `discover_passive()`, que não cria/escreve/remove arquivos e não executa
+  subprocessos. `workspace.writable` consulta permissão, não escreve. Sondagens de
+  versão e o teste de escrita são operações separadas; o teste de escrita é
+  `workspace_write_probe` (`Risk.WRITE`) e exige aprovação. O adaptador não aceita
+  mais `**runtime_kwargs`.
+- **F02 — argumentos imutáveis na aprovação:** política, approver e execução
+  recebem cópias independentes; mutações do approver são descartadas e uma
+  revalidação final reconstrói os argumentos canônicos. Falha de cópia/validação
+  nega sem executar.
+- **F03/F04 — hard links e TOCTOU:** `read_file` usa `read_file_verified`, que abre
+  por handle (`CreateFileW` + `FILE_FLAG_OPEN_REPARSE_POINT`), compara volume/file
+  ID, exige um único hard link e valida o caminho final do handle contra a
+  `WorkspacePolicy`. Symlink/junction/reparse são negados; POSIX usa `O_NOFOLLOW` +
+  `/proc/self/fd` e falha fechado sem suporte. Persiste a possibilidade de outro
+  processo alterar o conteúdo após a abertura; não há sandbox nem atomicidade total.
+- **F05 — workspace específico:** `WorkspacePolicy` rejeita raiz de unidade, UNC,
+  diretórios de sistema, home/Documents/Desktop e caminhos inexistentes, junction,
+  symlink ou ambíguos. `allow_broad=True` é exceção explícita que ainda rejeita
+  raiz de unidade e raízes protegidas.
+- **F09 — auditoria persistente:** `PersistentAuditSink` grava JSON Lines com hash
+  chain, sequência, rotação, retenção, redaction e verificação de integridade.
+  `AgentCore` aceita sink com `append`, expõe `events` como tupla e oferece
+  `require_audit=True` (falha na construção sem sink). Sink indisponível antes nega
+  a execução; falha depois retorna `ok=False` sem fingir que nada ocorreu.
+
+Comandos de validação da PC-004.3:
+
+```bash
+python tests/test_core.py -v
+python -m unittest discover -s tests/pc -v
+python -m compileall -q packages runtimes tests
+```
+
+Resultado no Windows real: 8/8 em `test_core.py`, 297/297 em `tests/pc` e
+`compileall` sem erro. Testes novos: `tests/pc/test_pc0043_f01_passive.py`,
+`test_pc0043_f02_approver.py`, `test_pc0043_file_identity.py`,
+`test_pc0043_workspace.py`, `test_pc0043_audit.py` e
+`test_pc0043_integration.py`.
+
+A composição de produção (A-02), a sandbox/isolamento de processo, ferramentas
+reais de desktop e PC-005 continuam fora desta missão. A auditoria persistente só
+se torna obrigatória quando a composição passar `require_audit=True` e um sink.

@@ -155,12 +155,20 @@ e garante que nenhuma sondagem externa seja executada.
 | `workspace.configured` | Existência de workspace configurado |
 | `workspace.exists` | Existência e tipo do workspace |
 | `workspace.readable` | Possibilidade de leitura no workspace |
-| `workspace.writable` | Escrita segura com arquivo temporário próprio |
+| `workspace.writable` | Permissão de escrita avaliada sem criar arquivo; teste real de escrita é operação WRITE separada |
 
-## 7. Hardening de caminhos (PC-002 + PC-003)
+## 7. Hardening de caminhos (PC-002 + PC-003 + PC-004.3)
 
-`workspace.writable` não usa mais comparação textual de prefixos. O novo
-`PathSafetyChecker` faz:
+A partir da PC-004.3, `workspace.writable` é **descoberta passiva**: usa o mesmo
+`PathSafetyChecker` para validar o caminho, mas consulta a permissão
+(`os.access(..., W_OK)` no contexto padrão) e **não cria, escreve ou remove
+arquivos**. As etapas 8–10 abaixo descrevem o comportamento histórico da PC-003 e
+hoje pertencem apenas ao teste diagnóstico separado `workspace_write_probe`
+(`Risk.WRITE`, em `runtimes.desktop.active_probes`), que não é registrado pela
+descoberta READ. A evidência passiva registra `write_test: "not_performed"`.
+
+`workspace.writable` não usa comparação textual de prefixos. O `PathSafetyChecker`
+faz:
 
 1. Expansão de `~` e variáveis de ambiente.
 2. Detecção de variáveis não resolvidas (retorna `unknown`).
@@ -189,9 +197,9 @@ e garante que nenhuma sondagem externa seja executada.
 10. Limpeza apenas do arquivo criado pela própria sondagem. Se o arquivo não puder
     ser identificado com segurança como próprio, ele **não** é removido.
 
-Limitação honesta: a revalidação reduz a janela TOCTOU, mas não elimina a
-possibilidade de corrida em sistemas de arquivos externos. O runtime não promete
-atomicidade impossível; quando não consegue comprovar a condição, retorna `unknown`.
+Limitação honesta: a descoberta passiva avalia permissão e não comprova escrita. O
+teste WRITE separado usa identidade por handle, mas não é sandbox nem promete
+atomicidade de conteúdo; quando não consegue comprovar a condição, falha fechado.
 
 ### 7.1 Preservação do caminho original (PC-003)
 
@@ -214,13 +222,14 @@ Regras aplicadas:
 1. Nenhum `abspath`, `normpath` ou equivalente é aplicado antes da inspeção.
 2. Caminhos relativos são resolvidos contra o `cwd` registrado no contexto.
 3. O `PathSafetyChecker` recebe `workspace_original` (via `workspace_input`).
-4. As operações reais de `exists`, `is_dir`, `is_symlink`, leitura e escrita usam
+4. As operações reais de `exists`, `is_dir`, `is_symlink`, leitura e permissão usam
    `workspace_candidate` (via `workspace_path`), que ainda contém `..`.
 5. Variável de ambiente não resolvida retorna `unknown` antes de qualquer escrita.
 6. O relatório expõe os três valores em `system.environment` e em
    `workspace.writable.evidence`.
-7. A revalidação antes da escrita verifica o mesmo caminho original, não uma
-   versão normalizada.
+7. A PC-004.3 não realiza escrita na descoberta passiva; não há arquivo criado para
+   revalidar. O teste de escrita, quando solicitado separadamente, usa identidade
+   por handle (`create_verified_temp_file`).
 
 Assim, `C:\tmp\link\..` mantém o componente `link` na inspeção. Se `link` for
 junction, symlink ou reparse point, o resultado é `unknown` e nenhum arquivo é

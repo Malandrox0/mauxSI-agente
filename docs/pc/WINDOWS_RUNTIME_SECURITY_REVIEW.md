@@ -1,13 +1,14 @@
-# Windows Runtime — Revisão de segurança (PC-003 / PC-003.1 / PC-003.2 / PC-003.3 / PC-004.1 / PC-004.1.1)
+# Windows Runtime — Revisão de segurança (PC-003 / PC-003.1 / PC-003.2 / PC-003.3 / PC-004.1 / PC-004.1.1 / PC-004.3)
 
 ## 1. Escopo
 
 Este documento registra a revisão técnica da PC-002 e as correções aplicadas pela
-PC-003, pela PC-003.1, pela PC-003.2, pela PC-003.3, pela PC-004.1 e pela
-PC-004.1.1. As seções 1–10 preservam o histórico das correções anteriores. A seção
-11 registra o hardening da fronteira de execução da PC-004.1 e a integridade do
-registro de ferramentas da PC-004.1.1, que corrigem os achados da auditoria
-PC-004 e da revisão independente. As frentes originais eram:
+PC-003, pela PC-003.1, pela PC-003.2, pela PC-003.3, pela PC-004.1, pela
+PC-004.1.1 e pela PC-004.3. As seções 1–10 preservam o histórico das correções
+anteriores. A seção 11 registra o hardening da fronteira de execução da PC-004.1 e
+a integridade do registro de ferramentas da PC-004.1.1. A seção 12 registra a
+correção dos achados P0 da auditoria PC-004.2 (F01, F02, F03, F04, F05 e F09)
+antes do composition root de produção. As frentes originais eram:
 
 1. preservação do caminho original do workspace no fluxo real de inicialização
    (PC-003);
@@ -663,7 +664,7 @@ Os eventos não incluem os argumentos completos nem conteúdo de arquivos.
 | C-03 PathLike divergente | RESOLVIDO | conversão única; ferramenta recebe o valor aprovado; testes de contador |
 | C-04 ponto/junction/reparse | RESOLVIDO | `validate_path` + guard negam; testes reais de junction/symlink |
 | C-05 custom fail-open | RESOLVIDO | valores inválidos falham na construção; testes |
-| A-01 leitura arbitrária | RESOLVIDO | `WorkspacePolicy` + `create_read_file`; testes dentro/fora/escape |
+| A-01 leitura arbitrária | PARCIALMENTE RESOLVIDO | `WorkspacePolicy` + `read_file_verified`; hard links com contagem > 1 são negados e a identidade é conferida por handle. Persistem: conteúdo ainda pode mudar após a abertura, nomes 8.3 não são expandidos e não há sandbox/atomicidade total. Ver seção 12.3 |
 | A-02 composition root | NÃO RESOLVIDO | `apps/`/`services/` continuam vazios; pendência explícita |
 | A-03 risco declarado | RESOLVIDO (integridade pós-registro) | manifesto obrigatório, snapshot imutável, fingerprint e revalidação; mutação/rebaixamento negados; sandbox continua separado |
 | A-04 plataformas | RESOLVIDO | validação antes da execução; testes Windows/Android simulados por patch |
@@ -697,13 +698,14 @@ Os 75 testes da PC-004.1 e os 34 da PC-004.1.1 somam 109 testes específicos; os
 
 ### 11.10 Limitações e riscos residuais
 
-1. **TOCTOU**: a revalidação antes do `open` reduz a janela, mas a operação não é
-   atômica. Um atacante com controle concorrente do sistema de arquivos ainda pode
-   alterar o caminho entre a validação e a operação. O runtime não promete
-   atomicidade impossível.
-2. **Nomes 8.3 e hard links**: `validate_path` usa `lstat`/`realpath`, mas não
-   expande nomes curtos 8.3 nem detecta hard links. Formas que não podem ser
-   provadas devem ser negadas; a expansão 8.3 não está implementada.
+1. **TOCTOU**: a abertura por handle e a comparação de volume/file ID reduzem a
+   janela entre validação e operação (seção 12.3). A operação continua não sendo
+   atômica: outro processo pode alterar o conteúdo do mesmo objeto depois da
+   abertura, e não há sandbox. O runtime não promete atomicidade impossível.
+2. **Nomes 8.3 e hard links**: hard links com `nNumberOfLinks != 1` passaram a ser
+   negados e reparse points não são seguidos na abertura (seção 12.3). Nomes curtos
+   8.3 ainda não são expandidos; formas que não podem ser provadas devem ser
+   negadas.
 3. **Manifesto/snapshot não são sandbox**: `ToolManifest` e o snapshot imutável
    protegem os metadados revisados contra mutação e rebaixamento após o registro,
    mas não provam que a função executa apenas o risco declarado. Ferramentas de
@@ -810,3 +812,241 @@ revisado, com risco divergente e com plataforma divergente; mutação de
 ferramenta; execução WRITE aprovada com auditoria de risco `WRITE`; re-registro
 como READ rejeitado; e snapshot interno corrompido detectado pelo `resolve()` e
 negado pelo `AgentCore`.
+
+## 12. PC-004.3 — Hardening P0 antes do composition root
+
+A auditoria PC-004.2 apontou seis achados P0. Esta seção registra causa, correção,
+testes, garantia real, limitação residual e risco remanescente de cada um. A missão
+não criou composition root, sandbox, ferramenta de mouse/teclado/tela, escrita
+operacional nem execução de comandos. `packages/contracts` não foi alterado.
+
+### 12.1 F01 — Efeitos colaterais da ferramenta READ
+
+**Causa.** A descoberta chamava um probe que criava e removia um arquivo
+temporário no workspace, e o adaptador aceitava `**runtime_kwargs`, podendo ligar
+sondagens de versão (subprocessos) em uma ferramenta registrada como `Risk.READ`.
+A descrição dizia “somente leitura” sem refletir esse comportamento.
+
+**Correção.**
+
+- `runtimes/desktop/probes.py` passou a usar descoberta passiva:
+  `detect_workspace_writable` consulta `ctx.writable` (`os.access(..., W_OK)` no
+  contexto padrão) e nunca chama `write_probe`, `remove_file` ou `run_command`.
+  A evidência registra `write_test: "not_performed"`.
+- `runtimes/desktop/discovery.py` ganhou `discover_passive()`, que força
+  `probe_versions=False` e executa a descoberta sem escrita e sem subprocessos.
+- `runtimes/desktop/integration.py` usa `discover_passive` e não aceita mais
+  `**runtime_kwargs`; um chamador precisa fornecer um runtime ou relatório
+  explicitamente. `register_describe_capabilities(..., probe_versions=True)` e
+  equivalentes falham com `TypeError` em vez de alterar silenciosamente o READ.
+- A descrição real passou a declarar: descoberta passiva, sem criar/escrever/remover
+  arquivos, sem subprocessos e sem alterar o sistema.
+- O teste de escrita foi isolado em `runtimes/desktop/active_probes.py` como
+  `workspace_write_probe`, `Risk.WRITE`, não registrado automaticamente. Ele exige
+  aprovação quando a autonomia exige e usa `FILE_FLAG_DELETE_ON_CLOSE`; não é
+  ferramenta operacional de escrita.
+
+**Testes.** `tests/pc/test_pc0043_f01_passive.py`, `tests/pc/test_hardening.py`,
+`tests/pc/test_discovery.py`, `tests/pc/test_integration.py` e
+`tests/pc/test_path_preservation.py`: `describe_capabilities` sob OBSERVADOR não
+cria arquivo e não executa subprocesso; descoberta passiva não chama `write_probe`,
+`remove_file` nem `run_command`; CLI passiva não escreve nem executa; kwargs de
+risco são rejeitados; o probe WRITE separado exige aprovação e não deixa resíduo.
+
+**Garantia real.** A ferramenta READ executa apenas descoberta passiva e não tem
+caminho de código que crie, escreva ou remova arquivos ou inicie subprocessos. A
+capacidade `workspace.writable` é uma avaliação de permissão, não um teste de
+escrita.
+
+**Limitação residual.** `os.access` reflete as permissões do processo no momento da
+consulta e pode divergir de uma escrita real (ACLs, quotas, disco cheio,
+virtualização). O probe WRITE separado é o único que comprova escrita e não é
+usado pela descoberta READ.
+
+**Risco remanescente.** Baixo para o READ; a permissão declarada não deve ser
+tratada como autorização nem como garantia de que uma escrita futura terá sucesso.
+
+### 12.2 F02 — Mutações do approver nos argumentos
+
+**Causa.** Política e approver recebiam a mesma estrutura mutável que seria usada
+na execução. Um approver podia trocar `path`, alterar valores aninhados, inserir
+campos, substituir tipos ou limpar a chamada.
+
+**Correção.** `packages/agent_core/__init__.py` agora cria cópias independentes com
+`sanitize_arguments` em três momentos: política, aprovação e revalidação final
+imediatamente antes da execução. As cópias da política e do approver são
+descartadas. A ferramenta recebe a reconstrução canônica final; falha de cópia,
+serialização ou validação nega a chamada sem executar a ferramenta. O retorno do
+approver só aprova quando é exatamente `True`.
+
+**Testes.** `tests/pc/test_pc0043_f02_approver.py`: alteração de `path`, valores
+aninhados, argumentos novos, substituição de tipos, remoção de campos e mutação da
+chamada original não chegam à ferramenta; caminho protegido não é injetado; falha
+do approver e política mutante não executam a ferramenta.
+
+**Garantia real.** O approver recebe uma representação independente e qualquer
+mutação é descartada. A ferramenta executa exatamente os argumentos canônicos
+avaliados pela política, com revalidação final.
+
+**Limitação residual.** A cópia profunda depende de `sanitize_arguments` aceitar o
+tipo; tipos não suportados são negados, não copiados. O approver é código confiável
+da composição e pode negar a chamada, mas não pode alterá-la.
+
+**Risco remanescente.** Baixo, desde que o approver seja código de confiança; código
+arbitrário in-process continua fora do modelo de ameaça.
+
+### 12.3 F03/F04 — Hard links e TOCTOU
+
+**Causa.** A validação era textual e acontecia antes de um `open()` por nome. O
+arquivo podia ser trocado entre validação e abertura, e hard links permitiam que um
+caminho “dentro” do workspace apontasse para o mesmo objeto de um arquivo externo.
+
+**Correção.** `packages/security/file_access.py` encapsula a API nativa e é usado
+por `packages/tools/__init__.py` em `read_file_verified`:
+
+- no Windows, abre com `CreateFileW` + `FILE_FLAG_OPEN_REPARSE_POINT`, consulta
+  `GetFileInformationByHandle` e `GetFinalPathNameByHandleW`, compara volume/file
+  ID e exige `nNumberOfLinks == 1`;
+- reparse points/symlinks/junctions e diretórios são negados na própria abertura;
+- o caminho final do handle precisa passar pela `WorkspacePolicy` e coincidir com o
+  caminho validado;
+- a leitura usa o handle já aberto, reduzindo a janela entre validação e operação;
+- em POSIX usa `O_NOFOLLOW` + `/proc/self/fd`; sem esse mecanismo, falha fechada com
+  `NativeFileAccessUnavailable`;
+- o probe de escrita diagnóstico usa a mesma abertura verificada, `CREATE_NEW` e
+  `FILE_FLAG_DELETE_ON_CLOSE`.
+
+**Testes.** `tests/pc/test_pc0043_file_identity.py`: arquivo normal; hard link para
+arquivo externo e com conteúdo sensível; hard link dentro do mesmo workspace
+(também negado); symlink e junction reais; troca para hard link externo ou symlink
+entre validação e abertura; arquivo removido durante a operação; volume/file ID
+divergente; plataforma sem suporte nativo; probe de escrita sem resíduo.
+
+**Garantia real.** A identidade do objeto aberto é conferida por handle; hard links
+com mais de um link e reparse points são negados; a operação não depende de abrir
+novamente por nome depois da validação. Isso **não é sandbox** e **não é
+atomicidade total**.
+
+**Limitação residual.** Outro processo ainda pode alterar o conteúdo do mesmo objeto
+depois da abertura (identidade do objeto preservada, conteúdo não congelado). Nomes
+8.3 não são expandidos. A proteção POSIX depende de `O_NOFOLLOW` e `/proc`; sem eles
+a operação falha fechada. Não há isolamento de processo.
+
+**Risco remanescente.** Médio enquanto não houver sandbox; o vetor de hard link e a
+troca de caminho antes da abertura estão tratados, mas não há promessa de conteúdo
+imutável nem de confinamento absoluto.
+
+### 12.4 F05 — Workspace amplo ou raiz de unidade
+
+**Causa.** `WorkspacePolicy` aceitava raízes como `C:\`, UNC e diretórios amplos,
+transformando uma configuração inválida em autorização.
+
+**Correção.** `packages/security/paths.py` valida especificidade na construção e
+falha fechado com `PolicyConfigurationError`:
+
+- rejeita raiz de unidade (`C:\`, `D:\`) e UNC;
+- rejeita raízes protegidas (`C:\Windows`, `C:\Program Files`, `C:\ProgramData`,
+  `C:\Users`, diretórios de sistema POSIX);
+- rejeita home e raízes amplas do perfil (`Documents`, `Desktop`, `Downloads`,
+  `AppData`, `OneDrive`);
+- exige um diretório dedicado (não a raiz da unidade) e rejeita caminho
+  inexistente,
+  junction/symlink como raiz e componentes ambíguos (`.`/`..`, ponto/espaço final);
+- `allow_broad=True` é uma exceção explícita e justificada que ainda rejeita raiz
+  de unidade, UNC e raízes protegidas.
+
+**Testes.** `tests/pc/test_pc0043_workspace.py`: `C:\`, `D:\`, UNC, `C:\Windows`,
+`C:\Program Files`, home, documentos, caminho inexistente, junction, symlink,
+componentes ambíguos e raiz válida com espaços; workspace de desenvolvimento do
+projeto continua aceito; `allow_broad` não libera raiz de unidade.
+
+**Garantia real.** Configuração inválida não é convertida em workspace válido; a
+política falha na construção.
+
+**Limitação residual.** A lista de raízes sensíveis é objetiva e documentada, mas
+não conhece todo diretório de sistema de terceiros; a exceção `allow_broad` é uma
+decisão explícita do operador e deve ser justificada.
+
+**Risco remanescente.** Baixo para a configuração padrão; uma exceção ampla
+consciente continua sendo responsabilidade da composição.
+
+### 12.5 F09 — Auditoria persistente e obrigatória
+
+**Causa.** A auditoria era uma lista pública mutável em memória, sem persistência,
+ordem verificável, integridade, retenção ou fail-closed obrigatório.
+
+**Correção.** `packages/security/audit.py` define `AuditSink` e
+`PersistentAuditSink`:
+
+- arquivo JSON Lines com `seq`, `ts`, `event_id`, `type`, `payload`, `prev_hash` e
+  `hash` (SHA-256 encadeado);
+- ordem preservada e sequência contínua; `verify()` recalcula a cadeia, detecta
+  registro alterado/truncado, sequência quebrada e hash divergente, e informa
+  `anchored=False` quando a retenção removeu o início;
+- limites `max_bytes`, `max_files`, `retention_days` e `max_records`, com rotação e
+  retenção por mtime;
+- redaction recursiva de chaves sensíveis (`password`, `token`, `content`, `args`,
+  `stdout`, etc.) e de padrões `password=`, `Bearer`; strings longas são truncadas;
+- `fsync` configurável; falha de escrita marca o sink indisponível e levanta
+  `AuditUnavailableError`;
+- `AgentCore` aceita objeto com `append` ou callable, expõe `events` como tupla
+  somente leitura (diagnóstico) e ganhou `require_audit=True`, que falha na
+  construção sem sink persistente.
+
+**Testes.** `tests/pc/test_pc0043_audit.py`: persistência após reiniciar o
+`AgentCore`; ordem; hash chain; registro alterado e truncado; falha de escrita;
+disco cheio simulado; escrita parcial; redaction; rotação; limite por registros;
+sink indisponível antes (nega sem executar) e depois (executa, mas retorna `ok=False`
+com o output e a mensagem de auditoria); auditoria obrigatória sem sink; lista
+pública não é a auditoria oficial.
+
+**Garantia real.** Quando um `PersistentAuditSink` é fornecido, os eventos são
+persistidos em ordem com hash chain verificável. Falha anterior à execução nega a
+chamada; falha posterior é identificada sem fingir que a operação não ocorreu. O
+sink é a auditoria oficial; a lista em memória é apenas diagnóstico.
+
+**Limitação residual.** `require_audit` é opt-in nesta missão para preservar
+adaptadores e testes existentes; a composição de produção **deve** passar um sink
+persistente e `require_audit=True`. O hash chain detecta adulteração/truncamento,
+mas não impede um adversário com controle total do arquivo de reescrever a cadeia
+inteira nem protege contra remoção de todos os arquivos; não é WORM nem assinatura
+externa. A retenção pode remover o início da cadeia (`anchored=False`).
+
+**Risco remanescente.** Médio até a composição de produção habilitar
+obrigatoriamente o sink; a integridade é local e detectável, não resistente a
+adulteração total do armazenamento.
+
+### 12.6 Testes e validação real
+
+Executados no Windows 11 `10.0.26200`, Python 3.14.7, AMD64, com cache de bytecode
+fora do repositório:
+
+| Conjunto | Executados | Aprovados | Falhas | Observação |
+|---|---:|---:|---:|---|
+| `python tests/test_core.py` | 8 | 8 | 0 | regressão central |
+| `python -m unittest discover -s tests/pc` | 297 | 297 | 0 | PC-004.3 + regressões |
+| `python -m compileall -q packages runtimes tests` | — | passou | 0 | sem erro de compilação |
+
+Os testes novos específicos são:
+
+- `tests/pc/test_pc0043_f01_passive.py` — F01;
+- `tests/pc/test_pc0043_f02_approver.py` — F02;
+- `tests/pc/test_pc0043_file_identity.py` — F03/F04;
+- `tests/pc/test_pc0043_workspace.py` — F05;
+- `tests/pc/test_pc0043_audit.py` — F09;
+- `tests/pc/test_pc0043_integration.py` — regressão integrada dos cinco eixos.
+
+Testes que exigem symlink/junction/handle real são marcados com
+`skipUnless(Windows)`; a execução acima ocorreu no Windows real. Testes de
+plataforma sem suporte simulam a ausência do mecanismo nativo e exigem falha
+fechada. Nenhum teste foi mascarado ou removido; os 128 testes anteriores e os 109
+da PC-004.1/PC-004.1.1 continuam passando.
+
+### 12.7 Conclusão da PC-004.3
+
+Os seis achados P0 têm correção e regressão automatizada. Permanecem fora desta
+missão, por decisão explícita: composition root (A-02), sandbox/isolamento de
+processo, ferramentas reais de operação do desktop e PC-005. A proteção por handle
+não é sandbox; a auditoria persistente é obrigatória apenas quando a composição
+passar `require_audit=True` e um sink; o workspace exige configuração dedicada. A
+revisão independente do GERENTE continua necessária antes de qualquer PC-005.
