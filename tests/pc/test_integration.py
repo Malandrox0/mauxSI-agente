@@ -212,6 +212,80 @@ class TestPolitica(unittest.TestCase):
         self.assertIn("protegido", resultado.error)
         self.assertEqual(runtime.calls, 0)
 
+    def test_ask_aprovado_conta_chamadas_reais(self):
+        runtime = RuntimeFake()
+        registry = ToolRegistry()
+        register_describe_capabilities(registry, runtime=runtime)
+        policy = PolicyEngine(
+            Autonomy.PERSONALIZADO, custom={"diagnostico": Decision.ASK}
+        )
+        aprovacoes = []
+
+        def approver(spec, call):
+            aprovacoes.append(call.tool)
+            return True
+
+        core = AgentCore(registry, policy, approver=approver)
+        resultado = core.run_tool(ToolCall("describe_capabilities"))
+
+        self.assertTrue(resultado.ok)
+        self.assertEqual(runtime.calls, 1)
+        self.assertEqual(aprovacoes, ["describe_capabilities"])
+
+    def test_ask_negado_conta_chamadas_reais(self):
+        runtime = RuntimeFake()
+        registry = ToolRegistry()
+        register_describe_capabilities(registry, runtime=runtime)
+        policy = PolicyEngine(
+            Autonomy.PERSONALIZADO, custom={"diagnostico": Decision.ASK}
+        )
+        aprovacoes = []
+
+        def approver(spec, call):
+            aprovacoes.append(call.tool)
+            return False
+
+        core = AgentCore(registry, policy, approver=approver)
+        resultado = core.run_tool(ToolCall("describe_capabilities"))
+
+        self.assertFalse(resultado.ok)
+        self.assertEqual(runtime.calls, 0)
+        self.assertEqual(aprovacoes, ["describe_capabilities"])
+
+    def test_deny_conta_chamadas_reais(self):
+        runtime = RuntimeFake()
+        core, _ = core_com_ferramenta(
+            runtime=runtime,
+            regulator=Autonomy.PERSONALIZADO,
+            custom={"diagnostico": Decision.DENY},
+        )
+        resultado = core.run_tool(ToolCall("describe_capabilities"))
+        self.assertFalse(resultado.ok)
+        self.assertEqual(runtime.calls, 0)
+
+    def test_argumento_de_caminho_invalido_nao_executa(self):
+        runtime = RuntimeFake()
+        core, _ = core_com_ferramenta(runtime=runtime)
+        resultado = core.run_tool(
+            ToolCall("describe_capabilities", {"path": 123})
+        )
+        self.assertFalse(resultado.ok)
+        self.assertIn("inválido", resultado.error)
+        self.assertEqual(runtime.calls, 0)
+
+    def test_argumento_alternativo_protegido_nao_executa(self):
+        runtime = RuntimeFake()
+        core, _ = core_com_ferramenta(runtime=runtime)
+        resultado = core.run_tool(
+            ToolCall(
+                "describe_capabilities",
+                {"target": "C:/Windows/System32/qualquer.txt"},
+            )
+        )
+        self.assertFalse(resultado.ok)
+        self.assertIn("protegido", resultado.error)
+        self.assertEqual(runtime.calls, 0)
+
 
 class TestPontaAPonta(unittest.TestCase):
     def test_fluxo_completo_agent_core_registry_policy_runtime(self):

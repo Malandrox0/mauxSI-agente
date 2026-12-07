@@ -1,0 +1,238 @@
+"""PC-003: testes da verificacao de caminhos protegidos no Policy Engine."""
+import os
+import pathlib
+import sys
+import unittest
+
+RAIZ = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+PACOTES = os.path.join(RAIZ, "packages")
+for caminho in (RAIZ, PACOTES):
+    if caminho not in sys.path:
+        sys.path.insert(0, caminho)
+
+from contracts import Autonomy, Decision, Risk, ToolCall, ToolSpec
+from security import BLOCKED_PREFIXES, PolicyEngine
+
+_NAO_INFORMADO = object()
+
+
+def avaliar(
+    valor=_NAO_INFORMADO,
+    *,
+    level=Autonomy.TOTAL,
+    risk=Risk.WRITE,
+    categoria="arquivos",
+    args=None,
+):
+    spec = ToolSpec("ferramenta", categoria, "", risk)
+    if args is None:
+        args = {} if valor is _NAO_INFORMADO else {"path": valor}
+    return PolicyEngine(level).evaluate(spec, ToolCall("ferramenta", args))
+
+
+class TestCaminhosProtegidos(unittest.TestCase):
+    def test_prefixos_protegidos_preservados(self):
+        self.assertEqual(
+            BLOCKED_PREFIXES,
+            ("/data/app", "/data/data", "/system", "C:\\Windows\\System32"),
+        )
+
+    def test_windows_protegido_sem_depender_de_maiusculas_ou_separador(self):
+        casos = [
+            r"C:\Windows\System32\arquivo.txt",
+            r"c:\windows\system32\arquivo.txt",
+            "C:/Windows/System32/arquivo.txt",
+            "c:/WiNdOwS/SyStEm32/arquivo.txt",
+            r"C:\Windows\System32",
+        ]
+        for caminho in casos:
+            with self.subTest(caminho=caminho):
+                resultado = avaliar(caminho)
+                self.assertEqual(resultado.decision, Decision.DENY)
+                self.assertIn("protegido", resultado.reason)
+
+    def test_windows_semelhante_nao_e_descendente(self):
+        casos = [
+            r"C:\WindowsApps\arquivo.txt",
+            r"C:\WindowsBackup\arquivo.txt",
+            r"C:\Windows\System32Backup\arquivo.txt",
+            r"C:\Program Files\Windows\System32\arquivo.txt",
+        ]
+        for caminho in casos:
+            with self.subTest(caminho=caminho):
+                self.assertEqual(avaliar(caminho).decision, Decision.ALLOW)
+
+    def test_posix_protegido(self):
+        casos = [
+            "/system/build.prop",
+            "/data/app/pacote",
+            "/data/data/pacote",
+            "/data/app",
+            "/system",
+        ]
+        for caminho in casos:
+            with self.subTest(caminho=caminho):
+                resultado = avaliar(caminho)
+                self.assertEqual(resultado.decision, Decision.DENY)
+                self.assertIn("protegido", resultado.reason)
+
+    def test_posix_semelhante_nao_e_descendente(self):
+        casos = [
+            "/system_backup/arquivo",
+            "/data/application/arquivo",
+            "/data/app_backup/arquivo",
+            "/systemd/arquivo",
+        ]
+        for caminho in casos:
+            with self.subTest(caminho=caminho):
+                self.assertEqual(avaliar(caminho).decision, Decision.ALLOW)
+
+    def test_posix_e_sensivel_a_maiusculas(self):
+        self.assertEqual(avaliar("/SYSTEM/build.prop").decision, Decision.ALLOW)
+        self.assertEqual(avaliar("/Data/App/pacote").decision, Decision.ALLOW)
+
+    def test_componentes_ponto_e_ponto_ponto(self):
+        self.assertEqual(
+            avaliar(r"C:\Windows\System32\.\arquivo.txt").decision, Decision.DENY
+        )
+        self.assertEqual(
+            avaliar("/data/app/../data/app/pacote").decision, Decision.DENY
+        )
+        self.assertEqual(
+            avaliar(r"C:\Windows\System32\..\..\Windows\arquivo.txt").decision,
+            Decision.ALLOW,
+        )
+        self.assertEqual(
+            avaliar("/data/app/../data/outro/arquivo").decision, Decision.DENY
+        )
+        self.assertEqual(
+            avaliar("/data/app/../outro/arquivo").decision, Decision.ALLOW
+        )
+
+    def test_caminho_relativo_posix_conservador(self):
+        self.assertEqual(avaliar("system/build.prop").decision, Decision.DENY)
+        self.assertEqual(avaliar("data/app/pacote").decision, Decision.DENY)
+        self.assertEqual(avaliar("data/application/x").decision, Decision.ALLOW)
+        self.assertEqual(avaliar("foo/system/x").decision, Decision.ALLOW)
+
+    def test_caminho_relativo_a_unidade_windows_e_ambiguo(self):
+        resultado = avaliar(r"C:..\Windows\System32\arquivo.txt")
+        self.assertEqual(resultado.decision, Decision.DENY)
+        self.assertIn("ambíguo", resultado.reason)
+
+    def test_variavel_de_ambiente_nao_resolvida_em_caminho_e_ambigua(self):
+        if os.name == "nt":
+            caminho = r"%MAUXSI_PC003_NAO_EXISTE%\System32\arquivo.txt"
+        else:
+            caminho = "$MAUXSI_PC003_NAO_EXISTE/system/build.prop"
+        resultado = avaliar(caminho)
+        self.assertEqual(resultado.decision, Decision.DENY)
+        self.assertIn("ambíguo", resultado.reason)
+
+    def test_prefixo_estendido_windows_nao_burla_a_protecao(self):
+        casos = [
+            r"\\?\C:\Windows\System32\x.txt",
+            r"\\?\c:/windows/system32/x.txt",
+            r"\\.\C:\Windows\System32\x.txt",
+        ]
+        for caminho in casos:
+            with self.subTest(caminho=caminho):
+                self.assertEqual(avaliar(caminho).decision, Decision.DENY)
+
+    def test_barras_posix_repetidas_nao_burlam_a_protecao(self):
+        casos = ["//system/build.prop", "///data/app/pacote"]
+        for caminho in casos:
+            with self.subTest(caminho=caminho):
+                self.assertEqual(avaliar(caminho).decision, Decision.DENY)
+
+    def test_texto_sem_sintaxe_de_caminho_nao_e_bloqueado(self):
+        self.assertEqual(
+            avaliar(args={"texto": "50% de desconto"}).decision, Decision.ALLOW
+        )
+        self.assertEqual(
+            avaliar(args={"texto": "ola mundo"}).decision, Decision.ALLOW
+        )
+
+
+class TestArgumentos(unittest.TestCase):
+    def test_caminho_vazio_nao_e_bloqueado(self):
+        self.assertEqual(avaliar("").decision, Decision.ALLOW)
+
+    def test_argumento_ausente_nao_e_bloqueado(self):
+        self.assertEqual(avaliar(args={}).decision, Decision.ALLOW)
+        self.assertEqual(avaliar(None).decision, Decision.ALLOW)
+
+    def test_argumento_de_caminho_com_tipo_invalido(self):
+        for valor in (123, 1.5, ["x"], {"x": 1}, object()):
+            with self.subTest(valor=valor):
+                resultado = avaliar(valor)
+                self.assertEqual(resultado.decision, Decision.DENY)
+                self.assertIn("inválido", resultado.reason)
+
+    def test_pathlike(self):
+        protegido = pathlib.PureWindowsPath(r"C:\Windows\System32\x.txt")
+        seguro = pathlib.PureWindowsPath(r"C:\workspace\x.txt")
+        self.assertEqual(avaliar(protegido).decision, Decision.DENY)
+        self.assertEqual(avaliar(seguro).decision, Decision.ALLOW)
+
+    def test_argumentos_alternativos_sao_inspecionados(self):
+        casos = [
+            {"target": r"C:\Windows\System32\x.txt"},
+            {"destino": "/system/build.prop"},
+            {"origem": "/data/app/pacote"},
+            {"opcoes": {"destino": "C:/Windows/System32/x.txt"}},
+            {"lista": ["/tmp/ok", "/system/x"]},
+            {r"C:\Windows\System32\x.txt": "valor"},
+        ]
+        for args in casos:
+            with self.subTest(args=args):
+                self.assertEqual(avaliar(args=args).decision, Decision.DENY)
+
+    def test_argumentos_alternativos_seguros(self):
+        casos = [
+            {"target": r"C:\WindowsApps\x.txt"},
+            {"destino": "/system_backup/x"},
+            {"texto": "ola mundo"},
+            {"lista": ["/tmp/ok", "sem-caminho"]},
+        ]
+        for args in casos:
+            with self.subTest(args=args):
+                self.assertEqual(avaliar(args=args).decision, Decision.ALLOW)
+
+
+class TestAutonomia(unittest.TestCase):
+    def test_total_continua_bloqueando_protegido(self):
+        for risk in (Risk.READ, Risk.WRITE, Risk.EXECUTE, Risk.DESTRUCTIVE):
+            with self.subTest(risk=risk):
+                self.assertEqual(
+                    avaliar(r"C:\Windows\System32\x", level=Autonomy.TOTAL, risk=risk).decision,
+                    Decision.DENY,
+                )
+
+    def test_personalizado_bloqueia_protegido_antes_da_categoria(self):
+        spec = ToolSpec("ferramenta", "arquivos", "", Risk.WRITE)
+        policy = PolicyEngine(
+            Autonomy.PERSONALIZADO, custom={"arquivos": Decision.ALLOW}
+        )
+        protegido = policy.evaluate(
+            spec, ToolCall("ferramenta", {"path": "/system/x"})
+        )
+        seguro = policy.evaluate(
+            spec, ToolCall("ferramenta", {"path": "/tmp/x"})
+        )
+        self.assertEqual(protegido.decision, Decision.DENY)
+        self.assertEqual(seguro.decision, Decision.ALLOW)
+
+    def test_negacao_de_categoria_nao_e_afrouxada(self):
+        spec = ToolSpec("ferramenta", "arquivos", "", Risk.READ)
+        policy = PolicyEngine(
+            Autonomy.PERSONALIZADO, custom={"arquivos": Decision.DENY}
+        )
+        self.assertEqual(
+            policy.evaluate(spec, ToolCall("ferramenta", {"path": "/tmp/x"})).decision,
+            Decision.DENY,
+        )
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
