@@ -1,2 +1,3 @@
-# mauxSI-agente
-Plataforma de agentes de IA multiplataforma com modelos locais GGUF e APIs externas, automação, programação, skills, MCP, memória e execução autônoma. Desenvolvida para Android, Windows e Linux, com arquitetura modular e extensível.
+# Agente de IA Multiplataforma
+Rodar testes: `python tests/test_core.py -v`
+Missão 1 (Foundation + Núcleo Mínimo): contratos v0.1, Policy Engine, Tool Registry, AgentCore.
