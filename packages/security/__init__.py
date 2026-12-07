@@ -7,9 +7,14 @@ import re
 from contracts import Autonomy, Risk, Decision, PolicyDecision, ToolSpec, ToolCall
 
 # Segurança obrigatória: vale mesmo na autonomia Total.
-# Mantidos exatamente como definidos pelo projeto (PC-003 apenas corrige a
-# comparação, não amplia nem reduz a lista de raízes protegidas).
-BLOCKED_PREFIXES = ("/data/app", "/data/data", "/system", "C:\\Windows\\System32")
+# PC-003.1: C:\Windows passou a ser raiz protegida independente de System32.
+BLOCKED_PREFIXES = (
+    "/data/app",
+    "/data/data",
+    "/system",
+    "C:\\Windows",
+    "C:\\Windows\\System32",
+)
 
 # Nível -> {risco: decisão}
 _MATRIX = {
@@ -67,6 +72,58 @@ def _parece_caminho(valor):
     return bool(unidade) or "/" in valor or "\\" in valor
 
 
+def _comparar_raizes(alvo, estilo, original):
+    modulo = _modulo_de(estilo)
+    for raiz in BLOCKED_PREFIXES:
+        if _estilo_do_caminho(raiz) != estilo:
+            continue
+        base, _ = _normalizar(raiz, estilo)
+        try:
+            if modulo.commonpath([alvo, base]) == base:
+                return f"caminho protegido: {original}"
+        except (ValueError, TypeError):
+            continue
+    return None
+
+
+def _primeiro_componente(caminho):
+    for parte in re.split(r"[\\/]+", caminho):
+        if parte and parte not in (".", ".."):
+            return parte
+    return ""
+
+
+def _motivo_protegido_windows(valor, original):
+    expandido = _expandir(valor)
+    if _VARIAVEL_NAO_RESOLVIDA.search(expandido) and _parece_caminho(valor):
+        return f"caminho ambíguo (variável de ambiente não resolvida): {original}"
+
+    if expandido.startswith("\\\\"):
+        # UNC depende de servidor/share externo e pode mapear para um share
+        # administrativo do volume local (ex.: \\localhost\C$\Windows).
+        return f"caminho ambíguo (UNC/externo): {original}"
+
+    alvo = ntpath.normcase(ntpath.normpath(expandido))
+    unidade, resto = ntpath.splitdrive(expandido)
+    if unidade:
+        if not resto.startswith(("\\", "/")):
+            # C:foo depende do diretório corrente da unidade.
+            return f"caminho ambíguo (relativo à unidade): {original}"
+        return _comparar_raizes(alvo, "windows", original)
+
+    if expandido.startswith(("\\", "/")):
+        # Relativo à raiz da unidade atual. Só é comprovadamente seguro se o
+        # primeiro componente (após resolver "." e "..") não for "Windows";
+        # caso contrário pode cair em C:\Windows dependendo da unidade atual.
+        if _primeiro_componente(alvo).lower() == "windows":
+            return f"caminho ambíguo (relativo à raiz da unidade): {original}"
+        return None
+
+    # Relativo comum: depende do diretório atual, que pode estar dentro de
+    # C:\Windows. Não é possível provar que está fora da raiz protegida.
+    return f"caminho ambíguo (relativo ao diretório atual): {original}"
+
+
 def _motivo_protegido(valor):
     """Devolve o motivo do bloqueio ou ``None`` quando o valor é permitido.
 
@@ -77,45 +134,35 @@ def _motivo_protegido(valor):
     if not isinstance(valor, str) or not valor.strip():
         return None
 
+    original = valor
     valor = _remover_prefixo_estendido(valor)
-    estilo = _estilo_do_caminho(valor)
-    modulo = _modulo_de(estilo)
-    alvo, expandido = _normalizar(valor, estilo)
 
-    if estilo == "posix":
-        # POSIX preserva "//" no normpath; tratar como raiz única evita uma
-        # representação alternativa da mesma raiz protegida.
-        while alvo.startswith("//"):
-            alvo = alvo[1:]
+    # Barras duplas iniciais com "/" são ambíguas: UNC no Windows e raiz
+    # repetida/implementação-específica no POSIX.
+    if valor.startswith("//"):
+        return f"caminho ambíguo (UNC ou barras repetidas): {original}"
 
+    if _estilo_do_caminho(valor) == "windows":
+        return _motivo_protegido_windows(valor, original)
+
+    # POSIX
+    expandido = _expandir(valor)
     if _VARIAVEL_NAO_RESOLVIDA.search(expandido) and _parece_caminho(valor):
-        return f"caminho ambíguo (variável de ambiente não resolvida): {valor}"
+        return f"caminho ambíguo (variável de ambiente não resolvida): {original}"
 
-    if estilo == "windows":
-        unidade, _ = ntpath.splitdrive(expandido)
-        if unidade and not ntpath.isabs(expandido):
-            # C:foo depende do diretório corrente da unidade; não é possível
-            # provar que está fora das raízes protegidas.
-            return f"caminho ambíguo (relativo à unidade): {valor}"
+    alvo = posixpath.normcase(posixpath.normpath(expandido))
 
-    if not modulo.isabs(alvo):
-        if estilo == "windows":
-            # Caminho relativo sem unidade não pode ser provado contra as
-            # raízes Windows absolutas; não é classificado como protegido.
-            return None
+    # "Windows/..." e "Windows\..." com barras normais também podem ser um
+    # caminho Windows relativo; dependendo do diretório/unidade atual pode
+    # cair em C:\Windows. "/Windows" e "../Windows" seguem a mesma regra.
+    if _primeiro_componente(alvo).lower() == "windows":
+        return f"caminho ambíguo (componente Windows em caminho com separador): {original}"
+
+    if not posixpath.isabs(alvo):
         # POSIX: ancora na raiz para comparação conservadora.
         alvo = posixpath.sep + alvo
 
-    for raiz in BLOCKED_PREFIXES:
-        if _estilo_do_caminho(raiz) != estilo:
-            continue
-        base, _ = _normalizar(raiz, estilo)
-        try:
-            if modulo.commonpath([alvo, base]) == base:
-                return f"caminho protegido: {valor}"
-        except (ValueError, TypeError):
-            continue
-    return None
+    return _comparar_raizes(alvo, "posix", original)
 
 
 def _iterar_strings(valor):

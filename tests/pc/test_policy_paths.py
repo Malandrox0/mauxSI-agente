@@ -1,4 +1,4 @@
-"""PC-003: testes da verificacao de caminhos protegidos no Policy Engine."""
+"""PC-003/PC-003.1: testes da verificacao de caminhos protegidos no Policy Engine."""
 import os
 import pathlib
 import sys
@@ -31,19 +31,31 @@ def avaliar(
 
 
 class TestCaminhosProtegidos(unittest.TestCase):
-    def test_prefixos_protegidos_preservados(self):
+    def test_raizes_protegidas_preservadas(self):
         self.assertEqual(
             BLOCKED_PREFIXES,
-            ("/data/app", "/data/data", "/system", "C:\\Windows\\System32"),
+            (
+                "/data/app",
+                "/data/data",
+                "/system",
+                "C:\\Windows",
+                "C:\\Windows\\System32",
+            ),
         )
 
-    def test_windows_protegido_sem_depender_de_maiusculas_ou_separador(self):
+    def test_windows_root_e_filhos_protegidos(self):
         casos = [
+            r"C:\Windows",
+            r"C:\Windows\arquivo.txt",
+            r"c:\windows\arquivo.txt",
+            "C:/Windows/arquivo.txt",
             r"C:\Windows\System32\arquivo.txt",
             r"c:\windows\system32\arquivo.txt",
             "C:/Windows/System32/arquivo.txt",
             "c:/WiNdOwS/SyStEm32/arquivo.txt",
             r"C:\Windows\System32",
+            r"C:\Windows\System32Backup\arquivo.txt",
+            r"C:\Windows\Temp\arquivo.txt",
         ]
         for caminho in casos:
             with self.subTest(caminho=caminho):
@@ -51,16 +63,95 @@ class TestCaminhosProtegidos(unittest.TestCase):
                 self.assertEqual(resultado.decision, Decision.DENY)
                 self.assertIn("protegido", resultado.reason)
 
+    def test_windows_separadores_mistos(self):
+        casos = [
+            r"C:/Windows\System32/arquivo.txt",
+            r"c:\Windows/System32\arquivo.txt",
+            r"C:\Windows/System32\arquivo.txt",
+        ]
+        for caminho in casos:
+            with self.subTest(caminho=caminho):
+                self.assertEqual(avaliar(caminho).decision, Decision.DENY)
+
     def test_windows_semelhante_nao_e_descendente(self):
         casos = [
             r"C:\WindowsApps\arquivo.txt",
             r"C:\WindowsBackup\arquivo.txt",
-            r"C:\Windows\System32Backup\arquivo.txt",
+            r"C:\Windows.old\arquivo.txt",
             r"C:\Program Files\Windows\System32\arquivo.txt",
         ]
         for caminho in casos:
             with self.subTest(caminho=caminho):
                 self.assertEqual(avaliar(caminho).decision, Decision.ALLOW)
+
+    def test_windows_raizes_relativas_ambiguas(self):
+        casos = [
+            r"Windows\System32\arquivo.txt",
+            r".\Windows\System32\arquivo.txt",
+            r"..\Windows\System32\arquivo.txt",
+            r"\Windows\System32\arquivo.txt",
+            r"C:Windows\System32\arquivo.txt",
+            r"\Users\..\Windows\System32\arquivo.txt",
+            r"\foo\..\..\Windows\arquivo.txt",
+            r"Windows/System32/arquivo.txt",
+            r"./Windows/System32/arquivo.txt",
+            r"../Windows/System32/arquivo.txt",
+            r"foo/../Windows/System32/arquivo.txt",
+        ]
+        for caminho in casos:
+            with self.subTest(caminho=caminho):
+                resultado = avaliar(caminho)
+                self.assertEqual(resultado.decision, Decision.DENY)
+                self.assertIn("ambíguo", resultado.reason)
+
+    def test_windows_relativo_a_raiz_comprovadamente_seguro(self):
+        casos = [
+            r"\Users\arquivo.txt",
+            r"\Temp\arquivo.txt",
+            r"\WindowsApps\arquivo.txt",
+            r"\Windows.old\arquivo.txt",
+        ]
+        for caminho in casos:
+            with self.subTest(caminho=caminho):
+                self.assertEqual(avaliar(caminho).decision, Decision.ALLOW)
+
+    def test_windows_relativo_comum_sem_windows_e_ambiguo(self):
+        casos = [
+            r"Users\arquivo.txt",
+            r"Temp\arquivo.txt",
+            r"..\Users\arquivo.txt",
+            r"pasta\arquivo.txt",
+        ]
+        for caminho in casos:
+            with self.subTest(caminho=caminho):
+                resultado = avaliar(caminho)
+                self.assertEqual(resultado.decision, Decision.DENY)
+                self.assertIn("ambíguo", resultado.reason)
+
+    def test_windows_unc_e_contexto_externo(self):
+        casos = [
+            r"\\server\share\Windows\System32",
+            r"\\localhost\C$\Windows",
+            r"\\?\UNC\server\share\Windows",
+            "//server/share/Windows",
+        ]
+        for caminho in casos:
+            with self.subTest(caminho=caminho):
+                resultado = avaliar(caminho)
+                self.assertEqual(resultado.decision, Decision.DENY)
+                self.assertIn("ambíguo", resultado.reason)
+
+    def test_windows_prefixos_especiais(self):
+        casos = [
+            r"\\?\C:\Windows",
+            r"\\?\C:\Windows\System32\x.txt",
+            r"\\.\C:\Windows\System32\x.txt",
+            r"\\?\Volume{00000000-0000-0000-0000-000000000000}\Windows",
+            r"\\?\GLOBALROOT\Device\HarddiskVolume1\Windows",
+        ]
+        for caminho in casos:
+            with self.subTest(caminho=caminho):
+                self.assertEqual(avaliar(caminho).decision, Decision.DENY)
 
     def test_posix_protegido(self):
         casos = [
@@ -99,8 +190,12 @@ class TestCaminhosProtegidos(unittest.TestCase):
             avaliar("/data/app/../data/app/pacote").decision, Decision.DENY
         )
         self.assertEqual(
-            avaliar(r"C:\Windows\System32\..\..\Windows\arquivo.txt").decision,
+            avaliar(r"C:\Windows\System32\..\..\Users\arquivo.txt").decision,
             Decision.ALLOW,
+        )
+        self.assertEqual(
+            avaliar(r"C:\Windows\System32\..\Windows\arquivo.txt").decision,
+            Decision.DENY,
         )
         self.assertEqual(
             avaliar("/data/app/../data/outro/arquivo").decision, Decision.DENY

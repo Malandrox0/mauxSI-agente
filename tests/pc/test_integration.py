@@ -286,6 +286,32 @@ class TestPolitica(unittest.TestCase):
         self.assertIn("protegido", resultado.error)
         self.assertEqual(runtime.calls, 0)
 
+    def test_raiz_windows_protegida_nao_executa(self):
+        runtime = RuntimeFake()
+        core, _ = core_com_ferramenta(runtime=runtime)
+        resultado = core.run_tool(
+            ToolCall(
+                "describe_capabilities",
+                {"path": "C:\\Windows\\arquivo.txt"},
+            )
+        )
+        self.assertFalse(resultado.ok)
+        self.assertIn("protegido", resultado.error)
+        self.assertEqual(runtime.calls, 0)
+
+    def test_caminho_relativo_windows_ambiguo_nao_executa(self):
+        runtime = RuntimeFake()
+        core, _ = core_com_ferramenta(runtime=runtime)
+        resultado = core.run_tool(
+            ToolCall(
+                "describe_capabilities",
+                {"path": "Windows\\System32\\qualquer.txt"},
+            )
+        )
+        self.assertFalse(resultado.ok)
+        self.assertIn("ambíguo", resultado.error)
+        self.assertEqual(runtime.calls, 0)
+
 
 class TestPontaAPonta(unittest.TestCase):
     def test_fluxo_completo_agent_core_registry_policy_runtime(self):
