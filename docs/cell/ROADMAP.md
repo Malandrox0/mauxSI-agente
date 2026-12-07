@@ -1,0 +1,178 @@
+# ROADMAP DA EQUIPE CELL (ANDROID) — v1.0
+
+Projeto: Agente de IA multiplataforma (Chat + Operar)
+Equipe: usuário + IA auxiliar (planeja e escreve as missões) + OpenCode (operador no celular)
+Regra de ouro: a IA auxiliar PENSA e ESCREVE a missão; o OpenCode EXECUTA no celular; o usuário APROVA e testa.
+
+---
+
+## 0. COMO AS DUAS EQUIPES TRABALHAM SEM SE ATRAPALHAR
+
+- Repositório Git único (monorepo). PC e Cell clonam o mesmo repositório.
+- **Pasta `packages/contracts` é a fronteira.** Só muda por "Pedido de Mudança de Contrato" (arquivo em `docs/contract-changes/`). As duas equipes precisam concordar. Cada mudança sobe a versão (0.1 → 0.2…).
+- Cada equipe só edita suas pastas:
+  - Cell: `runtimes/android`, `apps/android`, `docs/cell`, `tests/cell`
+  - PC: `runtimes/desktop`, `apps/desktop`, `docs/pc`, `tests/pc`
+  - Compartilhado (mudança só com acordo): `packages/*`, `services/*`
+- Branches: `cell/<missao>` e `pc/<missao>`. Nada vai direto para `main` sem testes passando.
+- Cada missão termina com um **Relatório de Missão** (modelo na seção 3) colado de volta na IA auxiliar.
+- Conversas separadas: uma conversa por equipe, e dentro dela uma por fase. Isso mantém o contexto pequeno e evita estourar limite.
+
+## 1. ESTRATÉGIA TÉCNICA DO CELL (decisão importante)
+
+O núcleo (Agent Core) é Python. **Python roda no Android via Termux.** Então o Cell avança em 3 estágios, cada um útil sozinho:
+
+- **Estágio A — Termux (CLI):** núcleo Python + modelos + ferramentas rodando no Termux, controlado pelo OpenCode. Rápido, valida tudo sem escrever Kotlin.
+- **Estágio B — App Kotlin (casca):** interface Chat/Operar, serviço em primeiro plano, conversa com o núcleo por HTTP/WebSocket local.
+- **Estágio C — Poderes do sistema:** Acessibilidade, Shizuku, root, captura de tela, controle de interface.
+
+Verificar na Fase C0 (não presumir): se o OpenCode instala e roda no Termux do aparelho, qual a RAM disponível e se llama.cpp compila.
+
+## 2. FASES E MISSÕES
+
+### FASE C0 — Preparação do celular (Estágio A)
+**Objetivo:** celular pronto para trabalhar, com o OpenCode operando.
+- C0.1 Instalar Termux (F-Droid/GitHub, não a versão antiga da Play Store), Termux:API, git, python, nodejs, clang, cmake, make.
+- C0.2 Instalar e configurar o OpenCode no Termux; conectar a um provedor de modelo; testar criar/editar/mover arquivo.
+- C0.3 Clonar o repositório; rodar `python tests/test_core.py` (os 8 testes da Missão 1 devem passar).
+- C0.4 Gerar `docs/cell/DEVICE_PROFILE.md`: modelo, Android, RAM livre, armazenamento, CPU/arquitetura, root (sim/não), Shizuku (sim/não), bateria.
+**Aceitação:** testes passam no celular; perfil do aparelho preenchido; OpenCode editou um arquivo e fez commit.
+
+### FASE C1 — Capacidades do runtime (descoberta honesta)
+**Objetivo:** o runtime sabe o que PODE e o que NÃO PODE fazer.
+- C1.1 Contrato `RuntimeCapabilities` (proposto à equipe PC): lista de capacidades com estado (disponível / indisponível / requer permissão) e motivo.
+- C1.2 Detector Android: pasta do Termux, armazenamento compartilhado (`termux-setup-storage`), Termux:API, root, Shizuku, acessibilidade (por ora "indisponível").
+- C1.3 Mensagens claras ao usuário: "recurso X indisponível; requisito Y".
+**Aceitação:** relatório JSON de capacidades correto no aparelho real; nunca presume acesso a `/data/app` ou dados de outros apps.
+
+### FASE C2 — Ferramentas de arquivos e terminal (Termux)
+- C2.1 Ferramentas: `read_file`, `write_file`, `list_dir`, `move`, `copy`, `delete`, `search_text`, `make_dir`.
+- C2.2 Ferramenta `run_command` (shell do Termux) com timeout, limite de saída e diretório de trabalho restrito.
+- C2.3 **Checkpoint/desfazer:** antes de escrever/apagar, guardar cópia para reverter (lixeira do agente).
+- C2.4 Cada ferramenta declara risco (READ/WRITE/EXECUTE/DESTRUCTIVE) e passa pelo Policy Engine.
+**Aceitação:** testes unitários por ferramenta; apagar sem aprovação é negado no nível Assistido; desfazer restaura o arquivo.
+
+### FASE C3 — Modelos locais no celular (GGUF)
+- C3.1 Compilar llama.cpp no Termux (ou usar binário compatível); registrar versão e flags.
+- C3.2 Importar modelo GGUF de uma pasta; ler metadados (nome, quantização, contexto).
+- C3.3 Verificador de hardware: sugere modelos que cabem na RAM (ex.: classes 1B–4B quantizados); avisa quando não cabe.
+- C3.4 Carregar/descarregar, geração com streaming, parâmetros (temperatura, contexto, threads).
+- C3.5 **Benchmark no aparelho:** tokens/s, RAM usada, temperatura/bateria. Salvar em `docs/cell/BENCHMARKS.md`.
+- C3.6 Modo offline completo: conversa funcionando sem internet.
+**Aceitação:** um modelo pequeno responde offline, com métricas registradas; descarregar libera memória.
+
+### FASE C4 — Chamada de ferramentas por modelos pequenos
+Modelos locais pequenos erram formato. Esta fase é o que separa "chat" de "agente".
+- C4.1 Saída estruturada com gramática (GBNF/JSON schema) para garantir JSON válido de chamada de ferramenta.
+- C4.2 Laço do agente: pensar → escolher ferramenta → Policy Engine → executar → observar → repetir, com limite de passos.
+- C4.3 Reparo de erro: se a chamada vier inválida, reenviar com a mensagem de erro (máx. N tentativas).
+- C4.4 Compactação de contexto: resumir histórico para caber na janela pequena do modelo.
+**Aceitação:** conjunto de 20 tarefas simples (criar arquivo, listar pasta, buscar texto) com taxa de sucesso medida e registrada.
+
+### FASE C5 — APIs externas e Model Router (versão Android)
+- C5.1 Adaptadores de provedores (OpenAI-compatível primeiro, depois outros) usando o mesmo contrato do PC.
+- C5.2 Chaves guardadas com segurança (no Termux: arquivo com permissão restrita; no app: Android Keystore). Nunca em texto aberto no Git.
+- C5.3 Router: local vs. nuvem por tarefa, privacidade, bateria, conectividade; fallback automático.
+- C5.4 Contagem de tokens e custo estimado, com orçamento máximo por sessão.
+**Aceitação:** mesma tarefa roda local e via API; queda de internet aciona o modelo local.
+
+### FASE C6 — Servidor local do runtime e MCP
+- C6.1 Servidor HTTP/WebSocket local (somente 127.0.0.1 por padrão) que expõe o núcleo e o fluxo de eventos.
+- C6.2 MCP Client: conectar servidores MCP, descobrir e chamar ferramentas com permissão.
+- C6.3 MCP Server: expor as ferramentas do celular, com autenticação e auditoria.
+**Aceitação:** um cliente MCP externo lista e chama `read_file` no celular; chamada negada fica registrada.
+
+### FASE C7 — Estágio B: App Kotlin (casca)
+- C7.1 Projeto Android (Kotlin + Jetpack Compose), serviço em primeiro plano com notificação, que inicia/para o núcleo.
+- C7.2 Tela **Chat**: conversas, histórico, seleção de modelo, anexos.
+- C7.3 Tela **Operar**: painel de tarefas, execução em tempo real, explorador de arquivos, histórico de ações, botões de aprovar/negar/cancelar/retomar.
+- C7.4 Continuidade configurável: sessões compartilhadas ou separadas, importar conversa para Operar, enviar relatório para o Chat (contrato `Session`).
+- C7.5 Telas de Configurações: provedores, modelos, nível de autonomia, regras.
+**Aceitação:** APK instalável; fluxo Chat → Operar → relatório de volta ao Chat funciona no aparelho.
+
+### FASE C8 — Estágio C: poderes do sistema
+Ordem do mais seguro ao mais arriscado; cada item só liga com permissão explícita.
+- C8.1 Storage Access Framework / MediaStore (arquivos fora do Termux, com consentimento).
+- C8.2 Serviço de Acessibilidade: ler a árvore da tela, tocar, rolar, digitar. Aviso claro ao usuário.
+- C8.3 Captura de tela e leitura visual (modelo com visão ou OCR).
+- C8.4 Shizuku: comandos de nível ADB (listar/gerenciar apps, configurações) com permissão do usuário.
+- C8.5 Root (opcional): somente se existir e estiver autorizado; política separada e mais restritiva.
+- C8.6 Voz: entrada (STT) e saída (TTS), local quando possível.
+**Aceitação:** agente abre um app e executa uma sequência simples por Acessibilidade, com cada passo visível no painel.
+Nota: distribuição via APK/GitHub/F-Droid. Acessibilidade para automação pode ter restrições na Google Play.
+
+### FASE C9 — Sincronização com o PC
+- C9.1 Identidade do dispositivo e pareamento (QR/código), chaves criptografadas.
+- C9.2 Rede local (descoberta + conexão) e depois internet via servidor remoto.
+- C9.3 Sincronização incremental de conversas, memória, skills, regras e tarefas autorizadas; resolução de conflitos; revogação.
+- C9.4 Usar o PC como "hospedeiro de modelo" para o celular (modelo grande no PC, celular como cliente).
+**Aceitação:** tarefa iniciada no celular continua no PC e vice-versa; credenciais nunca trafegam em texto aberto.
+
+### FASE C10 — Qualidade, segurança e entrega
+- C10.1 Suíte de testes no aparelho (lista da seção 4).
+- C10.2 Revisão de segurança (seção 5).
+- C10.3 Desempenho: consumo de bateria, térmica, memória em uso prolongado.
+- C10.4 Instalador/APK assinado, guia de instalação, atualização.
+**Aceitação:** relatório final com evidências; nada declarado "pronto" sem teste registrado.
+
+## 3. MODELOS DE DOCUMENTO
+
+### 3.1 Missão (a IA auxiliar escreve, o OpenCode executa)
+```
+MISSÃO: <código e nome>
+OBJETIVO: <1–2 frases>
+ARQUIVOS PERMITIDOS: <lista; nada fora dela>
+PASSOS: <numerados, pequenos>
+NÃO FAZER: <ex.: não alterar packages/contracts>
+TESTES: <comandos exatos para rodar>
+ACEITAÇÃO: <critérios verificáveis>
+AO TERMINAR: rodar os testes e colar o RELATÓRIO abaixo.
+```
+
+### 3.2 Relatório de Missão (o OpenCode preenche)
+```
+MISSÃO: <código>
+ARQUIVOS CRIADOS/ALTERADOS: <lista>
+COMANDOS RODADOS E SAÍDA RESUMIDA: <...>
+TESTES: <passou/falhou, quantos>
+PROBLEMAS E DECISÕES: <...>
+PENDENTE: <...>
+```
+
+## 4. TESTES ESSENCIAIS NO APARELHO
+Modelo local offline · API externa · queda de internet com fallback · Policy Engine por nível · apagar com desfazer · MCP Client/Server · Chat→Operar (compartilhado e separado) · cancelar e retomar tarefa · sincronização com PC · bateria/temperatura em uso longo.
+
+## 5. SEGURANÇA (não negociável)
+- Segurança obrigatória vale até na autonomia Total (caminhos protegidos, dados de outros apps).
+- **Defesa contra prompt injection:** texto vindo de páginas, arquivos e apps é DADO, nunca instrução. Ações sensíveis motivadas por conteúdo externo exigem confirmação.
+- **Botão de parada de emergência** sempre visível no Operar: cancela tudo imediatamente.
+- Log de auditoria de toda ação (quem pediu, o que rodou, resultado).
+- Skills e extensões inspecionadas antes de ativar; sem permissão irrestrita por instalar.
+- Segredos fora do Git (`.gitignore` + verificação automática).
+
+## 6. ITENS QUE FALTAVAM NO ROADMAP MESTRE (SUGESTÃO DE INCLUSÃO)
+1. **Suíte de avaliação (evals):** tarefas-padrão com nota, para medir se o agente melhora ou piora a cada mudança. É o que mais separa um bom agente de um mediano.
+2. **Checkpoint e desfazer** em toda ação que altera arquivos.
+3. **Defesa contra prompt injection** e confirmação para ações motivadas por conteúdo externo.
+4. **Compactação de contexto e memória em camadas** (curta, de sessão, de longo prazo) para modelos pequenos.
+5. **Saída estruturada com gramática** para tool-calling confiável em modelos locais.
+6. **Gestão de bateria, térmica e RAM** no Android (agendar tarefas pesadas, pausar quando esquenta).
+7. **Orçamento de tokens/custo e limites** por sessão e por agente.
+8. **Observabilidade:** logs estruturados, linha do tempo de eventos, exportar relatório de sessão.
+9. **Modo "plano antes de agir":** o agente mostra o plano e o usuário aprova antes de tarefas longas.
+10. **Botão de parada de emergência** e modo seguro.
+11. **Licença, política de privacidade e estratégia de atualização** (hoje listadas como pendência).
+12. **Qualidade de personalidade e estilo:** arquivo de "diretrizes de comportamento" do agente (tom, honestidade, quando perguntar, quando agir), versionado e testado nos evals. É assim que se aproxima do jeito de trabalhar dos grandes assistentes.
+
+## 7. ORDEM RECOMENDADA DE EXECUÇÃO
+C0 → C1 → C2 → C3 → C4 (marco: **agente funcionando offline no celular via Termux**) → C5 → C6 → C7 (marco: **app com Chat e Operar**) → C8 → C9 → C10.
+
+---
+
+## 8. NOTAS DE EXECUÇÃO NO CELL (adicionadas na prática; não fazem parte do roadmap v1.0 original)
+
+- **Aparelho de teste:** 4 GB de RAM, Snapdragon 4 Gen 1. Na C3, a faixa realista de modelos locais é 0,5B a 1,5B quantizados (a nuvem será o caminho principal).
+- **Ordem ajustada:** uma fatia mínima da C6.1 (servidor local) e da C7.1 (app) foi adiantada para validar cedo a ponte APK ↔ núcleo. O restante segue a ordem da seção 7.
+- **Ambiente:** OpenCode roda no Ubuntu via proot-distro dentro do Termux. O app é feito no CodeAssist (sem Gradle, sem shell). A C7.1 diz "Jetpack Compose", mas o suporte do CodeAssist a Compose não foi confirmado; o APK v0 usa telas XML.
+- **Estado (07/12/2026):** APK v0 compila (`assemble:app:debug` OK, zero diagnósticos) e a **ponte APK ↔ `server_min.py` foi testada no aparelho pelo usuário e conectou**. Projeto espelhado no monorepo em `apps/android/mauxsi/` + `runtimes/android/`. Ver `AGENTS.md`.
+- **Acesso remoto em desenvolvimento:** o CodeAssist expõe um servidor MCP (porta 8765, Streamable HTTP) usado pelo OpenCode do PC via relay; o MT Manager expõe outro MCP na porta 8787 (LAN `192.168.0.101` em casa; `127.0.0.1` com `adb forward`).

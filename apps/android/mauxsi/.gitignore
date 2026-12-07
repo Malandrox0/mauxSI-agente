@@ -1,0 +1,23 @@
+# Estado interno e caches do CodeAssist (não vai para o Git)
+.platform/
+
+# Saída de build (APK, classes, dex)
+app/build/
+build/
+*.apk
+*.aab
+*.dex
+
+# Segredos: nunca versionar
+*.keystore
+*.jks
+*.p12
+local.properties
+.env
+.env.*
+*.pem
+*.key
+secrets.*
+
+# Modelos locais (grandes)
+*.gguf
