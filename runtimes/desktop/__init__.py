@@ -13,6 +13,7 @@ from .discovery import (
     discover_capabilities,
 )
 from .integration import (
+    CAPABILITY_TOOL_MANIFEST,
     CAPABILITY_TOOL_NAME,
     CAPABILITY_TOOL_SPEC,
     CapabilityReportProvider,
@@ -29,6 +30,7 @@ from .path_safety import (
 from .probe_context import ProbeContext, default_context
 
 __all__ = [
+    "CAPABILITY_TOOL_MANIFEST",
     "CAPABILITY_TOOL_NAME",
     "CAPABILITY_TOOL_SPEC",
     "CapabilityReportProvider",

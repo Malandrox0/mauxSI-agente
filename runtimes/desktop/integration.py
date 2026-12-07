@@ -21,7 +21,7 @@ def _bootstrap_packages_path() -> None:
 _bootstrap_packages_path()
 
 from contracts import Risk, ToolSpec  # noqa: E402
-from tools import ToolRegistry  # noqa: E402
+from tools import ToolManifest, ToolRegistry  # noqa: E402
 
 from .capability_model import CapabilityReport  # noqa: E402
 from .discovery import WindowsRuntimeDiscovery  # noqa: E402
@@ -43,6 +43,14 @@ CAPABILITY_TOOL_SPEC = ToolSpec(
     ),
     risk=Risk.READ,
     platforms=("windows",),
+)
+
+CAPABILITY_TOOL_MANIFEST = ToolManifest(
+    name=CAPABILITY_TOOL_SPEC.name,
+    risk=CAPABILITY_TOOL_SPEC.risk,
+    platforms=CAPABILITY_TOOL_SPEC.platforms,
+    reviewed=True,
+    source="runtimes.desktop.integration",
 )
 
 
@@ -108,5 +116,5 @@ def register_describe_capabilities(
     spec, funcao = create_describe_capabilities_tool(
         report=report, runtime=runtime, **runtime_kwargs
     )
-    registry.register(spec, funcao)
+    registry.register(spec, funcao, manifest=CAPABILITY_TOOL_MANIFEST)
     return spec
