@@ -359,7 +359,7 @@ class TestC05Custom(unittest.TestCase):
                 manifest=manifest,
             )
         self.assertEqual(chamadas, [])
-        self.assertIsNone(registro.get("t"))
+        self.assertIsNone(registro.get_spec("t"))
 
     def test_excecao_no_policy_engine_nega_sem_executar(self):
         class PolicyQueFalha:

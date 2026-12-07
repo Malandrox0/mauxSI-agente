@@ -114,7 +114,7 @@ class TestFaseAManifestoObrigatorio(unittest.TestCase):
                 ToolSpec("t", "c", "", Risk.READ),
                 lambda **kw: chamadas.append(kw) or "ok",
             )
-        self.assertIsNone(reg.get("t"))
+        self.assertIsNone(reg.get_spec("t"))
         self.assertEqual(chamadas, [])
 
         resultado = _core(reg, Autonomy.TOTAL).run_tool(ToolCall("t"))
@@ -126,28 +126,28 @@ class TestFaseAManifestoObrigatorio(unittest.TestCase):
         spec = ToolSpec("t", "c", "", Risk.READ)
         with self.assertRaises(ValueError):
             _registrar(reg, spec, reviewed=False)
-        self.assertIsNone(reg.get("t"))
+        self.assertIsNone(reg.get_spec("t"))
 
     def test_manifesto_com_risco_diferente_e_rejeitado(self):
         reg = ToolRegistry()
         spec = ToolSpec("t", "c", "", Risk.READ)
         with self.assertRaises(ValueError):
             _registrar(reg, spec, risk=Risk.WRITE)
-        self.assertIsNone(reg.get("t"))
+        self.assertIsNone(reg.get_spec("t"))
 
     def test_manifesto_com_plataformas_diferentes_e_rejeitado(self):
         reg = ToolRegistry()
         spec = ToolSpec("t", "c", "", Risk.READ)
         with self.assertRaises(ValueError):
             _registrar(reg, spec, platforms=("android",))
-        self.assertIsNone(reg.get("t"))
+        self.assertIsNone(reg.get_spec("t"))
 
     def test_manifesto_com_nome_diferente_e_rejeitado(self):
         reg = ToolRegistry()
         spec = ToolSpec("t", "c", "", Risk.READ)
         with self.assertRaises(ValueError):
             _registrar(reg, spec, name="outro")
-        self.assertIsNone(reg.get("t"))
+        self.assertIsNone(reg.get_spec("t"))
 
     def test_metadados_invalidos_impedem_registro(self):
         casos = [
@@ -188,7 +188,7 @@ class TestFaseAManifestoObrigatorio(unittest.TestCase):
         spec = ToolSpec("t", "c", "", Risk.READ)
         with self.assertRaises(TypeError):
             reg.register(spec, lambda: "ok", manifest=object())
-        self.assertIsNone(reg.get("t"))
+        self.assertIsNone(reg.get_spec("t"))
 
 
 class TestFaseBSnapshotImutavel(unittest.TestCase):
@@ -223,7 +223,7 @@ class TestFaseBSnapshotImutavel(unittest.TestCase):
         reg = ToolRegistry()
         _registrar(reg, spec, lambda **kw: chamadas.append(kw) or "ok")
         spec.name = "outro"
-        self.assertIsNone(reg.get("outro"))
+        self.assertIsNone(reg.get_spec("outro"))
         self.assertEqual(reg.resolve("t").name, "t")
 
         core = _core(reg, Autonomy.TOTAL)
@@ -245,10 +245,10 @@ class TestFaseBSnapshotImutavel(unittest.TestCase):
         self.assertTrue(resultado.ok, resultado.error)
         self.assertEqual(len(chamadas), 1)
 
-    def test_get_devolve_copia_independente(self):
+    def test_get_spec_devolve_copia_independente(self):
         reg, _, _ = self._registrado()
-        copia, fn = reg.get("t")
-        self.assertIsNotNone(fn)
+        copia = reg.get_spec("t")
+        self.assertFalse(hasattr(copia, "fn"))
         copia.name = "adulterada"
         copia.category = "adulterada"
         copia.description = "adulterada"
@@ -262,7 +262,7 @@ class TestFaseBSnapshotImutavel(unittest.TestCase):
         self.assertEqual(snapshot.risk, Risk.WRITE)
         self.assertEqual(snapshot.platforms, ("windows",))
 
-        segunda, _ = reg.get("t")
+        segunda = reg.get_spec("t")
         self.assertEqual(segunda.name, "t")
         self.assertEqual(segunda.risk, Risk.WRITE)
         self.assertEqual(segunda.platforms, ("windows",))
@@ -494,7 +494,7 @@ class TestFaseDRebaixamento(unittest.TestCase):
     def test_risco_efetivo_continua_sendo_o_revisado_apos_tentativas(self):
         reg, spec, chamadas = self._snapshot_w(Risk.EXECUTE)
         spec.risk = Risk.READ
-        copia, _ = reg.get("t")
+        copia = reg.get_spec("t")
         copia.risk = Risk.READ
         with self.assertRaises(ValueError):
             _registrar(

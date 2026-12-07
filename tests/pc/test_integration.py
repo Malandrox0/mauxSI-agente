@@ -89,16 +89,16 @@ def core_com_ferramenta(runtime=None, regulator=Autonomy.OBSERVADOR, **policy_kw
 class TestFerramenta(unittest.TestCase):
     def test_registro_e_metadados(self):
         core, registry = core_com_ferramenta()
-        encontrado = registry.get("describe_capabilities")
+        encontrado = registry.get_spec("describe_capabilities")
         self.assertIsNotNone(encontrado)
-        spec, funcao = encontrado
+        spec = encontrado
         self.assertEqual(spec.name, "describe_capabilities")
         self.assertEqual(spec.risk, Risk.READ)
         self.assertEqual(spec.category, "diagnostico")
         self.assertEqual(spec.platforms, ("windows",))
         self.assertIn("descoberta passiva", spec.description)
         self.assertIn("Nao cria", spec.description)
-        self.assertTrue(callable(funcao))
+        self.assertFalse(hasattr(spec, "fn"))
         self.assertIn(CAPABILITY_TOOL_SPEC, registry.list())
 
     def test_retorno_estruturado_e_json(self):
@@ -385,7 +385,7 @@ class TestPontaAPonta(unittest.TestCase):
     def test_fluxo_completo_agent_core_registry_policy_runtime(self):
         runtime = RuntimeFake()
         core, registry = core_com_ferramenta(runtime=runtime)
-        self.assertIsNotNone(registry.get("describe_capabilities"))
+        self.assertIsNotNone(registry.get_spec("describe_capabilities"))
 
         resultado = core.run_tool(ToolCall("describe_capabilities"))
 

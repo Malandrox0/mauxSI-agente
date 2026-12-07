@@ -244,19 +244,27 @@ class ToolRegistry:
         return snapshot
 
     def resolve(self, name: str) -> Optional[RegisteredTool]:
-        """Devolve o snapshot confiavel ou nega se a integridade falhar."""
+        """Devolve o snapshot confiavel para a fronteira de execucao.
+
+        Uso restrito ao AgentCore/composicao confiavel. O snapshot inclui a
+        funcao executavel; esta nao e uma API publica de consulta de metadados.
+        """
         registro = self._tools.get(name)
         if registro is None:
             return None
         _verificar_snapshot(registro)
         return registro
 
-    def get(self, name):
-        """Compatibilidade: devolve copia do ToolSpec e a funcao registrada."""
+    def get_spec(self, name) -> Optional[ToolSpec]:
+        """Devolve somente uma copia dos metadados publicos da ferramenta.
+
+        Nunca devolve o callable registrado. Use ``resolve()`` apenas na
+        fronteira de execucao confiavel do AgentCore.
+        """
         registro = self.resolve(name)
         if registro is None:
             return None
-        return registro.to_spec(), registro.fn
+        return registro.to_spec()
 
     def list(self):
         return [self.resolve(nome).to_spec() for nome in list(self._tools)]
