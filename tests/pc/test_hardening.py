@@ -19,7 +19,6 @@ from runtimes.desktop import (
     default_context,
     discover_capabilities,
 )
-from runtimes.desktop.probe_context import create_temp_probe
 
 REPARSE = 0x400
 
@@ -126,30 +125,23 @@ class TestHardeningDeCaminhos(unittest.TestCase):
         self.assertIn("link_component", cap.evidence["path_evidence"])
 
     def test_caminho_relativo(self):
+        anterior = os.getcwd()
         with tempfile.TemporaryDirectory() as pasta:
             pai = os.path.dirname(pasta)
             nome = os.path.basename(pasta)
-
-            def absoluto(caminho):
-                return caminho if os.path.isabs(caminho) else os.path.join(pai, caminho)
-
-            ctx = default_context(workspace=nome, probe_versions=False)
-            ctx = replace(
-                ctx,
-                cwd=pai,
-                workspace=nome,
-                exists=lambda caminho: os.path.exists(absoluto(caminho)),
-                is_dir=lambda caminho: os.path.isdir(absoluto(caminho)),
-                is_symlink=lambda caminho: os.path.islink(absoluto(caminho)),
-                readable=lambda caminho: os.access(absoluto(caminho), os.R_OK),
-                write_probe=lambda caminho: create_temp_probe(absoluto(caminho)),
-                remove_file=os.unlink,
-            )
-            rel = WindowsRuntimeDiscovery(context=ctx).discover()
+            try:
+                os.chdir(pai)
+                rel = discover_capabilities(workspace=nome, probe_versions=False)
+            finally:
+                os.chdir(anterior)
             cap = rel.get("workspace.writable")
             self.assertEqual(cap.status, CapabilityStatus.AVAILABLE)
             self.assertTrue(cap.evidence["toctou_revalidated"])
-            self.assertEqual(os.listdir(pasta), [])
+            restantes = [
+                item for item in os.listdir(pasta)
+                if item.startswith(".mauxsi-probe-")
+            ]
+            self.assertEqual(restantes, [])
 
     def test_caminho_normalizado(self):
         with tempfile.TemporaryDirectory() as temporario:

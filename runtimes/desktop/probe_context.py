@@ -41,6 +41,26 @@ class ProbeContext:
     realpath: Callable[[str], str]
     lstat: Callable[[str], object]
     expandvars: Callable[[str], str]
+    # PC-003: preservam o caminho recebido, o expandido e o candidato absoluto
+    # sem normalizacao. O candidato mantem componentes ".." para que o
+    # PathSafetyChecker inspecione a ordem original dos componentes.
+    workspace_original: Optional[str] = None
+    workspace_expanded: Optional[str] = None
+    workspace_candidate: Optional[str] = None
+
+    @property
+    def workspace_input(self) -> Optional[str]:
+        """Caminho original/expandido que deve ser validado pelo checker."""
+        if self.workspace_original is not None:
+            return self.workspace_original
+        return self.workspace
+
+    @property
+    def workspace_path(self) -> Optional[str]:
+        """Caminho absoluto nao normalizado usado nas operacoes reais."""
+        if self.workspace_candidate is not None:
+            return self.workspace_candidate
+        return self.workspace
 
 
 def _decode_output(raw: bytes) -> str:
@@ -97,11 +117,27 @@ def create_temp_probe(workspace: str) -> str:
         raise
 
 
-def _resolve_workspace(valor: Optional[str]) -> Optional[str]:
+def _resolve_workspace(
+    valor: Optional[str],
+) -> tuple[Optional[str], Optional[str], Optional[str]]:
+    """Devolve (original, expandido, candidato absoluto nao normalizado).
+
+    A normalizacao precoce (``abspath``/``normpath``) e proibida aqui: ela
+    apagaria componentes originais como ``link\\..`` antes de o
+    ``PathSafetyChecker`` poder inspeciona-los. O candidato apenas resolve o
+    caminho relativo contra o ``cwd`` registrado, sem colapsar ``.``/``..``.
+    """
     bruto = valor if valor is not None else os.environ.get("MAUXSI_WORKSPACE")
     if not bruto:
-        return None
-    return os.path.abspath(os.path.expandvars(os.path.expanduser(str(bruto))))
+        return None, None, None
+    original = str(bruto)
+    expandido = os.path.expandvars(os.path.expanduser(original))
+    candidato = (
+        expandido
+        if os.path.isabs(expandido)
+        else os.path.join(os.getcwd(), expandido)
+    )
+    return original, expandido, candidato
 
 
 def default_context(
@@ -110,6 +146,7 @@ def default_context(
     timeout_seconds: float = 5.0,
 ) -> ProbeContext:
     """Constroi o contexto com mecanismos reais e seguros do stdlib."""
+    original, expandido, candidato = _resolve_workspace(workspace)
     return ProbeContext(
         system_name=platform.system(),
         release=platform.release(),
@@ -121,7 +158,7 @@ def default_context(
         python_implementation=platform.python_implementation(),
         cwd=os.getcwd(),
         home=str(Path.home()),
-        workspace=_resolve_workspace(workspace),
+        workspace=candidato,
         detected_at=datetime.now(timezone.utc).isoformat(),
         probe_versions=probe_versions,
         which=shutil.which,
@@ -135,4 +172,7 @@ def default_context(
         realpath=os.path.realpath,
         lstat=os.lstat,
         expandvars=os.path.expandvars,
+        workspace_original=original,
+        workspace_expanded=expandido,
+        workspace_candidate=candidato,
     )

@@ -519,7 +519,23 @@ def detect_workspace_writable(
             "Workspace nao configurado.",
             {"path": None},
         )
-    caminho = ctx.workspace
+    entrada = ctx.workspace_input or ctx.workspace
+    caminho = ctx.workspace_path or ctx.workspace
+    checker = PathSafetyChecker.from_context(ctx)
+    if checker.has_unresolved_variable(entrada):
+        return _make_capability(
+            ctx,
+            definition,
+            CapabilityStatus.UNKNOWN,
+            "Caminho do workspace contem variavel de ambiente nao resolvida.",
+            {
+                "path": caminho,
+                "workspace_original": entrada,
+                "workspace_expanded": ctx.workspace_expanded,
+                "workspace_candidate": caminho,
+            },
+            {"write_test": "blocked", "atomic_guarantee": False},
+        )
     if not ctx.exists(caminho) or not ctx.is_dir(caminho):
         return _make_capability(
             ctx,
@@ -537,8 +553,7 @@ def detect_workspace_writable(
             {"path": caminho, "symlink": True},
         )
 
-    checker = PathSafetyChecker.from_context(ctx)
-    primeira = checker.check(caminho)
+    primeira = checker.check(entrada)
     if primeira.status != SAFE:
         return _bloqueio_de_caminho(ctx, definition, errors, primeira)
 
@@ -561,7 +576,7 @@ def detect_workspace_writable(
         )
 
     # Revalidacao imediata antes da escrita para reduzir janela TOCTOU.
-    segunda = checker.check(caminho)
+    segunda = checker.check(entrada)
     if segunda.status != SAFE or not checker.same_path(
         primeira.resolved or "", segunda.resolved or ""
     ):
@@ -660,6 +675,9 @@ def detect_workspace_writable(
         motivo,
         {
             "path": caminho,
+            "workspace_original": entrada,
+            "workspace_expanded": ctx.workspace_expanded,
+            "workspace_candidate": caminho,
             "resolved_path": raiz,
             "probe_file": checker.modulo.basename(criado) if criado else None,
             "cleanup_ok": limpeza_ok,

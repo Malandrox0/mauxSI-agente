@@ -120,6 +120,12 @@ class PathSafetyChecker:
     def same_path(self, primeiro: str, segundo: str) -> bool:
         return self._comparavel(primeiro) == self._comparavel(segundo)
 
+    def has_unresolved_variable(self, caminho: Optional[str]) -> bool:
+        """Indica se o caminho contem variavel de ambiente nao resolvida."""
+        if not isinstance(caminho, str) or not caminho.strip():
+            return False
+        return bool(_VARIAVEL_NAO_RESOLVIDA.search(self.expandvars(caminho)))
+
     def check(self, caminho: str) -> PathSafetyResult:
         if not isinstance(caminho, str) or not caminho.strip():
             return PathSafetyResult(
