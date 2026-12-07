@@ -103,6 +103,8 @@ class TestCaminhosProtegidos(unittest.TestCase):
                 "/system",
                 "C:\\Windows",
                 "C:\\Windows\\System32",
+                "/usr",
+                "/etc",
             ),
         )
 
@@ -135,6 +137,20 @@ class TestCaminhosProtegidos(unittest.TestCase):
         for caminho in casos:
             with self.subTest(caminho=caminho):
                 self.assertEqual(avaliar(caminho).decision, Decision.DENY)
+
+    def test_windows_componente_com_ponto_ou_espaco_final_e_ambiguo(self):
+        casos = [
+            r"C:\Windows.\win.ini",
+            r"C:\Windows.\System32\drivers\etc\hosts",
+            r"C:\Windows \win.ini",
+            r"C:\Windows\System32.\x",
+            r"C:\Windows\System32 \x",
+        ]
+        for caminho in casos:
+            with self.subTest(caminho=caminho):
+                resultado = avaliar(caminho)
+                self.assertEqual(resultado.decision, Decision.DENY)
+                self.assertIn("ambíguo", resultado.reason)
 
     def test_windows_semelhante_nao_e_descendente(self):
         casos = [
@@ -223,6 +239,8 @@ class TestCaminhosProtegidos(unittest.TestCase):
             "/data/data/pacote",
             "/data/app",
             "/system",
+            "/usr/bin/env",
+            "/etc/hosts",
         ]
         for caminho in casos:
             with self.subTest(caminho=caminho):
