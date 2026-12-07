@@ -1,4 +1,4 @@
-"""PC-003/PC-003.1: testes da verificacao de caminhos protegidos no Policy Engine."""
+"""PC-003/PC-003.1/PC-003.2/PC-003.3: testes de caminhos protegidos no Policy Engine."""
 import os
 import pathlib
 import sys
@@ -28,6 +28,55 @@ class PathLikeBytes(os.PathLike):
 
     def __fspath__(self):
         return r"C:\Windows\System32\arquivo.txt".encode("ascii")
+
+
+class PathLikeContador(os.PathLike):
+    """PathLike determinístico que conta quantas conversões sofreu."""
+
+    def __init__(self, caminho):
+        self.caminho = caminho
+        self.chamadas = 0
+
+    def __fspath__(self):
+        self.chamadas += 1
+        return self.caminho
+
+
+class PathLikeSequencia(os.PathLike):
+    """PathLike não determinístico: devolve caminhos na sequência dada."""
+
+    def __init__(self, caminhos):
+        self.caminhos = list(caminhos)
+        self.chamadas = 0
+
+    def __fspath__(self):
+        indice = min(self.chamadas, len(self.caminhos) - 1)
+        self.chamadas += 1
+        return self.caminhos[indice]
+
+
+class PathLikeFalhaContador(os.PathLike):
+    """PathLike que falha e conta quantas tentativas de conversão sofreu."""
+
+    def __init__(self):
+        self.chamadas = 0
+
+    def __fspath__(self):
+        self.chamadas += 1
+        raise RuntimeError("falha proposital")
+
+
+class PathLikeContainer(dict, os.PathLike):
+    """Objeto simultaneamente PathLike e dicionário."""
+
+    def __init__(self, caminho, conteudo=None):
+        dict.__init__(self, conteudo or {})
+        self.caminho = caminho
+        self.chamadas = 0
+
+    def __fspath__(self):
+        self.chamadas += 1
+        return self.caminho
 
 
 def avaliar(
@@ -381,6 +430,112 @@ class TestPathLike(unittest.TestCase):
         self.assertEqual(
             avaliar(args={"target": ciclo_dict_protegido}).decision, Decision.DENY
         )
+
+    def test_pathlike_path_convertido_uma_vez(self):
+        objeto = PathLikeContador(r"C:\WindowsApps\seguro.txt")
+        resultado = avaliar(args={"path": objeto})
+        self.assertEqual(resultado.decision, Decision.ALLOW)
+        self.assertEqual(objeto.chamadas, 1)
+
+    def test_pathlike_protegido_em_autonomia_total_uma_conversao(self):
+        objeto = PathLikeContador(r"C:\Windows\System32\perigoso.txt")
+        resultado = avaliar(objeto, level=Autonomy.TOTAL)
+        self.assertEqual(resultado.decision, Decision.DENY)
+        self.assertIn("protegido", resultado.reason)
+        self.assertEqual(objeto.chamadas, 1)
+
+    def test_pathlike_compartilhado_convertido_uma_vez(self):
+        objeto = PathLikeContador(r"C:\WindowsApps\seguro.txt")
+        args = {
+            "path": objeto,
+            "target": objeto,
+            objeto: "valor",
+            "aninhado": [objeto, (objeto,), {objeto}, frozenset({objeto})],
+        }
+        resultado = avaliar(args=args)
+        self.assertEqual(resultado.decision, Decision.ALLOW)
+        self.assertEqual(objeto.chamadas, 1)
+
+    def test_pathlike_nao_deterministico_usa_uma_conversao(self):
+        seguro_primeiro = PathLikeSequencia(
+            [r"C:\WindowsApps\seguro.txt", r"C:\Windows\System32\perigoso.txt"]
+        )
+        resultado = avaliar(
+            args={"path": seguro_primeiro, "target": seguro_primeiro}
+        )
+        self.assertEqual(resultado.decision, Decision.ALLOW)
+        self.assertEqual(seguro_primeiro.chamadas, 1)
+
+        protegido_primeiro = PathLikeSequencia(
+            [r"C:\Windows\System32\perigoso.txt", r"C:\WindowsApps\seguro.txt"]
+        )
+        resultado = avaliar(
+            args={"path": protegido_primeiro, "target": protegido_primeiro}
+        )
+        self.assertEqual(resultado.decision, Decision.DENY)
+        self.assertEqual(protegido_primeiro.chamadas, 1)
+
+    def test_pathlike_falha_convertido_uma_vez_e_negado(self):
+        objeto = PathLikeFalhaContador()
+        resultado = avaliar(args={"path": objeto, "target": objeto})
+        self.assertEqual(resultado.decision, Decision.DENY)
+        self.assertIn("inválido", resultado.reason)
+        self.assertEqual(objeto.chamadas, 1)
+
+        aninhado = PathLikeFalhaContador()
+        resultado = avaliar(args={"target": aninhado, "outro": [aninhado]})
+        self.assertEqual(resultado.decision, Decision.DENY)
+        self.assertIn("inválido", resultado.reason)
+        self.assertEqual(aninhado.chamadas, 1)
+
+    def test_pathlike_reutilizado_em_avaliacoes_distintas(self):
+        objeto = PathLikeContador(r"C:\WindowsApps\seguro.txt")
+        primeira = avaliar(args={"path": objeto})
+        segunda = avaliar(args={"path": objeto})
+        self.assertEqual(primeira.decision, Decision.ALLOW)
+        self.assertEqual(segunda.decision, Decision.ALLOW)
+        self.assertEqual(objeto.chamadas, 2)
+
+    def test_pathlike_que_tambem_e_container(self):
+        interna_protegida = pathlib.PureWindowsPath(
+            r"C:\Windows\System32\perigoso.txt"
+        )
+        objeto = PathLikeContainer(
+            r"C:\WindowsApps\seguro.txt", {"interno": interna_protegida}
+        )
+        resultado = avaliar(args={"path": objeto})
+        self.assertEqual(resultado.decision, Decision.DENY)
+        self.assertIn("protegido", resultado.reason)
+        self.assertEqual(objeto.chamadas, 1)
+
+        interna_segura = pathlib.PureWindowsPath(r"C:\WindowsApps\outro.txt")
+        seguro = PathLikeContainer(
+            r"C:\WindowsApps\seguro.txt", {"interno": interna_segura}
+        )
+        resultado = avaliar(args={"path": seguro})
+        self.assertEqual(resultado.decision, Decision.ALLOW)
+        self.assertEqual(seguro.chamadas, 1)
+
+    def test_regressao_casos_existentes_com_cache(self):
+        self.assertEqual(
+            avaliar(r"C:\Windows\System32\x").decision, Decision.DENY
+        )
+        self.assertEqual(
+            avaliar(pathlib.PureWindowsPath(r"C:\Windows\System32\x")).decision,
+            Decision.DENY,
+        )
+        self.assertEqual(
+            avaliar(args={"target": PathLikeBytes()}).decision, Decision.DENY
+        )
+        self.assertEqual(
+            avaliar(args={"a": {"b": [r"C:\Windows\x"]}}).decision, Decision.DENY
+        )
+        self.assertEqual(avaliar(r"C:\WindowsApps\x").decision, Decision.ALLOW)
+
+        ciclo = []
+        ciclo.append(ciclo)
+        ciclo.append(r"C:\Windows\System32\x")
+        self.assertEqual(avaliar(args={"target": ciclo}).decision, Decision.DENY)
 
 
 class TestArgumentos(unittest.TestCase):

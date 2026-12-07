@@ -186,19 +186,53 @@ def _converter_pathlike(valor):
     return texto
 
 
-def _iterar_strings(valor, _vistos=None):
+class _CacheConversaoPathLike:
+    """Converte cada PathLike no máximo uma vez por avaliação de política.
+
+    O cache é local à avaliação. ``_referencias`` mantém os objetos vivos para
+    que outro objeto não reutilize o mesmo ``id()`` durante a mesma avaliação.
+    Falhas também são memorizadas: o objeto não ganha uma segunda tentativa.
+    """
+
+    def __init__(self):
+        self._resultados = {}
+        self._referencias = []
+
+    def converter(self, valor):
+        identificador = id(valor)
+        if identificador in self._resultados:
+            estado, conteudo = self._resultados[identificador]
+            if estado == "ok":
+                return conteudo
+            raise _CaminhoInvalido(conteudo)
+
+        # Referência forte até o fim da avaliação: evita reutilização de id().
+        self._referencias.append(valor)
+        try:
+            texto = _converter_pathlike(valor)
+        except _CaminhoInvalido as exc:
+            self._resultados[identificador] = ("erro", str(exc))
+            raise
+        self._resultados[identificador] = ("ok", texto)
+        return texto
+
+
+def _iterar_strings(valor, _vistos=None, _cache=None):
     """Percorre strings e PathLike em qualquer profundidade suportada.
 
     ``_vistos`` guarda os ``id`` dos contêineres já visitados para interromper
-    estruturas cíclicas. Objetos de outros tipos são ignorados, sem ``str()``.
+    estruturas cíclicas. ``_cache`` garante uma única conversão por PathLike na
+    avaliação. Objetos de outros tipos são ignorados, sem ``str()``.
     """
+    if _cache is None:
+        _cache = _CacheConversaoPathLike()
     if isinstance(valor, str):
         yield valor
         return
     if isinstance(valor, os.PathLike):
         # Não retorna: um objeto patológico que também seja contêiner tem o
         # caminho e o conteúdo inspecionados.
-        yield _converter_pathlike(valor)
+        yield _cache.converter(valor)
     if isinstance(valor, (dict, list, tuple, set, frozenset)):
         if _vistos is None:
             _vistos = set()
@@ -208,11 +242,11 @@ def _iterar_strings(valor, _vistos=None):
         _vistos.add(identificador)
         if isinstance(valor, dict):
             for chave, item in valor.items():
-                yield from _iterar_strings(chave, _vistos)
-                yield from _iterar_strings(item, _vistos)
+                yield from _iterar_strings(chave, _vistos, _cache)
+                yield from _iterar_strings(item, _vistos, _cache)
         else:
             for item in valor:
-                yield from _iterar_strings(item, _vistos)
+                yield from _iterar_strings(item, _vistos, _cache)
 
 
 def _validar_argumentos(args):
@@ -220,11 +254,13 @@ def _validar_argumentos(args):
     if not isinstance(args, dict):
         return None
 
+    cache = _CacheConversaoPathLike()
+
     caminho_explicito = args.get("path")
     if caminho_explicito is not None:
         if isinstance(caminho_explicito, os.PathLike):
             try:
-                texto = _converter_pathlike(caminho_explicito)
+                texto = cache.converter(caminho_explicito)
             except _CaminhoInvalido as exc:
                 return str(exc)
             motivo = _motivo_protegido(texto)
@@ -234,7 +270,7 @@ def _validar_argumentos(args):
             return f"argumento de caminho inválido: {type(caminho_explicito).__name__}"
 
     try:
-        for valor in _iterar_strings(args):
+        for valor in _iterar_strings(args, _cache=cache):
             motivo = _motivo_protegido(valor)
             if motivo:
                 return motivo

@@ -330,6 +330,52 @@ class TestPolitica(unittest.TestCase):
         self.assertIn("protegido", resultado.error)
         self.assertEqual(runtime.calls, 0)
 
+    def test_pathlike_convertido_uma_vez_pelo_agent_core(self):
+        class PathLikeContador(os.PathLike):
+            def __init__(self, caminho):
+                self.caminho = caminho
+                self.chamadas = 0
+
+            def __fspath__(self):
+                self.chamadas += 1
+                return self.caminho
+
+        execucoes = {"total": 0}
+        registry = ToolRegistry()
+        spec = ToolSpec("ferramenta_pathlike", "diagnostico", "", Risk.READ)
+
+        def ferramenta(**kwargs):
+            execucoes["total"] += 1
+            return {"campos": sorted(kwargs)}
+
+        registry.register(spec, ferramenta)
+        core = AgentCore(registry, PolicyEngine(Autonomy.TOTAL))
+
+        objeto = PathLikeContador(r"C:\WindowsApps\seguro.txt")
+        resultado = core.run_tool(
+            ToolCall(
+                "ferramenta_pathlike",
+                {"path": objeto, "target": objeto},
+            )
+        )
+        self.assertTrue(resultado.ok)
+        self.assertEqual(objeto.chamadas, 1)
+        self.assertEqual(execucoes["total"], 1)
+
+    def test_pathlike_com_conversao_invalida_nao_executa(self):
+        class PathLikeFalha(os.PathLike):
+            def __fspath__(self):
+                raise RuntimeError("falha proposital")
+
+        runtime = RuntimeFake()
+        core, _ = core_com_ferramenta(runtime=runtime)
+        resultado = core.run_tool(
+            ToolCall("describe_capabilities", {"target": PathLikeFalha()})
+        )
+        self.assertFalse(resultado.ok)
+        self.assertIn("inválido", resultado.error)
+        self.assertEqual(runtime.calls, 0)
+
 
 class TestPontaAPonta(unittest.TestCase):
     def test_fluxo_completo_agent_core_registry_policy_runtime(self):
