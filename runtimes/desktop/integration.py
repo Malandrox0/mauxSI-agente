@@ -56,11 +56,12 @@ CAPABILITY_TOOL_MANIFEST = ToolManifest(
 
 
 class CapabilityReportProvider:
-    """Entrega um relatorio pre-existente ou executa a descoberta uma vez.
+    """Entrega um relatorio pre-existente ou executa a descoberta passiva uma vez.
 
-    A descoberta usa ``discover_passive`` quando disponivel. Nao aceita
-    ``runtime_kwargs``: uma ferramenta registrada como READ nao pode ter o
-    comportamento alterado por parametros implicitos.
+    Nao aceita ``runtime_kwargs``: uma ferramenta registrada como READ nao pode
+    ter o comportamento alterado por parametros implicitos. Um runtime fornecido
+    precisa expor ``discover_passive()``; o metodo ativo ``discover()`` nunca e
+    usado como fallback.
     """
 
     def __init__(
@@ -70,14 +71,16 @@ class CapabilityReportProvider:
     ):
         self._report = report
         self._runtime = runtime or WindowsRuntimeDiscovery()
+        self._passive = getattr(self._runtime, "discover_passive", None)
 
     def get_report(self) -> CapabilityReport:
         if self._report is None:
-            passiva = getattr(self._runtime, "discover_passive", None)
-            if callable(passiva):
-                self._report = passiva()
-            else:
-                self._report = self._runtime.discover()
+            if not callable(self._passive):
+                raise TypeError(
+                    "runtime sem contrato passivo explicito: "
+                    "discover_passive() e obrigatorio para ferramenta READ"
+                )
+            self._report = self._passive()
         return self._report
 
 

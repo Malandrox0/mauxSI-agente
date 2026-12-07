@@ -75,6 +75,9 @@ class RuntimeFake:
             raise self.erro
         return self.report
 
+    def discover_passive(self):
+        return self.discover()
+
 
 def core_com_ferramenta(runtime=None, regulator=Autonomy.OBSERVADOR, **policy_kw):
     registry = ToolRegistry()
