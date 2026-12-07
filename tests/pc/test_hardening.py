@@ -341,13 +341,15 @@ class TestSondagensExternas(unittest.TestCase):
         self.assertEqual(cap.status, CapabilityStatus.UNAVAILABLE)
         self.assertIsNone(cap.evidence["path"])
 
-    def test_cli_default_nao_habilita_versoes(self):
+    def test_cli_nao_oferece_probe_ativo(self):
         from runtimes.desktop.cli import _build_parser
 
         args = _build_parser().parse_args([])
-        self.assertFalse(args.probe_versions)
-        args = _build_parser().parse_args(["--probe-versions"])
-        self.assertTrue(args.probe_versions)
+        self.assertFalse(hasattr(args, "probe_versions"))
+        with self.assertRaises(SystemExit):
+            _build_parser().parse_args(["--probe-versions"])
+        args = _build_parser().parse_args(["--no-version-probes"])
+        self.assertTrue(args.no_version_probes)
 
 
 if __name__ == "__main__":

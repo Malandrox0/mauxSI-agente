@@ -1,20 +1,24 @@
-"""CLI opcional para executar a descoberta e imprimir o relatorio."""
+"""CLI opcional, estritamente passiva, para imprimir o relatorio de descoberta."""
 from __future__ import annotations
 
 import argparse
 from typing import Optional, Sequence
 
-from .discovery import discover_capabilities
+from .discovery import WindowsRuntimeDiscovery
 
 
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="python -m runtimes.desktop.cli",
-        description="Descobre capacidades do ambiente Windows.",
+        description=(
+            "Descoberta passiva de capacidades do ambiente Windows. A CLI nao "
+            "executa subprocessos, sondagens de versao ou probes ativos e nao "
+            "aplica o Policy Engine."
+        ),
     )
     parser.add_argument(
         "--workspace",
-        help="Workspace autorizado. Se ausente, usa MAUXSI_WORKSPACE.",
+        help="Workspace a descrever. Se ausente, usa MAUXSI_WORKSPACE.",
     )
     parser.add_argument(
         "--format",
@@ -23,27 +27,19 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Formato da saida (padrao: text).",
     )
     parser.add_argument(
-        "--probe-versions",
-        action="store_true",
-        help=(
-            "Habilita explicitamente a consulta de versao de PowerShell/Git. "
-            "A descoberta padrao e passiva e nao escreve no workspace."
-        ),
-    )
-    parser.add_argument(
         "--no-version-probes",
         action="store_true",
-        help="Compatibilidade: garante que nenhuma sondagem de versao seja feita.",
+        help=(
+            "Compatibilidade: a CLI e sempre passiva e nao executa sondagens "
+            "de versao."
+        ),
     )
     return parser
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
     args = _build_parser().parse_args(argv)
-    relatorio = discover_capabilities(
-        workspace=args.workspace,
-        probe_versions=args.probe_versions and not args.no_version_probes,
-    )
+    relatorio = WindowsRuntimeDiscovery(workspace=args.workspace).discover_passive()
     if args.format == "json":
         print(relatorio.to_json())
     else:
