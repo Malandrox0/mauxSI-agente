@@ -35,6 +35,7 @@ class ProbeContext:
     is_dir: Callable[[str], bool]
     is_symlink: Callable[[str], bool]
     readable: Callable[[str], bool]
+    writable: Callable[[str], bool]
     run_command: Callable[[List[str]], str]
     write_probe: Callable[[str], str]
     remove_file: Callable[[str], None]
@@ -166,6 +167,7 @@ def default_context(
         is_dir=os.path.isdir,
         is_symlink=os.path.islink,
         readable=lambda caminho: os.access(caminho, os.R_OK),
+        writable=lambda caminho: os.access(caminho, os.W_OK),
         run_command=_make_run_command(timeout_seconds),
         write_probe=create_temp_probe,
         remove_file=os.unlink,

@@ -238,7 +238,7 @@ class TestPreservacaoDoCaminho(unittest.TestCase):
                 CapabilityStatus.UNAVAILABLE,
             )
 
-    def test_workspace_alterado_entre_verificacao_e_escrita_fluxo_real(self):
+    def test_descoberta_passiva_nao_revalida_para_escrita(self):
         with tempfile.TemporaryDirectory() as raiz:
             realpath_real = os.path.realpath
             chamadas = {"total": 0}
@@ -254,11 +254,9 @@ class TestPreservacaoDoCaminho(unittest.TestCase):
             rel = WindowsRuntimeDiscovery(context=ctx).discover()
             cap = rel.get("workspace.writable")
 
-            self.assertEqual(cap.status, CapabilityStatus.UNKNOWN)
-            self.assertTrue(
-                any(erro.error_type == "TOCTOU" for erro in rel.errors)
-            )
-            self.assertGreaterEqual(chamadas["total"], 2)
+            # A descoberta passiva nao escreve e nao promete revalidacao de
+            # escrita; a garantia de identidade fica no acesso por handle.
+            self.assertEqual(cap.evidence["write_test"], "not_performed")
             self.assertEqual(_probes(raiz), [])
 
 

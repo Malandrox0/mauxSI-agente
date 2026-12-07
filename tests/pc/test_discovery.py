@@ -25,7 +25,6 @@ from runtimes.desktop import (
     discover_capabilities,
 )
 from runtimes.desktop.cli import main as cli_main
-from runtimes.desktop.probe_context import create_temp_probe
 
 
 def _lstat_simulado(caminho):
@@ -58,6 +57,7 @@ def contexto(sistema="Windows", workspace=None, **sobrescritas):
         is_dir=lambda caminho: True,
         is_symlink=lambda caminho: False,
         readable=lambda caminho: True,
+        writable=lambda caminho: True,
         run_command=lambda argv: "",
         write_probe=lambda caminho: caminho + "\\.mauxsi-probe-1.tmp",
         remove_file=lambda caminho: None,
@@ -226,9 +226,24 @@ class TestDeteccao(unittest.TestCase):
         self.assertEqual(
             rel.get("workspace.readable").status, CapabilityStatus.REQUIRES_PERMISSION
         )
+        # A permissao de escrita e avaliada separadamente e nao realiza escrita.
         self.assertEqual(
-            rel.get("workspace.writable").status, CapabilityStatus.UNKNOWN
+            rel.get("workspace.writable").status, CapabilityStatus.AVAILABLE
         )
+
+    def test_permissao_de_escrita_negada_nao_escreve(self):
+        chamadas = []
+
+        def negado(caminho):
+            chamadas.append(caminho)
+            return False
+
+        ctx = contexto(workspace="C:\\workspace", writable=negado)
+        rel = relatorio(ctx)
+        cap = rel.get("workspace.writable")
+        self.assertEqual(cap.status, CapabilityStatus.REQUIRES_PERMISSION)
+        self.assertEqual(chamadas, ["C:\\workspace"])
+        self.assertEqual(cap.evidence["write_test"], "not_performed")
 
     def test_leitura_negada_por_flag(self):
         ctx = contexto(workspace="C:\\workspace", readable=lambda caminho: False)
@@ -250,22 +265,24 @@ class TestDeteccao(unittest.TestCase):
                     rel.get(identificador).status, CapabilityStatus.UNAVAILABLE
                 )
 
-    def test_workspace_acessivel_com_limpeza(self):
+    def test_workspace_acessivel_sem_escrita(self):
         with tempfile.TemporaryDirectory() as temporario:
+            chamadas = []
             ctx = contexto(
                 workspace=temporario,
                 exists=os.path.exists,
                 is_dir=os.path.isdir,
                 is_symlink=os.path.islink,
-                readable=lambda caminho: os.access(caminho, os.R_OK),
-                write_probe=create_temp_probe,
-                remove_file=os.unlink,
+                writable=lambda caminho: os.access(caminho, os.W_OK),
+                write_probe=lambda caminho: chamadas.append(caminho),
+                remove_file=lambda caminho: chamadas.append(caminho),
             )
             rel = relatorio(ctx)
             gravavel = rel.get("workspace.writable")
             self.assertEqual(gravavel.status, CapabilityStatus.AVAILABLE)
-            self.assertTrue(gravavel.evidence["cleanup_ok"])
+            self.assertEqual(gravavel.evidence["write_test"], "not_performed")
             self.assertEqual(os.listdir(temporario), [])
+            self.assertEqual(chamadas, [])
 
     def test_workspace_sem_permissao_de_escrita(self):
         removidos = []
@@ -275,7 +292,7 @@ class TestDeteccao(unittest.TestCase):
 
         ctx = contexto(
             workspace="C:\\workspace",
-            write_probe=negado,
+            writable=negado,
             remove_file=removidos.append,
         )
         cap = relatorio(ctx).get("workspace.writable")
@@ -295,11 +312,11 @@ class TestDeteccao(unittest.TestCase):
     def test_comportamento_seguro_em_diretorio_protegido(self):
         chamados = []
 
-        def write(caminho):
+        def writable(caminho):
             chamados.append(caminho)
-            return caminho + "\\.mauxsi-probe-1.tmp"
+            return True
 
-        ctx = contexto(workspace="C:\\Windows\\System32", write_probe=write)
+        ctx = contexto(workspace="C:\\Windows\\System32", writable=writable)
         cap = relatorio(ctx).get("workspace.writable")
         self.assertEqual(cap.status, CapabilityStatus.UNKNOWN)
         self.assertEqual(chamados, [])
@@ -309,27 +326,25 @@ class TestDeteccao(unittest.TestCase):
         ctx = contexto(
             workspace="C:\\workspace",
             is_symlink=lambda caminho: True,
-            write_probe=lambda caminho: chamados.append(caminho) or "x",
+            writable=lambda caminho: chamados.append(caminho) or True,
         )
         cap = relatorio(ctx).get("workspace.writable")
         self.assertEqual(cap.status, CapabilityStatus.UNKNOWN)
         self.assertEqual(chamados, [])
 
-    def test_falha_na_limpeza_e_registrada(self):
-        def remove(caminho):
-            raise OSError("nao foi possivel remover")
-
+    def test_falha_na_limpeza_nao_existe_na_descoberta_passiva(self):
+        # A descoberta passiva nao cria arquivo, portanto nao ha limpeza.
+        removidos = []
         rel = relatorio(
             contexto(
                 workspace="C:\\workspace",
-                write_probe=lambda caminho: caminho + "\\.mauxsi-probe-1.tmp",
-                remove_file=remove,
+                remove_file=removidos.append,
             )
         )
         cap = rel.get("workspace.writable")
-        self.assertEqual(cap.status, CapabilityStatus.UNKNOWN)
-        self.assertFalse(cap.evidence["cleanup_ok"])
-        self.assertTrue(any(e.capability_id == "workspace.writable" for e in rel.errors))
+        self.assertEqual(cap.status, CapabilityStatus.AVAILABLE)
+        self.assertEqual(cap.evidence["write_test"], "not_performed")
+        self.assertEqual(removidos, [])
 
     def test_workspace_por_variavel_de_ambiente(self):
         with tempfile.TemporaryDirectory() as temporario:

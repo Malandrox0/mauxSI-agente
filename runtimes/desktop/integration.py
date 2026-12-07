@@ -38,8 +38,9 @@ CAPABILITY_TOOL_SPEC = ToolSpec(
     name=CAPABILITY_TOOL_NAME,
     category=CAPABILITY_TOOL_CATEGORY,
     description=(
-        "Descreve as capacidades detectadas pelo Windows Runtime. "
-        "Somente leitura; nao executa comandos nem altera o sistema."
+        "Descreve as capacidades detectadas pelo Windows Runtime usando "
+        "descoberta passiva. Nao cria, escreve ou remove arquivos, nao executa "
+        "subprocessos e nao altera o sistema."
     ),
     risk=Risk.READ,
     platforms=("windows",),
@@ -55,33 +56,37 @@ CAPABILITY_TOOL_MANIFEST = ToolManifest(
 
 
 class CapabilityReportProvider:
-    """Entrega um relatorio pre-existente ou executa a descoberta uma vez."""
+    """Entrega um relatorio pre-existente ou executa a descoberta uma vez.
+
+    A descoberta usa ``discover_passive`` quando disponivel. Nao aceita
+    ``runtime_kwargs``: uma ferramenta registrada como READ nao pode ter o
+    comportamento alterado por parametros implicitos.
+    """
 
     def __init__(
         self,
         report: Optional[CapabilityReport] = None,
         runtime: Optional[Any] = None,
-        **runtime_kwargs: Any,
     ):
         self._report = report
-        # O padrao do runtime mantem probe_versions=False.
-        self._runtime = runtime or WindowsRuntimeDiscovery(**runtime_kwargs)
+        self._runtime = runtime or WindowsRuntimeDiscovery()
 
     def get_report(self) -> CapabilityReport:
         if self._report is None:
-            self._report = self._runtime.discover()
+            passiva = getattr(self._runtime, "discover_passive", None)
+            if callable(passiva):
+                self._report = passiva()
+            else:
+                self._report = self._runtime.discover()
         return self._report
 
 
 def create_describe_capabilities_tool(
     report: Optional[CapabilityReport] = None,
     runtime: Optional[Any] = None,
-    **runtime_kwargs: Any,
 ) -> Tuple[ToolSpec, Callable[..., Dict[str, Any]]]:
     """Cria ``(ToolSpec, funcao)`` prontos para o Tool Registry."""
-    provider = CapabilityReportProvider(
-        report=report, runtime=runtime, **runtime_kwargs
-    )
+    provider = CapabilityReportProvider(report=report, runtime=runtime)
 
     def describe_capabilities(capability_id: str = "") -> Dict[str, Any]:
         if capability_id is None:
@@ -110,11 +115,8 @@ def register_describe_capabilities(
     registry: ToolRegistry,
     report: Optional[CapabilityReport] = None,
     runtime: Optional[Any] = None,
-    **runtime_kwargs: Any,
 ) -> ToolSpec:
     """Registra a ferramenta no registry, sem executar nada por conta propria."""
-    spec, funcao = create_describe_capabilities_tool(
-        report=report, runtime=runtime, **runtime_kwargs
-    )
+    spec, funcao = create_describe_capabilities_tool(report=report, runtime=runtime)
     registry.register(spec, funcao, manifest=CAPABILITY_TOOL_MANIFEST)
     return spec

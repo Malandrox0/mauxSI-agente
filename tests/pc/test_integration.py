@@ -93,7 +93,8 @@ class TestFerramenta(unittest.TestCase):
         self.assertEqual(spec.risk, Risk.READ)
         self.assertEqual(spec.category, "diagnostico")
         self.assertEqual(spec.platforms, ("windows",))
-        self.assertIn("Somente leitura", spec.description)
+        self.assertIn("descoberta passiva", spec.description)
+        self.assertIn("Nao cria", spec.description)
         self.assertTrue(callable(funcao))
         self.assertIn(CAPABILITY_TOOL_SPEC, registry.list())
 

@@ -1,12 +1,12 @@
-"""Detectores de capacidades do Windows Runtime.
+"""Detectores passivos de capacidades do Windows Runtime.
 
-Cada detector e pequeno, deterministico e nao possui efeitos colaterais alem
-do teste controlado e temporario de escrita no workspace autorizado.
+A descoberta nao cria, escreve ou remove arquivos e nao executa subprocessos
+por padrao. Sondagens de versao sao explicitas e o teste de escrita vive em
+``runtimes.desktop.active_probes`` com risco WRITE.
 """
 from __future__ import annotations
 
 import re
-import stat
 import subprocess
 from dataclasses import dataclass
 from typing import Any, Callable, Dict, List, Optional, Tuple
@@ -16,7 +16,6 @@ from .path_safety import (
     SAFE,
     PathSafetyChecker,
     PathSafetyResult,
-    _e_link,
 )
 from .probe_context import ProbeContext
 
@@ -445,8 +444,127 @@ def detect_workspace_readable(
     )
 
 
-_PREFIXO_PROBE = ".mauxsi-probe-"
-_SUFIXO_PROBE = ".tmp"
+def detect_workspace_writable(
+    ctx: ProbeContext, errors: List[DetectionError]
+) -> Capability:
+    """Descoberta passiva: consulta permissao, sem criar/remover arquivos.
+
+    A criacao de arquivo de teste e uma operacao separada de risco WRITE
+    (``runtimes.desktop.active_probes``). Esta funcao nunca chama
+    ``write_probe``, ``remove_file`` ou ``run_command``.
+    """
+    definition = DEFINICOES["workspace.writable"]
+    if not ctx.workspace:
+        return _make_capability(
+            ctx,
+            definition,
+            CapabilityStatus.UNAVAILABLE,
+            "Workspace nao configurado.",
+            {"path": None},
+            {"write_test": "not_performed", "atomic_guarantee": False},
+        )
+    entrada = ctx.workspace_input or ctx.workspace
+    caminho = ctx.workspace_path or ctx.workspace
+    checker = PathSafetyChecker.from_context(ctx)
+    if checker.has_unresolved_variable(entrada):
+        return _make_capability(
+            ctx,
+            definition,
+            CapabilityStatus.UNKNOWN,
+            "Caminho do workspace contem variavel de ambiente nao resolvida.",
+            {
+                "path": caminho,
+                "workspace_original": entrada,
+                "workspace_expanded": ctx.workspace_expanded,
+                "workspace_candidate": caminho,
+            },
+            {"write_test": "not_performed", "atomic_guarantee": False},
+        )
+    if not ctx.exists(caminho) or not ctx.is_dir(caminho):
+        return _make_capability(
+            ctx,
+            definition,
+            CapabilityStatus.UNAVAILABLE,
+            "Workspace inexistente ou nao e um diretorio.",
+            {"path": caminho},
+            {"write_test": "not_performed", "atomic_guarantee": False},
+        )
+    if ctx.is_symlink(caminho):
+        return _make_capability(
+            ctx,
+            definition,
+            CapabilityStatus.UNKNOWN,
+            "Workspace e um link simbolico; permissao de escrita nao avaliada.",
+            {"path": caminho, "symlink": True},
+            {"write_test": "not_performed", "atomic_guarantee": False},
+        )
+
+    resultado = checker.check(entrada)
+    if resultado.status != SAFE:
+        return _bloqueio_de_caminho(ctx, definition, errors, resultado)
+
+    try:
+        permitido = ctx.writable(caminho)
+    except PermissionError as exc:
+        return _make_capability(
+            ctx,
+            definition,
+            CapabilityStatus.REQUIRES_PERMISSION,
+            f"Permissao de escrita negada: {exc}",
+            {
+                "path": caminho,
+                "resolved_path": resultado.resolved,
+                "write_test": "not_performed",
+            },
+            {"write_test": "not_performed", "atomic_guarantee": False},
+        )
+    except OSError as exc:
+        return _make_capability(
+            ctx,
+            definition,
+            CapabilityStatus.UNKNOWN,
+            f"Nao foi possivel avaliar a permissao de escrita: {exc}",
+            {
+                "path": caminho,
+                "resolved_path": resultado.resolved,
+                "write_test": "not_performed",
+            },
+            {"write_test": "not_performed", "atomic_guarantee": False},
+        )
+
+    if not permitido:
+        return _make_capability(
+            ctx,
+            definition,
+            CapabilityStatus.REQUIRES_PERMISSION,
+            "Permissao de escrita negada pelo sistema.",
+            {
+                "path": caminho,
+                "resolved_path": resultado.resolved,
+                "write_test": "not_performed",
+            },
+            {"write_test": "not_performed", "atomic_guarantee": False},
+        )
+
+    return _make_capability(
+        ctx,
+        definition,
+        CapabilityStatus.AVAILABLE,
+        "Workspace com permissao de escrita; nenhuma escrita foi realizada.",
+        {
+            "path": caminho,
+            "workspace_original": entrada,
+            "workspace_expanded": ctx.workspace_expanded,
+            "workspace_candidate": caminho,
+            "resolved_path": resultado.resolved,
+            "write_test": "not_performed",
+            "cleanup_ok": True,
+            "created_verified": False,
+            "toctou_revalidated": False,
+            "probe_file": None,
+        },
+        {"write_test": "not_performed", "atomic_guarantee": False},
+    )
 
 
 def _bloqueio_de_caminho(
@@ -470,221 +588,6 @@ def _bloqueio_de_caminho(
         {"path": ctx.workspace, "path_safety": resultado.status,
          "path_evidence": resultado.evidence},
         {"write_test": "blocked", "atomic_guarantee": False},
-    )
-
-
-def _nome_e_valido(caminho: str, checker: PathSafetyChecker) -> bool:
-    nome = checker.modulo.basename(str(caminho))
-    return nome.startswith(_PREFIXO_PROBE) and nome.endswith(_SUFIXO_PROBE)
-
-
-def _verificar_arquivo_criado(
-    ctx: ProbeContext,
-    checker: PathSafetyChecker,
-    criado: str,
-    raiz_resolvida: str,
-) -> Tuple[bool, str]:
-    """Confirma que o arquivo esta dentro do workspace e e regular, sem links."""
-    if not _nome_e_valido(criado, checker):
-        return False, "Arquivo criado nao possui o nome esperado da sondagem."
-    try:
-        if not checker.is_within(criado, raiz_resolvida):
-            return False, "Arquivo criado esta fora do workspace autorizado."
-        resolvido = checker.resolve(criado)
-        pai = checker.modulo.dirname(resolvido)
-        if not checker.same_path(pai, raiz_resolvida):
-            return False, "Diretorio pai do arquivo nao e o workspace autorizado."
-        info = ctx.lstat(criado)
-        if _e_link(info):
-            return False, "Arquivo criado e um link; nao e seguro considera-lo valido."
-        if not stat.S_ISREG(getattr(info, "st_mode", 0)):
-            return False, "Arquivo criado nao e um arquivo regular."
-    except OSError as exc:
-        return False, (
-            "Nao foi possivel verificar o arquivo criado: "
-            f"{type(exc).__name__}: {exc}"
-        )
-    return True, "Arquivo temporario verificado dentro do workspace autorizado."
-
-
-def detect_workspace_writable(
-    ctx: ProbeContext, errors: List[DetectionError]
-) -> Capability:
-    definition = DEFINICOES["workspace.writable"]
-    if not ctx.workspace:
-        return _make_capability(
-            ctx,
-            definition,
-            CapabilityStatus.UNAVAILABLE,
-            "Workspace nao configurado.",
-            {"path": None},
-        )
-    entrada = ctx.workspace_input or ctx.workspace
-    caminho = ctx.workspace_path or ctx.workspace
-    checker = PathSafetyChecker.from_context(ctx)
-    if checker.has_unresolved_variable(entrada):
-        return _make_capability(
-            ctx,
-            definition,
-            CapabilityStatus.UNKNOWN,
-            "Caminho do workspace contem variavel de ambiente nao resolvida.",
-            {
-                "path": caminho,
-                "workspace_original": entrada,
-                "workspace_expanded": ctx.workspace_expanded,
-                "workspace_candidate": caminho,
-            },
-            {"write_test": "blocked", "atomic_guarantee": False},
-        )
-    if not ctx.exists(caminho) or not ctx.is_dir(caminho):
-        return _make_capability(
-            ctx,
-            definition,
-            CapabilityStatus.UNAVAILABLE,
-            "Workspace inexistente ou nao e um diretorio.",
-            {"path": caminho},
-        )
-    if ctx.is_symlink(caminho):
-        return _make_capability(
-            ctx,
-            definition,
-            CapabilityStatus.UNKNOWN,
-            "Workspace e um link simbolico; teste de escrita nao realizado.",
-            {"path": caminho, "symlink": True},
-        )
-
-    primeira = checker.check(entrada)
-    if primeira.status != SAFE:
-        return _bloqueio_de_caminho(ctx, definition, errors, primeira)
-
-    try:
-        if not ctx.readable(caminho):
-            return _make_capability(
-                ctx,
-                definition,
-                CapabilityStatus.REQUIRES_PERMISSION,
-                "Leitura do workspace negada; escrita nao testada.",
-                {"path": caminho, "resolved_path": primeira.resolved},
-            )
-    except OSError as exc:
-        return _make_capability(
-            ctx,
-            definition,
-            CapabilityStatus.UNKNOWN,
-            f"Nao foi possivel avaliar a leitura antes de testar escrita: {exc}",
-            {"path": caminho},
-        )
-
-    # Revalidacao imediata antes da escrita para reduzir janela TOCTOU.
-    segunda = checker.check(entrada)
-    if segunda.status != SAFE or not checker.same_path(
-        primeira.resolved or "", segunda.resolved or ""
-    ):
-        erro = DetectionError(
-            definition.id,
-            "TOCTOU",
-            "Workspace mudou entre a validacao e a escrita: "
-            f"{primeira.status}/{primeira.resolved} -> "
-            f"{segunda.status}/{segunda.resolved}",
-        )
-        errors.append(erro)
-        return _make_capability(
-            ctx,
-            definition,
-            CapabilityStatus.UNKNOWN,
-            erro.message,
-            {"path": caminho, "path_safety": segunda.status,
-             "toctou_revalidated": True},
-            {"write_test": "blocked", "atomic_guarantee": False},
-        )
-    if ctx.is_symlink(caminho):
-        return _make_capability(
-            ctx,
-            definition,
-            CapabilityStatus.UNKNOWN,
-            "Workspace passou a ser um link antes da escrita; teste cancelado.",
-            {"path": caminho, "symlink": True},
-            {"write_test": "blocked", "atomic_guarantee": False},
-        )
-
-    criado: Optional[str] = None
-    status = CapabilityStatus.AVAILABLE
-    motivo = "Arquivo temporario proprio criado no workspace autorizado."
-    limpeza_ok = True
-    verificado = False
-    raiz = segunda.resolved or caminho
-    try:
-        criado = ctx.write_probe(caminho)
-        if not criado:
-            status = CapabilityStatus.UNKNOWN
-            motivo = "Sondagem nao retornou o caminho do arquivo temporario criado."
-            errors.append(
-                DetectionError(definition.id, "ProbeVerification", motivo)
-            )
-        else:
-            verificado, motivo_verificacao = _verificar_arquivo_criado(
-                ctx, checker, criado, raiz
-            )
-            if not verificado:
-                status = CapabilityStatus.UNKNOWN
-                motivo = motivo_verificacao
-                errors.append(
-                    DetectionError(definition.id, "ProbeVerification", motivo)
-                )
-    except PermissionError as exc:
-        status = CapabilityStatus.REQUIRES_PERMISSION
-        motivo = f"Escrita no workspace negada: {exc}"
-    except OSError as exc:
-        status = CapabilityStatus.UNKNOWN
-        motivo = f"Escrita no workspace nao pôde ser determinada: {exc}"
-    finally:
-        if criado:
-            pode_remover = _nome_e_valido(criado, checker)
-            if pode_remover:
-                try:
-                    if not checker.is_within(criado, raiz):
-                        pode_remover = False
-                except OSError:
-                    pode_remover = False
-            if pode_remover:
-                try:
-                    ctx.remove_file(criado)
-                except Exception as exc:
-                    limpeza_ok = False
-                    status = CapabilityStatus.UNKNOWN
-                    motivo = (
-                        "Falha ao remover arquivo temporario criado pela sondagem: "
-                        f"{type(exc).__name__}: {exc}"
-                    )
-                    errors.append(
-                        DetectionError(definition.id, type(exc).__name__, motivo)
-                    )
-            else:
-                limpeza_ok = False
-                status = CapabilityStatus.UNKNOWN
-                motivo = (
-                    "Arquivo criado nao pode ser identificado com seguranca como "
-                    "proprio da sondagem; nao foi removido."
-                )
-                errors.append(DetectionError(definition.id, "UnsafeCleanup", motivo))
-
-    return _make_capability(
-        ctx,
-        definition,
-        status,
-        motivo,
-        {
-            "path": caminho,
-            "workspace_original": entrada,
-            "workspace_expanded": ctx.workspace_expanded,
-            "workspace_candidate": caminho,
-            "resolved_path": raiz,
-            "probe_file": checker.modulo.basename(criado) if criado else None,
-            "cleanup_ok": limpeza_ok,
-            "created_verified": verificado,
-            "toctou_revalidated": True,
-        },
-        {"write_test": "temporary_file", "atomic_guarantee": False},
     )
 
 
@@ -766,7 +669,7 @@ DEFINICOES: Dict[str, CapabilityDefinition] = {
         CapabilityDefinition(
             "workspace.writable",
             "Escrita no workspace",
-            "Testa escrita apenas com arquivo temporario proprio no workspace.",
+            "Avalia permissao de escrita sem criar, escrever ou remover arquivos.",
             detect_workspace_writable,
         ),
     )

@@ -25,7 +25,10 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--probe-versions",
         action="store_true",
-        help="Habilita explicitamente a consulta de versao de PowerShell/Git.",
+        help=(
+            "Habilita explicitamente a consulta de versao de PowerShell/Git. "
+            "A descoberta padrao e passiva e nao escreve no workspace."
+        ),
     )
     parser.add_argument(
         "--no-version-probes",

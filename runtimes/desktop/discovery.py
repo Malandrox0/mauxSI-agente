@@ -1,6 +1,7 @@
 """Motor de descoberta do Windows Runtime da equipe PC."""
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import List, Optional
 
 from .capability_model import (
@@ -42,7 +43,20 @@ class WindowsRuntimeDiscovery:
         return self._context
 
     def discover(self) -> CapabilityReport:
+        return self._discover(allow_version_probes=True)
+
+    def discover_passive(self) -> CapabilityReport:
+        """Descoberta sem escrita e sem subprocessos.
+
+        As sondagens de versao sao desabilitadas mesmo que o contexto tenha
+        ``probe_versions=True``; o probe de escrita passivo nao cria arquivos.
+        """
+        return self._discover(allow_version_probes=False)
+
+    def _discover(self, allow_version_probes: bool) -> CapabilityReport:
         ctx = self._context
+        if not allow_version_probes and ctx.probe_versions:
+            ctx = replace(ctx, probe_versions=False)
         erros: List[DetectionError] = []
         capacidades: List[Capability] = []
 

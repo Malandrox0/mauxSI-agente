@@ -1,3 +1,4 @@
+"""PC-004.3: descoberta passiva, separacao de risco e probe ativo explicito."""
 import os
 import platform
 import stat
@@ -10,8 +11,10 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 RAIZ = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-if RAIZ not in sys.path:
-    sys.path.insert(0, RAIZ)
+PACOTES = os.path.join(RAIZ, "packages")
+for caminho in (RAIZ, PACOTES):
+    if caminho not in sys.path:
+        sys.path.insert(0, caminho)
 
 from runtimes.desktop import (
     CapabilityStatus,
@@ -19,6 +22,7 @@ from runtimes.desktop import (
     default_context,
     discover_capabilities,
 )
+from runtimes.desktop.cli import main as cli_main
 
 REPARSE = 0x400
 
@@ -65,6 +69,7 @@ def contexto(workspace, **sobrescritas):
         is_dir=lambda caminho: True,
         is_symlink=lambda caminho: False,
         readable=lambda caminho: True,
+        writable=lambda caminho: True,
         run_command=lambda argv: "",
         write_probe=lambda caminho: caminho + "\\.mauxsi-probe-1.tmp",
         remove_file=lambda caminho: None,
@@ -79,17 +84,16 @@ def relatorio(ctx):
     return WindowsRuntimeDiscovery(context=ctx).discover()
 
 
-class TestHardeningDeCaminhos(unittest.TestCase):
+class TestDescobertaPassiva(unittest.TestCase):
     def test_symlink_apontando_para_diretorio_protegido(self):
         chamadas = []
         ctx = contexto(
             "C:\\workspace\\link",
-            is_symlink=lambda caminho: False,
             lstat=lambda caminho: stat_fake(symlink=True)
             if str(caminho).endswith("link")
             else stat_fake(tipo="dir"),
             realpath=lambda caminho: "C:\\Windows\\System32",
-            write_probe=lambda caminho: chamadas.append(caminho) or "x",
+            writable=lambda caminho: chamadas.append(caminho) or True,
         )
         cap = relatorio(ctx).get("workspace.writable")
         self.assertEqual(cap.status, CapabilityStatus.UNKNOWN)
@@ -103,7 +107,7 @@ class TestHardeningDeCaminhos(unittest.TestCase):
             lstat=lambda caminho: stat_fake(reparse=True)
             if str(caminho).endswith("workspace")
             else stat_fake(tipo="dir"),
-            write_probe=lambda caminho: chamadas.append(caminho) or "x",
+            writable=lambda caminho: chamadas.append(caminho) or True,
         )
         cap = relatorio(ctx).get("workspace.writable")
         self.assertEqual(cap.status, CapabilityStatus.UNKNOWN)
@@ -117,14 +121,14 @@ class TestHardeningDeCaminhos(unittest.TestCase):
             lstat=lambda caminho: stat_fake(reparse=True)
             if str(caminho).lower() == "c:\\links"
             else stat_fake(tipo="dir"),
-            write_probe=lambda caminho: chamadas.append(caminho) or "x",
+            writable=lambda caminho: chamadas.append(caminho) or True,
         )
         cap = relatorio(ctx).get("workspace.writable")
         self.assertEqual(cap.status, CapabilityStatus.UNKNOWN)
         self.assertEqual(chamadas, [])
         self.assertIn("link_component", cap.evidence["path_evidence"])
 
-    def test_caminho_relativo(self):
+    def test_caminho_relativo_sem_escrita(self):
         anterior = os.getcwd()
         with tempfile.TemporaryDirectory() as pasta:
             pai = os.path.dirname(pasta)
@@ -136,14 +140,17 @@ class TestHardeningDeCaminhos(unittest.TestCase):
                 os.chdir(anterior)
             cap = rel.get("workspace.writable")
             self.assertEqual(cap.status, CapabilityStatus.AVAILABLE)
-            self.assertTrue(cap.evidence["toctou_revalidated"])
-            restantes = [
-                item for item in os.listdir(pasta)
-                if item.startswith(".mauxsi-probe-")
-            ]
-            self.assertEqual(restantes, [])
+            self.assertEqual(cap.evidence["write_test"], "not_performed")
+            self.assertEqual(
+                [
+                    item
+                    for item in os.listdir(pasta)
+                    if item.startswith(".mauxsi-probe-")
+                ],
+                [],
+            )
 
-    def test_caminho_normalizado(self):
+    def test_caminho_normalizado_sem_escrita(self):
         with tempfile.TemporaryDirectory() as temporario:
             sub = os.path.join(temporario, "sub")
             os.makedirs(sub)
@@ -151,17 +158,21 @@ class TestHardeningDeCaminhos(unittest.TestCase):
             rel = discover_capabilities(workspace=caminho, probe_versions=False)
             cap = rel.get("workspace.writable")
             self.assertEqual(cap.status, CapabilityStatus.AVAILABLE)
-            restantes = [
-                nome for nome in os.listdir(temporario)
-                if nome.startswith(".mauxsi-probe-")
-            ]
-            self.assertEqual(restantes, [])
+            self.assertEqual(cap.evidence["write_test"], "not_performed")
+            self.assertEqual(
+                [
+                    nome
+                    for nome in os.listdir(temporario)
+                    if nome.startswith(".mauxsi-probe-")
+                ],
+                [],
+            )
 
     def test_caminho_protegido_com_variacao_de_maiusculas(self):
         chamadas = []
         ctx = contexto(
             "c:\\WiNdOwS\\SyStEm32\\x",
-            write_probe=lambda caminho: chamadas.append(caminho) or "x",
+            writable=lambda caminho: chamadas.append(caminho) or True,
         )
         cap = relatorio(ctx).get("workspace.writable")
         self.assertEqual(cap.status, CapabilityStatus.UNKNOWN)
@@ -172,89 +183,69 @@ class TestHardeningDeCaminhos(unittest.TestCase):
         chamadas = []
         ctx = contexto(
             "C:\\WindowsApps\\workspace",
-            write_probe=lambda caminho: chamadas.append(caminho)
-            or caminho + "\\.mauxsi-probe-1.tmp",
+            writable=lambda caminho: chamadas.append(caminho) or True,
         )
         cap = relatorio(ctx).get("workspace.writable")
         self.assertEqual(cap.status, CapabilityStatus.AVAILABLE)
-        self.assertEqual(len(chamadas), 1)
+        self.assertEqual(chamadas, ["C:\\WindowsApps\\workspace"])
 
     def test_link_seguido_de_ponto_ponto_nao_burla_a_protecao(self):
-        chamadas = []
         ctx = contexto(
             "C:\\links\\..\\workspace",
             lstat=lambda caminho: stat_fake(reparse=True)
             if str(caminho).lower() == "c:\\links"
             else stat_fake(tipo="dir"),
-            write_probe=lambda caminho: chamadas.append(caminho) or "x",
         )
         cap = relatorio(ctx).get("workspace.writable")
         self.assertEqual(cap.status, CapabilityStatus.UNKNOWN)
-        self.assertEqual(chamadas, [])
         self.assertEqual(
             cap.evidence["path_evidence"]["link_component"].lower(), "c:\\links"
         )
 
     def test_variavel_de_ambiente_nao_resolvida(self):
-        chamadas = []
-        ctx = contexto(
-            "%MAUXSI_NAO_EXISTE%\\workspace",
-            write_probe=lambda caminho: chamadas.append(caminho) or "x",
-        )
+        ctx = contexto("%MAUXSI_NAO_EXISTE%\\workspace")
         cap = relatorio(ctx).get("workspace.writable")
         self.assertEqual(cap.status, CapabilityStatus.UNKNOWN)
-        self.assertEqual(chamadas, [])
         self.assertIn("variavel", cap.reason)
 
-    def test_workspace_alterado_entre_verificacao_e_escrita(self):
-        chamadas = []
-        resolucoes = iter(["C:\\workspace", "C:\\workspace-movido"])
-
-        def realpath(caminho):
-            return next(resolucoes, "C:\\workspace-movido")
-
-        ctx = contexto(
-            "C:\\workspace",
-            realpath=realpath,
-            write_probe=lambda caminho: chamadas.append(caminho)
-            or caminho + "\\.mauxsi-probe-1.tmp",
-        )
-        rel = relatorio(ctx)
-        cap = rel.get("workspace.writable")
-        self.assertEqual(cap.status, CapabilityStatus.UNKNOWN)
-        self.assertEqual(chamadas, [])
-        self.assertTrue(any(e.error_type == "TOCTOU" for e in rel.errors))
-
-    def test_falha_ao_criar_arquivo_temporario(self):
-        def falha(caminho):
-            raise OSError("disco indisponivel")
-
-        ctx = contexto("C:\\workspace", write_probe=falha)
+    def test_permissao_de_escrita_negada(self):
+        ctx = contexto("C:\\workspace", writable=lambda caminho: False)
         cap = relatorio(ctx).get("workspace.writable")
-        self.assertEqual(cap.status, CapabilityStatus.UNKNOWN)
-        self.assertIn("nao pôde", cap.reason)
+        self.assertEqual(cap.status, CapabilityStatus.REQUIRES_PERMISSION)
+        self.assertEqual(cap.evidence["write_test"], "not_performed")
 
-    def test_falha_ao_remover_arquivo_temporario(self):
-        def falha(caminho):
-            raise OSError("arquivo bloqueado")
+    def test_descoberta_passiva_nao_chama_write_probe_nem_run_command(self):
+        def proibido(*args, **kwargs):
+            raise AssertionError("descoberta passiva nao pode ter efeito colateral")
 
-        rel = relatorio(contexto("C:\\workspace", remove_file=falha))
-        cap = rel.get("workspace.writable")
-        self.assertEqual(cap.status, CapabilityStatus.UNKNOWN)
-        self.assertFalse(cap.evidence["cleanup_ok"])
-        self.assertTrue(any(e.error_type == "OSError" for e in rel.errors))
+        with tempfile.TemporaryDirectory() as temporario:
+            ctx = contexto(
+                temporario,
+                exists=os.path.exists,
+                is_dir=os.path.isdir,
+                is_symlink=os.path.islink,
+                writable=lambda caminho: os.access(caminho, os.W_OK),
+                write_probe=proibido,
+                remove_file=proibido,
+                run_command=proibido,
+            )
+            rel = WindowsRuntimeDiscovery(context=ctx).discover_passive()
+            self.assertEqual(
+                rel.get("workspace.writable").status, CapabilityStatus.AVAILABLE
+            )
+            self.assertEqual(os.listdir(temporario), [])
 
-    def test_arquivo_criado_fora_do_workspace_nao_e_removido(self):
-        removidos = []
-        ctx = contexto(
-            "C:\\workspace",
-            write_probe=lambda caminho: "C:\\fora\\.mauxsi-probe-x.tmp",
-            remove_file=removidos.append,
-        )
-        cap = relatorio(ctx).get("workspace.writable")
-        self.assertEqual(cap.status, CapabilityStatus.UNKNOWN)
-        self.assertEqual(removidos, [])
-        self.assertFalse(cap.evidence["cleanup_ok"])
+    def test_cli_passiva_nao_executa_nem_escreve(self):
+        with tempfile.TemporaryDirectory() as temporario:
+            with patch(
+                "runtimes.desktop.probe_context.subprocess.run",
+                side_effect=AssertionError("CLI passiva nao pode executar subprocesso"),
+            ):
+                codigo = cli_main(
+                    ["--workspace", temporario, "--format", "json"]
+                )
+            self.assertEqual(codigo, 0)
+            self.assertEqual(os.listdir(temporario), [])
 
     @unittest.skipUnless(platform.system() == "Windows", "requer Windows real")
     def test_symlink_real_quando_suportado(self):
@@ -282,7 +273,10 @@ class TestSondagensExternas(unittest.TestCase):
             ):
                 rel = discover_capabilities(workspace=temporario)
             cap = rel.get("git")
-            self.assertIn(cap.status, (CapabilityStatus.AVAILABLE, CapabilityStatus.UNAVAILABLE))
+            self.assertIn(
+                cap.status,
+                (CapabilityStatus.AVAILABLE, CapabilityStatus.UNAVAILABLE),
+            )
             if cap.status == CapabilityStatus.AVAILABLE:
                 self.assertEqual(
                     cap.metadata["version_reason"],
@@ -313,8 +307,10 @@ class TestSondagensExternas(unittest.TestCase):
                 which=lambda nome: "C:\\fake\\git.exe" if nome == "git" else None,
             )
             concluido = subprocess.CompletedProcess(
-                args=["git"], returncode=0,
-                stdout=b"git version 2.43.0\n", stderr=b"",
+                args=["git"],
+                returncode=0,
+                stdout=b"git version 2.43.0\n",
+                stderr=b"",
             )
             with patch(
                 "runtimes.desktop.probe_context.subprocess.run",
