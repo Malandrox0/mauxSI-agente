@@ -73,6 +73,24 @@ _SECRET_PATTERN = re.compile(
 _BEARER_PATTERN = re.compile(r"(?i)\bbearer\s+[A-Za-z0-9._~+/=-]+")
 _MAX_STRING = 512
 _ZERO_HASH = "0" * 64
+_REQUIRED_RECORD_FIELDS = (
+    "seq",
+    "ts",
+    "event_id",
+    "type",
+    "payload",
+    "prev_hash",
+    "hash",
+)
+_HEX_DIGITS = frozenset("0123456789abcdef")
+
+
+def _is_hash(valor: Any) -> bool:
+    return (
+        type(valor) is str
+        and len(valor) == 64
+        and all(caractere in _HEX_DIGITS for caractere in valor)
+    )
 
 
 def _redact_value(valor: Any, chave: Optional[str] = None) -> Any:
@@ -271,15 +289,22 @@ class PersistentAuditSink:
             datetime.now(timezone.utc).timestamp()
             - self.retention_days * 86400
         )
-        for indice in range(1, self.max_files + 1):
+        # Remove apenas o prefixo mais antigo. Assim a cadeia remanescente
+        # continua continua e pode ser verificada com anchored=False.
+        for indice in range(self.max_files, 0, -1):
             caminho = self._rotated_path(indice)
             if not os.path.exists(caminho):
                 continue
             try:
-                if os.path.getmtime(caminho) < limite:
-                    os.unlink(caminho)
+                vencido = os.path.getmtime(caminho) < limite
             except OSError:
                 continue
+            if not vencido:
+                break
+            try:
+                os.unlink(caminho)
+            except OSError:
+                break
 
     # ------------------------------------------------------------------
     # Leitura, verificacao e ciclo de vida
@@ -294,141 +319,142 @@ class PersistentAuditSink:
             caminhos.append(self.path)
         return caminhos
 
-    def _load_tail(self) -> None:
+    def _check_chain(self):
+        """Valida todos os registros e a continuidade entre arquivos.
+
+        Retorna ``(total, anchored, ultimo, atuais, tamanho_atual)``. Levanta
+        ``AuditIntegrityError`` para corrupcao e ``AuditUnavailableError`` para
+        falha de leitura. A cadeia remanescente pode comecar em ``seq > 1``
+        quando a retencao removeu registros antigos de forma legitima; nesse
+        caso ``anchored`` e ``False``, mas os elos restantes precisam fechar.
+        """
+        total = 0
+        atuais = 0
+        tamanho_atual = 0
+        anchored = True
+        anterior: Optional[Dict[str, Any]] = None
         ultimo: Optional[Dict[str, Any]] = None
+
         for caminho in self._arquivos_para_verificacao():
             try:
                 with open(
                     caminho, "r", encoding="utf-8", errors="strict"
                 ) as arquivo:
-                    linhas = [linha for linha in arquivo if linha.strip()]
+                    linhas = list(arquivo)
             except OSError as exc:
                 raise AuditUnavailableError(
-                    f"nao foi possivel ler auditoria existente: {exc}"
+                    f"leitura da auditoria falhou: {caminho}: {exc}"
                 ) from exc
             except UnicodeError as exc:
                 raise AuditIntegrityError(
-                    f"auditoria existente nao e UTF-8 valida: {exc}"
-                ) from exc
-            if not linhas:
-                continue
-            try:
-                ultimo = json.loads(linhas[-1])
-            except json.JSONDecodeError as exc:
-                raise AuditIntegrityError(
-                    f"ultimo registro de auditoria invalido: {exc}"
-                ) from exc
-            if not isinstance(ultimo, Mapping):
-                raise AuditIntegrityError("ultimo registro nao e objeto")
-            if _record_hash(ultimo) != ultimo.get("hash"):
-                raise AuditIntegrityError("hash do ultimo registro nao confere")
-
-        if ultimo is not None:
-            try:
-                self._seq = int(ultimo["seq"])
-                self._prev_hash = str(ultimo["hash"])
-            except (KeyError, TypeError, ValueError) as exc:
-                raise AuditIntegrityError(
-                    f"ultimo registro de auditoria invalido: {exc}"
+                    f"auditoria nao e UTF-8 valida: {caminho}: {exc}"
                 ) from exc
 
-        self._records = 0
-        self._size = 0
-        if os.path.exists(self.path):
-            try:
-                with open(
-                    self.path, "r", encoding="utf-8", errors="strict"
-                ) as arquivo:
-                    atuais = [linha for linha in arquivo if linha.strip()]
-            except (OSError, UnicodeError) as exc:
-                raise AuditUnavailableError(
-                    f"nao foi possivel medir a auditoria atual: {exc}"
-                ) from exc
-            self._records = len(atuais)
-            self._size = sum(len(linha.encode("utf-8")) for linha in atuais)
+            for numero, linha in enumerate(linhas, start=1):
+                if not linha.strip():
+                    continue
+                local = f"{caminho}:{numero}"
+                try:
+                    registro = json.loads(linha)
+                except json.JSONDecodeError as exc:
+                    raise AuditIntegrityError(
+                        f"{local}: JSON invalido: {exc}"
+                    ) from exc
+                if not isinstance(registro, Mapping):
+                    raise AuditIntegrityError(
+                        f"{local}: registro nao e objeto"
+                    )
+
+                faltantes = [
+                    campo
+                    for campo in _REQUIRED_RECORD_FIELDS
+                    if campo not in registro
+                ]
+                if faltantes:
+                    raise AuditIntegrityError(
+                        f"{local}: campos obrigatorios ausentes: "
+                        f"{', '.join(faltantes)}"
+                    )
+                if not _is_hash(registro.get("hash")):
+                    raise AuditIntegrityError(f"{local}: hash invalido")
+                if not _is_hash(registro.get("prev_hash")):
+                    raise AuditIntegrityError(f"{local}: prev_hash invalido")
+
+                seq = registro.get("seq")
+                if type(seq) is not int or seq <= 0:
+                    raise AuditIntegrityError(f"{local}: seq invalido")
+                if type(registro.get("ts")) not in (int, float):
+                    raise AuditIntegrityError(f"{local}: ts invalido")
+                if type(registro.get("event_id")) is not str:
+                    raise AuditIntegrityError(f"{local}: event_id invalido")
+                if type(registro.get("type")) is not str:
+                    raise AuditIntegrityError(f"{local}: type invalido")
+                if not isinstance(registro.get("payload"), Mapping):
+                    raise AuditIntegrityError(f"{local}: payload invalido")
+
+                if _record_hash(registro) != registro.get("hash"):
+                    raise AuditIntegrityError(
+                        f"{local}: hash nao confere"
+                    )
+
+                if anterior is None:
+                    if seq == 1:
+                        if registro.get("prev_hash") != _ZERO_HASH:
+                            raise AuditIntegrityError(
+                                f"{local}: ancora inicial invalida"
+                            )
+                    else:
+                        anchored = False
+                        if registro.get("prev_hash") == _ZERO_HASH:
+                            raise AuditIntegrityError(
+                                f"{local}: inicio sem predecessor valido"
+                            )
+                else:
+                    if seq != anterior["seq"] + 1:
+                        raise AuditIntegrityError(
+                            f"{local}: sequencia quebrada"
+                        )
+                    if registro.get("prev_hash") != anterior.get("hash"):
+                        raise AuditIntegrityError(
+                            f"{local}: hash chain quebrada"
+                        )
+
+                anterior = registro
+                ultimo = registro
+                total += 1
+                if os.path.normcase(caminho) == os.path.normcase(self.path):
+                    atuais += 1
+                    tamanho_atual += len(linha.encode("utf-8"))
+
+        return total, anchored, ultimo, atuais, tamanho_atual
+
+    def _load_tail(self) -> None:
+        with self._lock:
+            (
+                _total,
+                _anchored,
+                ultimo,
+                atuais,
+                tamanho_atual,
+            ) = self._check_chain()
+            if ultimo is None:
+                self._seq = 0
+                self._prev_hash = _ZERO_HASH
+            else:
+                self._seq = ultimo["seq"]
+                self._prev_hash = ultimo["hash"]
+            self._records = atuais
+            self._size = tamanho_atual
 
     def verify(self) -> AuditVerification:
         with self._lock:
-            registros = 0
-            anterior: Optional[Dict[str, Any]] = None
-            anchored = True
-            for caminho in self._arquivos_para_verificacao():
-                try:
-                    with open(
-                        caminho, "r", encoding="utf-8", errors="strict"
-                    ) as arquivo:
-                        linhas = list(arquivo)
-                except OSError as exc:
-                    return AuditVerification(
-                        False, registros, anchored, f"leitura falhou: {exc}"
-                    )
-                except UnicodeError as exc:
-                    return AuditVerification(
-                        False, registros, anchored, f"UTF-8 invalido: {exc}"
-                    )
-                for numero, linha in enumerate(linhas, start=1):
-                    if not linha.strip():
-                        continue
-                    try:
-                        registro = json.loads(linha)
-                    except json.JSONDecodeError as exc:
-                        return AuditVerification(
-                            False,
-                            registros,
-                            anchored,
-                            f"{caminho}:{numero}: JSON invalido: {exc}",
-                        )
-                    if not isinstance(registro, Mapping):
-                        return AuditVerification(
-                            False,
-                            registros,
-                            anchored,
-                            f"{caminho}:{numero}: registro nao e objeto",
-                        )
-                    if _record_hash(registro) != registro.get("hash"):
-                        return AuditVerification(
-                            False,
-                            registros,
-                            anchored,
-                            f"{caminho}:{numero}: hash nao confere",
-                        )
-                    seq = registro.get("seq")
-                    if type(seq) is not int or seq <= 0:
-                        return AuditVerification(
-                            False,
-                            registros,
-                            anchored,
-                            f"{caminho}:{numero}: seq invalido",
-                        )
-                    if anterior is None:
-                        if seq == 1:
-                            if registro.get("prev_hash") != _ZERO_HASH:
-                                return AuditVerification(
-                                    False,
-                                    registros,
-                                    anchored,
-                                    f"{caminho}:{numero}: ancora inicial invalida",
-                                )
-                        else:
-                            anchored = False
-                    else:
-                        if seq != anterior["seq"] + 1:
-                            return AuditVerification(
-                                False,
-                                registros,
-                                anchored,
-                                f"{caminho}:{numero}: sequencia quebrada",
-                            )
-                        if registro.get("prev_hash") != anterior.get("hash"):
-                            return AuditVerification(
-                                False,
-                                registros,
-                                anchored,
-                                f"{caminho}:{numero}: hash chain quebrada",
-                            )
-                    anterior = registro
-                    registros += 1
-            return AuditVerification(True, registros, anchored, "")
+            try:
+                total, anchored, _ultimo, _atuais, _tamanho = self._check_chain()
+            except AuditUnavailableError as exc:
+                return AuditVerification(False, 0, True, str(exc))
+            except AuditIntegrityError as exc:
+                return AuditVerification(False, 0, True, str(exc))
+            return AuditVerification(True, total, anchored, "")
 
     def close(self) -> None:
         with self._lock:
