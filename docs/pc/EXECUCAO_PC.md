@@ -256,6 +256,20 @@ Convenção de entrada:
 
 ---
 
+## 2026-12-07 — P9.8a.2: guia de teste no PC
+
+- **Objetivo:** deixar um roteiro pronto para o usuário testar no PC sem
+  depender do assistente.
+- **O que foi feito:** `docs/pc/TESTE_NO_PC.md` com comandos, saída esperada do
+  `-SelfTest`, teste manual da UI, evidências (auditoria/token/logs), suíte de
+  testes, troubleshooting, o que ainda não está pronto e como instalar a
+  toolchain quando houver admin.
+- **Arquivos:** `docs/pc/TESTE_NO_PC.md`; link no `docs/ROADMAP_PC.md`.
+- **Resultados:** roteiro alinhado ao estado real (355 testes, self-test OK).
+- **Limitações:** não substitui a validação do build Tauri.
+
+---
+
 ## Próximas atualizações obrigatórias
 
 Ao concluir qualquer missão, acrescentar uma entrada com:

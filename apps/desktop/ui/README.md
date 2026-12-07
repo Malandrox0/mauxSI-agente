@@ -3,6 +3,8 @@
 Esqueleto da interface do `mauxSI.exe` (Tauri 2 + TypeScript) e ponte REST local
 com o composition root Python.
 
+Roteiro completo de teste no PC: [`docs/pc/TESTE_NO_PC.md`](../../../docs/pc/TESTE_NO_PC.md).
+
 ## O que existe
 
 - `index.html` com os ambientes **Chat** e **Operar** (abas estáticas).

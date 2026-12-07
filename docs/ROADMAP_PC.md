@@ -1086,6 +1086,8 @@ Documentos de apoio:
   fase e ordem recomendada das próximas missões.
 - [`docs/pc/DEVICE_PROFILE.md`](pc/DEVICE_PROFILE.md) — perfil medido do
   ambiente Windows (P0.6).
+- [`docs/pc/TESTE_NO_PC.md`](pc/TESTE_NO_PC.md) — roteiro de teste no PC
+  (self-test, UI, logs e bloqueios).
 - [`docs/pc/WINDOWS_RUNTIME_SECURITY_REVIEW.md`](pc/WINDOWS_RUNTIME_SECURITY_REVIEW.md)
   — hardening, achados e limitações do runtime.
 - [`docs/pc/WINDOWS_RUNTIME_DISCOVERY.md`](pc/WINDOWS_RUNTIME_DISCOVERY.md) e
