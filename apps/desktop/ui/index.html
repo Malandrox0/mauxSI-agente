@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>mauxSI</title>
+  </head>
+  <body>
+    <div id="app">
+      <header class="topbar">
+        <div class="brand">
+          <span class="brand-mark">m</span>
+          <span class="brand-name">mauxSI</span>
+        </div>
+        <nav class="tabs" aria-label="Ambientes">
+          <button type="button" data-view="chat" class="tab active">Chat</button>
+          <button type="button" data-view="operar" class="tab">Operar</button>
+        </nav>
+        <div class="build">P9.1 — esqueleto</div>
+      </header>
+
+      <main class="content">
+        <section id="chat" class="view active" aria-labelledby="chat-title">
+          <h1 id="chat-title">Chat</h1>
+          <p class="muted">
+            Estrutura da conversa entra na P9.4. Nenhuma mensagem é enviada e
+            nenhuma ferramenta é executada nesta fase.
+          </p>
+          <div class="placeholder">
+            <span>Histórico, modelos e memória serão conectados ao Agent Core.</span>
+          </div>
+        </section>
+
+        <section id="operar" class="view" aria-labelledby="operar-title">
+          <h1 id="operar-title">Operar — Workspace</h1>
+          <p class="muted">
+            Painel de tarefas, terminal, explorador e aprovações entram na P10.
+          </p>
+          <div class="placeholder">
+            <span>Workspace autônomo ainda não habilitado.</span>
+          </div>
+        </section>
+
+        <aside class="status" aria-labelledby="status-title">
+          <h2 id="status-title">Status</h2>
+          <p id="status-text" class="muted">
+            Núcleo Python não conectado neste esqueleto.
+          </p>
+          <button type="button" id="check-connection" class="primary">
+            Verificar conexão
+          </button>
+          <dl class="facts">
+            <dt>Interface</dt>
+            <dd>Tauri 2 + TypeScript (P9.1)</dd>
+            <dt>Núcleo</dt>
+            <dd>Python — composition root (A-02)</dd>
+            <dt>Ponte</dt>
+            <dd>Pendente (P9.8)</dd>
+          </dl>
+        </aside>
+      </main>
+
+      <footer class="footer">
+        mauxSI desktop — equipe PC. Sem execução de comandos nesta tela.
+      </footer>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
