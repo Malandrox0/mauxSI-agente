@@ -1,4 +1,4 @@
-# Windows Runtime — Integração com Agent Core (PC-002 + PC-003 + PC-004.1)
+# Windows Runtime - Integração com Agent Core (PC-002 + PC-003 + PC-004.1 + PC-004.1.1)
 
 ## 1. Objetivo
 
@@ -18,10 +18,10 @@ AgentCore.run_tool(ToolCall("describe_capabilities", ...))
 sanitize_arguments (PC-004.1)
         |
         v
-ToolRegistry.get("describe_capabilities")
+ToolRegistry.resolve("describe_capabilities")  -> snapshot revisado
         |
         v
-PolicyEngine.evaluate(spec, call)  +  validação de plataforma/risco
+PolicyEngine.evaluate(spec, call)  +  validação de risco/plataforma do snapshot
         |
         +---- DENY  -> policy.decided + tool.denied
         |
@@ -266,8 +266,9 @@ Arquivos: `tests/pc/test_integration.py`, `tests/pc/test_policy_paths.py` e
   TOCTOU; a operação não é atômica.
 - A composição de produção (`apps/desktop`) continua pendente (A-02). O adaptador e
   os testes não constituem composition root.
-- O manifesto de ferramenta registra revisão, mas não prova o comportamento da
-  função nem substitui sandbox (A-03 parcialmente resolvido).
+- O manifesto e o snapshot imutável protegem nome/risco/plataformas contra mutação
+  pós-registro (A-03 resolvido quanto à integridade). Eles não provam o
+  comportamento da função e não substituem sandbox.
 
 ## 8. Comandos de validação
 
@@ -279,6 +280,7 @@ python -m unittest discover -s tests/pc -p "test_policy_paths.py" -v
 python -m unittest discover -s tests/pc -p "test_pc0041_arguments.py" -v
 python -m unittest discover -s tests/pc -p "test_pc0041_paths.py" -v
 python -m unittest discover -s tests/pc -p "test_pc0041_agent_boundary.py" -v
+python -m unittest discover -s tests/pc -p "test_pc0041_1_registry.py" -v
 python -m compileall -q packages runtimes tests
 python -m runtimes.desktop.cli --format json --no-version-probes
 ```
@@ -300,6 +302,29 @@ operação do desktop:
 - `ToolManifest` registra revisão explícita de nome, risco e plataformas.
 
 Status: C-01..C-05, A-01, A-04, M-01..M-03 e B-01/B-02 corrigidos com regressão;
-A-03 parcialmente resolvido; A-02 (composition root) continua pendente. A PC-003
-não é declarada consolidada automaticamente. Consulte a seção 11 de
-`WINDOWS_RUNTIME_SECURITY_REVIEW.md` para detalhes e limitações.
+A-03 resolvido quanto à integridade dos metadados pós-registro; A-02 (composition
+root) continua pendente. A PC-003 não é declarada consolidada automaticamente.
+Consulte a seção 11 de `WINDOWS_RUNTIME_SECURITY_REVIEW.md` para detalhes e
+limitações.
+
+## 10. PC-004.1.1 — integridade do registro
+
+A PC-004.1.1 corrigiu a fronteira de registro levantada pela revisão independente:
+
+- `ToolManifest` passou a ser obrigatório em `ToolRegistry.register()`;
+- registro sem manifesto, não revisado, com nome/risco/plataformas divergentes ou
+  metadados inválidos é rejeitado;
+- o registry guarda um snapshot `RegisteredTool` imutável (nome, categoria,
+  descrição, risco, plataformas, função e manifesto) com fingerprint;
+- `resolve()` revalida manifesto, metadados e fingerprint; `get()` devolve cópia
+  independente de `ToolSpec` para compatibilidade;
+- re-registrar o mesmo nome é rejeitado, impedindo substituição/rebaixamento;
+- `AgentCore` usa `resolve()`, valida o snapshot, usa risco/plataformas revisados e
+  revalida imediatamente antes de chamar a função;
+- mutações em `spec.risk`, `spec.platforms`, `spec.name`, no retorno de `get()` ou no
+  snapshot interno são negadas; WRITE/EXECUTE não podem ser rebaixados para READ
+  depois do registro.
+
+O manifesto continua sendo revisão, não sandbox: não prova que uma função READ não
+escreve arquivos. Código não confiável ainda exige isolamento de processo. A
+composição de produção (A-02) e a sandbox continuam pendentes.

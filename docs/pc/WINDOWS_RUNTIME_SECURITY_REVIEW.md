@@ -1,12 +1,13 @@
-# Windows Runtime — Revisão de segurança (PC-003 / PC-003.1 / PC-003.2 / PC-003.3 / PC-004.1)
+# Windows Runtime — Revisão de segurança (PC-003 / PC-003.1 / PC-003.2 / PC-003.3 / PC-004.1 / PC-004.1.1)
 
 ## 1. Escopo
 
 Este documento registra a revisão técnica da PC-002 e as correções aplicadas pela
-PC-003, pela PC-003.1, pela PC-003.2, pela PC-003.3 e pela PC-004.1. As seções
-1–10 preservam o histórico das correções anteriores. A seção 11 registra o
-hardening da fronteira de execução da PC-004.1, que corrige os achados da
-auditoria PC-004. As frentes originais eram:
+PC-003, pela PC-003.1, pela PC-003.2, pela PC-003.3, pela PC-004.1 e pela
+PC-004.1.1. As seções 1–10 preservam o histórico das correções anteriores. A seção
+11 registra o hardening da fronteira de execução da PC-004.1 e a integridade do
+registro de ferramentas da PC-004.1.1, que corrigem os achados da auditoria
+PC-004 e da revisão independente. As frentes originais eram:
 
 1. preservação do caminho original do workspace no fluxo real de inicialização
    (PC-003);
@@ -347,8 +348,9 @@ vez com uma única conversão e que falha de conversão impede a execução
 - `packages/contracts` não foi alterado.
 - `packages/agent_core` foi alterado na PC-004.1 para saneamento de argumentos,
   checagem de plataforma, fail-closed e auditoria de decisões (seção 11).
-- `ToolRegistry.register()` ganhou o parâmetro opcional `manifest`; chamadas sem
-  manifesto continuam válidas, mas ferramentas de produção devem usar revisão.
+- `ToolRegistry.register()` exige `manifest` desde a PC-004.1.1; registro sem
+  manifesto é rejeitado. O `ToolSpec` público continua mutável, mas o registry
+  preserva um snapshot imutável.
 - `PolicyEngine` mantém a assinatura pública de `evaluate()`; configurações
   inválidas passaram a falhar de forma controlada.
 - `CapabilityReport`, `describe_capabilities` e `Risk.READ` permanecem iguais.
@@ -416,12 +418,12 @@ Resultado desta execução no Windows 11 (Python 3.14.7):
 | Conjunto | Executados | Aprovados | Reprovados | Ignorados |
 |---|---:|---:|---:|---:|
 | `tests/test_core.py` | 8 | 8 | 0 | 0 |
-| `tests/pc` | 203 | 203 | 0 | 0 |
-| **Total** | **211** | **211** | **0** | **0** |
+| `tests/pc` | 235 | 235 | 0 | 0 |
+| **Total** | **243** | **243** | **0** | **0** |
 
 Comparação com a base PC-003: 8 testes core e 100 testes PC (108 no total). A
-PC-003.1 adicionou 8 testes PC, a PC-003.2 adicionou 9, a PC-003.3 adicionou 10 e a
-PC-004.1 adicionou 75; nenhum teste anterior regrediu.
+PC-003.1 adicionou 8 testes PC, a PC-003.2 adicionou 9, a PC-003.3 adicionou 10, a
+PC-004.1 adicionou 75 e a PC-004.1.1 adicionou 32; nenhum teste anterior regrediu.
 
 Testes novos/relevantes:
 
@@ -610,12 +612,26 @@ API pública e o comportamento observado pelo probe de escrita.
 
 ### 11.6 Registro confiável e plataformas
 
+A PC-004.1.1 endureceu este ponto: o manifesto deixou de ser opcional.
+
 - `ToolManifest` registra revisão explícita de nome, risco e plataformas.
-  `ToolRegistry.register(..., manifest=...)` rejeita manifesto não revisado ou
-  incompatível.
+  `ToolRegistry.register(...)` **exige** um manifesto; registro sem manifesto é
+  rejeitado.
+- Manifesto não revisado (`reviewed is not True`), nome/risco/plataformas
+  divergentes ou metadados inválidos impedem o registro.
+- No momento do registro é criado um `RegisteredTool` imutável com nome, categoria,
+  descrição, risco, plataformas, função e manifesto revisado. O snapshot não
+  compartilha a instância mutável de `ToolSpec` fornecida pelo chamador.
+- `ToolRegistry.resolve()` devolve o snapshot somente após recalcular o fingerprint
+  e conferir manifesto/metadados. `ToolRegistry.get()` mantém compatibilidade, mas
+  devolve uma cópia independente de `ToolSpec`.
+- Re-registrar um nome já existente é rejeitado, mesmo com metadados iguais.
+- `AgentCore` resolve o snapshot confiável, valida novamente o registro antes da
+  política e revalida imediatamente antes de executar. Risco e plataformas efetivos
+  vêm sempre do snapshot revisado, nunca de `ToolSpec` mutável do chamador.
 - O manifesto é um controle de revisão, **não** um sandbox e **não** prova o
   comportamento de uma função Python arbitrária. Essa limitação permanece.
-- `AgentCore` valida `ToolSpec.platforms` antes da execução. Lista vazia,
+- `AgentCore` valida as plataformas do snapshot antes da execução. Lista vazia,
   metadados inválidos, plataforma desconhecida e plataforma incompatível negam;
   `"*"` e `"any"` são aceitos como wildcard explícito.
 
@@ -649,7 +665,7 @@ Os eventos não incluem os argumentos completos nem conteúdo de arquivos.
 | C-05 custom fail-open | RESOLVIDO | valores inválidos falham na construção; testes |
 | A-01 leitura arbitrária | RESOLVIDO | `WorkspacePolicy` + `create_read_file`; testes dentro/fora/escape |
 | A-02 composition root | NÃO RESOLVIDO | `apps/`/`services/` continuam vazios; pendência explícita |
-| A-03 risco declarado | PARCIALMENTE RESOLVIDO | manifesto/revisão e rejeição de metadados incompatíveis; sem sandbox/verificação estática |
+| A-03 risco declarado | RESOLVIDO (integridade pós-registro) | manifesto obrigatório, snapshot imutável, fingerprint e revalidação; mutação/rebaixamento negados; sandbox continua separado |
 | A-04 plataformas | RESOLVIDO | validação antes da execução; testes Windows/Android simulados por patch |
 | M-01 exceções/enums | RESOLVIDO | configuração controlada e negação sem execução |
 | M-02 auditoria ALLOW | RESOLVIDO | `policy.decided` com motivo/risco/plataforma |
@@ -660,19 +676,24 @@ Os eventos não incluem os argumentos completos nem conteúdo de arquivos.
 **A PC-003 não é declarada consolidada automaticamente.** A decisão final continua
 pendente de revisão do gerente técnico e do DONO, após eventual PC-004.2.
 
-### 11.9 Testes da PC-004.1
+### 11.9 Testes da PC-004.1 e PC-004.1.1
 
 | Conjunto | Executados | Aprovados | Falhas | Ignorados |
 |---|---:|---:|---:|---:|
 | `tests/test_core.py` | 8 | 8 | 0 | 0 |
-| `tests/pc` | 203 | 203 | 0 | 0 |
-| **Total** | **211** | **211** | **0** | **0** |
+| `tests/pc` | 235 | 235 | 0 | 0 |
+| **Total** | **243** | **243** | **0** | **0** |
 
-`compileall` passou. Os 75 testes novos estão em:
+`compileall` passou. Os testes novos estão em:
 
 - `tests/pc/test_pc0041_arguments.py` — C-01, C-02, C-03, C-05, M-01;
 - `tests/pc/test_pc0041_paths.py` — C-04, A-01, workspace, junction/symlink reais;
-- `tests/pc/test_pc0041_agent_boundary.py` — A-03, A-04, M-02, sink/auditoria.
+- `tests/pc/test_pc0041_agent_boundary.py` — A-03, A-04, M-02, sink/auditoria;
+- `tests/pc/test_pc0041_1_registry.py` — 32 testes de manifesto obrigatório,
+  snapshot imutável, integridade do AgentCore e rebaixamento de risco.
+
+Os 75 testes da PC-004.1 e os 32 da PC-004.1.1 somam 107 testes específicos; os
+128 anteriores continuam passando.
 
 ### 11.10 Limitações e riscos residuais
 
@@ -683,9 +704,11 @@ pendente de revisão do gerente técnico e do DONO, após eventual PC-004.2.
 2. **Nomes 8.3 e hard links**: `validate_path` usa `lstat`/`realpath`, mas não
    expande nomes curtos 8.3 nem detecta hard links. Formas que não podem ser
    provadas devem ser negadas; a expansão 8.3 não está implementada.
-3. **Manifesto não é sandbox**: `ToolManifest` registra revisão, mas não prova que a
-   função executa apenas o risco declarado. Ferramentas de produção exigem revisão
-   explícita; não há isolamento de processo.
+3. **Manifesto/snapshot não são sandbox**: `ToolManifest` e o snapshot imutável
+   protegem os metadados revisados contra mutação e rebaixamento após o registro,
+   mas não provam que a função executa apenas o risco declarado. Ferramentas de
+   produção exigem revisão explícita e, para código não confiável, isolamento de
+   processo/sandbox; não há sandbox nesta entrega.
 4. **Composition root ausente (A-02)**: não há `apps/desktop` montando
    `ToolRegistry` + `AgentCore` + `PolicyEngine` + runtime. A integração continua
    em nível de adaptador/testes.
@@ -703,8 +726,12 @@ pendente de revisão do gerente técnico e do DONO, após eventual PC-004.2.
 ### 11.11 Compatibilidade
 
 - `packages/contracts` não foi alterado.
-- `ToolRegistry.register()` ganhou o parâmetro opcional `manifest`; chamadas
-  existentes continuam válidas.
+- `ToolRegistry.register()` **exige** `manifest`; a compatibilidade de assinatura é
+  mantida, mas registro sem manifesto passou a ser erro (mudança intencional).
+- `ToolRegistry.register()` devolve o snapshot `RegisteredTool`; chamadas que ignoram
+  o retorno continuam funcionando.
+- `ToolRegistry.get()` mantém o contrato `(ToolSpec, fn)`, agora com cópia
+  independente do `ToolSpec`; `resolve()` é a API confiável para o `AgentCore`.
 - `default_registry()` ganhou `workspace`/`workspace_policy` opcionais; sem
   workspace, `read_file` falha fechado (mudança intencional).
 - `PathSafetyChecker` mantém a API e delega à política central.
@@ -718,7 +745,68 @@ pendente de revisão do gerente técnico e do DONO, após eventual PC-004.2.
 As correções críticas e altas têm regressão automatizada e validação no Windows
 real. A fronteira de workspace está efetiva para `read_file`; a ferramenta recebe os
 argumentos efetivamente autorizados; a decisão final exige `Decision.ALLOW`; riscos
-e plataformas são validados; a auditoria registra decisões. A composição de produção
-(A-02) e a impossibilidade de provar estaticamente o comportamento de uma função
-(A-03) continuam pendentes e estão documentadas. Nenhuma ferramenta real de operação
-do desktop foi introduzida.
+e plataformas são validados a partir do snapshot revisado; a auditoria registra
+decisões. A composição de produção (A-02) continua pendente. A integridade dos
+metadados pós-registro (A-03) está coberta por testes de mutação e rebaixamento,
+mas a impossibilidade de provar estaticamente o comportamento de uma função
+arbitrária e a ausência de sandbox permanecem limitações documentadas. Nenhuma
+ferramenta real de operação do desktop foi introduzida.
+
+### 11.13 PC-004.1.1 - Integridade do registro de ferramentas
+
+### 11.13.1 Motivação
+
+A revisão independente da PC-004.1 apontou que o manifesto era opcional, que o
+`AgentCore` podia usar metadados mutáveis e que `ToolSpec.risk`/`platforms` podiam
+ser alterados após o registro — inclusive rebaixando WRITE/EXECUTE para READ. A
+PC-004.1.1 corrige apenas essa fronteira, sem criar ferramentas operacionais.
+
+### 11.13.2 Quem pode registrar e criar manifestos
+
+- O registro é código de composição confiável: somente o composition root (ainda
+  pendente em A-02) ou código de teste explicitamente controlado deve chamar
+  `ToolRegistry.register()`.
+- O manifesto é criado na mesma fronteira de confiança, idealmente por
+  `ToolManifest.from_spec(spec, source=...)` após revisão humana/técnica.
+- `reviewed=True` é uma declaração explícita de que nome, categoria, descrição,
+  risco e plataformas foram revisados. Não é uma prova de comportamento e não
+  concede confiança a código de terceiros.
+- Um chamador que já executa código arbitrário no processo não é uma fronteira de
+  segurança: ele pode adulterar qualquer objeto Python. O limite protegido é o uso
+  normal do registry/AgentCore, não um adversário com execução arbitrária in-process.
+
+### 11.13.3 Metadados protegidos contra mutação
+
+No registro, o registry copia nome, categoria, descrição, risco e plataformas para
+um `RegisteredTool` imutável e calcula um fingerprint que inclui os metadados, o
+manifesto e `id(fn)`. Assim:
+
+- alterar o `ToolSpec` original depois do registro não altera o snapshot;
+- alterar o objeto devolvido por `get()` não altera o snapshot (é uma cópia);
+- alterar o snapshot interno, o manifesto, a função ou o fingerprint é detectado
+  por `resolve()`/`verify_registered_tool()`;
+- re-registrar o mesmo nome é rejeitado, impedindo substituição/rebaixamento;
+- `AgentCore` rejeita registry sem `resolve`, retorno que não seja
+  `RegisteredTool`, manifesto ausente/não revisado/incompatível e fingerprint
+  divergente.
+
+O risco e as plataformas usados pela política e pela auditoria vêm do snapshot.
+Uma tentativa de rebaixar WRITE/EXECUTE para READ depois do registro continua sendo
+avaliada como WRITE/EXECUTE e é negada quando a autonomia não autoriza.
+
+### 11.13.4 O que o manifesto/snapshot não provam
+
+Nada disso prova que a função Python execute somente leitura. Uma função registrada
+como READ pode escrever arquivos ou iniciar processos se seu código fizer isso. A
+revisão reduz o risco de metadados adulterados, mas código não confiável ainda
+exige sandbox/isolamento de processo, que permanece uma proteção futura e separada.
+
+### 11.13.5 Validação real
+
+No Windows 11 `10.0.26200`, Python 3.14.7, AMD64, foram verificados: registro
+válido e execução com metadados íntegros; rejeição de registro sem manifesto, não
+revisado, com risco divergente e com plataforma divergente; mutação de
+`spec.risk`/`spec.platforms` ignorada; rebaixamento WRITE→READ negado sem chamar a
+ferramenta; execução WRITE aprovada com auditoria de risco `WRITE`; re-registro
+como READ rejeitado; e snapshot interno corrompido detectado pelo `resolve()` e
+negado pelo `AgentCore`.
