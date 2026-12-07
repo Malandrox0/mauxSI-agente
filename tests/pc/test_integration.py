@@ -1,5 +1,6 @@
 import json
 import os
+import pathlib
 import sys
 import unittest
 
@@ -310,6 +311,23 @@ class TestPolitica(unittest.TestCase):
         )
         self.assertFalse(resultado.ok)
         self.assertIn("ambíguo", resultado.error)
+        self.assertEqual(runtime.calls, 0)
+
+    def test_pathlike_protegido_em_argumento_alternativo_nao_executa(self):
+        runtime = RuntimeFake()
+        core, _ = core_com_ferramenta(runtime=runtime)
+        resultado = core.run_tool(
+            ToolCall(
+                "describe_capabilities",
+                {
+                    "target": pathlib.PureWindowsPath(
+                        r"C:\Windows\System32\qualquer.txt"
+                    )
+                },
+            )
+        )
+        self.assertFalse(resultado.ok)
+        self.assertIn("protegido", resultado.error)
         self.assertEqual(runtime.calls, 0)
 
 

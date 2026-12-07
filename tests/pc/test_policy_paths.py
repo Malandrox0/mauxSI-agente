@@ -16,6 +16,20 @@ from security import BLOCKED_PREFIXES, PolicyEngine
 _NAO_INFORMADO = object()
 
 
+class PathLikeInvalido(os.PathLike):
+    """PathLike cujo ``__fspath__`` falha de propósito."""
+
+    def __fspath__(self):
+        raise RuntimeError("falha proposital")
+
+
+class PathLikeBytes(os.PathLike):
+    """PathLike que retorna ``bytes``, forma válida em ``os.fspath``."""
+
+    def __fspath__(self):
+        return r"C:\Windows\System32\arquivo.txt".encode("ascii")
+
+
 def avaliar(
     valor=_NAO_INFORMADO,
     *,
@@ -246,6 +260,126 @@ class TestCaminhosProtegidos(unittest.TestCase):
         )
         self.assertEqual(
             avaliar(args={"texto": "ola mundo"}).decision, Decision.ALLOW
+        )
+
+
+class TestPathLike(unittest.TestCase):
+    def test_pathlike_windows_protegido(self):
+        casos = [
+            pathlib.PureWindowsPath(r"C:\Windows"),
+            pathlib.PureWindowsPath(r"C:\Windows\arquivo.txt"),
+            pathlib.PureWindowsPath(r"C:\Windows\System32\arquivo.txt"),
+        ]
+        for caminho in casos:
+            with self.subTest(caminho=caminho):
+                resultado = avaliar(caminho)
+                self.assertEqual(resultado.decision, Decision.DENY)
+                self.assertIn("protegido", resultado.reason)
+
+    def test_pathlike_posix_protegido(self):
+        casos = [
+            pathlib.PurePosixPath("/system"),
+            pathlib.PurePosixPath("/system/build.prop"),
+            pathlib.PurePosixPath("/data/app/pacote"),
+            pathlib.PurePosixPath("/data/data/pacote"),
+        ]
+        if os.name == "posix":
+            casos += [pathlib.Path("/system"), pathlib.Path("/data/app/pacote")]
+        for caminho in casos:
+            with self.subTest(caminho=caminho):
+                resultado = avaliar(caminho)
+                self.assertEqual(resultado.decision, Decision.DENY)
+                self.assertIn("protegido", resultado.reason)
+
+    def test_pathlike_aninhado(self):
+        protegido = pathlib.PureWindowsPath(r"C:\Windows\System32\arquivo.txt")
+        casos = [
+            {"target": protegido},
+            {"target": [protegido]},
+            {"target": (protegido,)},
+            {"target": {protegido}},
+            {"target": frozenset({protegido})},
+            {"a": {"b": [{"c": protegido}]}},
+        ]
+        for args in casos:
+            with self.subTest(args=args):
+                resultado = avaliar(args=args)
+                self.assertEqual(resultado.decision, Decision.DENY)
+                self.assertIn("protegido", resultado.reason)
+
+    def test_pathlike_como_chave_de_dicionario(self):
+        protegido = pathlib.PureWindowsPath(r"C:\Windows\System32\arquivo.txt")
+        casos = [
+            {protegido: "valor"},
+            {(protegido,): "valor"},
+        ]
+        for args in casos:
+            with self.subTest(args=args):
+                resultado = avaliar(args=args)
+                self.assertEqual(resultado.decision, Decision.DENY)
+                self.assertIn("protegido", resultado.reason)
+
+    def test_pathlike_seguro(self):
+        casos = [
+            pathlib.PureWindowsPath(r"C:\WindowsApps\arquivo.txt"),
+            pathlib.PureWindowsPath(r"C:\WindowsBackup\arquivo.txt"),
+            pathlib.PureWindowsPath(r"C:\Windows.old\arquivo.txt"),
+            pathlib.PurePosixPath("/tmp/arquivo"),
+            pathlib.PurePosixPath("/data/application/arquivo"),
+        ]
+        for caminho in casos:
+            with self.subTest(caminho=caminho):
+                self.assertEqual(avaliar(caminho).decision, Decision.ALLOW)
+                self.assertEqual(
+                    avaliar(args={"target": caminho}).decision, Decision.ALLOW
+                )
+
+    def test_pathlike_com_resultado_bytes_e_inspecionado(self):
+        resultado = avaliar(args={"target": PathLikeBytes()})
+        self.assertEqual(resultado.decision, Decision.DENY)
+        self.assertIn("protegido", resultado.reason)
+
+    def test_pathlike_invalido_e_negado(self):
+        casos = [
+            {"path": PathLikeInvalido()},
+            {"target": PathLikeInvalido()},
+            {"a": [PathLikeInvalido()]},
+        ]
+        for args in casos:
+            with self.subTest(args=args):
+                resultado = avaliar(args=args)
+                self.assertEqual(resultado.decision, Decision.DENY)
+                self.assertIn("inválido", resultado.reason)
+
+    def test_estruturas_ciclicas_nao_travam(self):
+        ciclo_lista = []
+        ciclo_lista.append(ciclo_lista)
+        self.assertEqual(
+            avaliar(args={"target": ciclo_lista}).decision, Decision.ALLOW
+        )
+
+        ciclo_lista_protegido = []
+        ciclo_lista_protegido.append(ciclo_lista_protegido)
+        ciclo_lista_protegido.append(
+            pathlib.PureWindowsPath(r"C:\Windows\System32\arquivo.txt")
+        )
+        self.assertEqual(
+            avaliar(args={"target": ciclo_lista_protegido}).decision, Decision.DENY
+        )
+
+        ciclo_dict = {}
+        ciclo_dict["self"] = ciclo_dict
+        self.assertEqual(
+            avaliar(args={"target": ciclo_dict}).decision, Decision.ALLOW
+        )
+
+        ciclo_dict_protegido = {}
+        ciclo_dict_protegido["self"] = ciclo_dict_protegido
+        ciclo_dict_protegido["target"] = pathlib.PureWindowsPath(
+            r"C:\Windows\System32\arquivo.txt"
+        )
+        self.assertEqual(
+            avaliar(args={"target": ciclo_dict_protegido}).decision, Decision.DENY
         )
 
 

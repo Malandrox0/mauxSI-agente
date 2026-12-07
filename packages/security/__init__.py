@@ -165,17 +165,54 @@ def _motivo_protegido(valor):
     return _comparar_raizes(alvo, "posix", original)
 
 
-def _iterar_strings(valor):
+class _CaminhoInvalido(Exception):
+    """PathLike cuja conversão para texto falhou; a chamada deve ser negada."""
+
+
+def _converter_pathlike(valor):
+    """Converte um ``os.PathLike`` em texto sem recorrer a ``str()`` genérico."""
+    try:
+        texto = os.fspath(valor)
+    except Exception as exc:
+        raise _CaminhoInvalido(
+            f"argumento de caminho inválido: {type(valor).__name__}"
+        ) from exc
+    if isinstance(texto, bytes):
+        texto = os.fsdecode(texto)
+    if not isinstance(texto, str):
+        raise _CaminhoInvalido(
+            f"argumento de caminho inválido: {type(valor).__name__}"
+        )
+    return texto
+
+
+def _iterar_strings(valor, _vistos=None):
+    """Percorre strings e PathLike em qualquer profundidade suportada.
+
+    ``_vistos`` guarda os ``id`` dos contêineres já visitados para interromper
+    estruturas cíclicas. Objetos de outros tipos são ignorados, sem ``str()``.
+    """
     if isinstance(valor, str):
         yield valor
-    elif isinstance(valor, dict):
-        for chave, item in valor.items():
-            if isinstance(chave, str):
-                yield chave
-            yield from _iterar_strings(item)
-    elif isinstance(valor, (list, tuple, set, frozenset)):
-        for item in valor:
-            yield from _iterar_strings(item)
+        return
+    if isinstance(valor, os.PathLike):
+        # Não retorna: um objeto patológico que também seja contêiner tem o
+        # caminho e o conteúdo inspecionados.
+        yield _converter_pathlike(valor)
+    if isinstance(valor, (dict, list, tuple, set, frozenset)):
+        if _vistos is None:
+            _vistos = set()
+        identificador = id(valor)
+        if identificador in _vistos:
+            return
+        _vistos.add(identificador)
+        if isinstance(valor, dict):
+            for chave, item in valor.items():
+                yield from _iterar_strings(chave, _vistos)
+                yield from _iterar_strings(item, _vistos)
+        else:
+            for item in valor:
+                yield from _iterar_strings(item, _vistos)
 
 
 def _validar_argumentos(args):
@@ -186,16 +223,23 @@ def _validar_argumentos(args):
     caminho_explicito = args.get("path")
     if caminho_explicito is not None:
         if isinstance(caminho_explicito, os.PathLike):
-            motivo = _motivo_protegido(os.fspath(caminho_explicito))
+            try:
+                texto = _converter_pathlike(caminho_explicito)
+            except _CaminhoInvalido as exc:
+                return str(exc)
+            motivo = _motivo_protegido(texto)
             if motivo:
                 return motivo
         elif not isinstance(caminho_explicito, str):
             return f"argumento de caminho inválido: {type(caminho_explicito).__name__}"
 
-    for valor in _iterar_strings(args):
-        motivo = _motivo_protegido(valor)
-        if motivo:
-            return motivo
+    try:
+        for valor in _iterar_strings(args):
+            motivo = _motivo_protegido(valor)
+            if motivo:
+                return motivo
+    except _CaminhoInvalido as exc:
+        return str(exc)
     return None
 
 
