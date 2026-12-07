@@ -1,13 +1,19 @@
-# Windows Runtime — Revisão de segurança (PC-003)
+# Windows Runtime — Revisão de segurança (PC-003 / PC-003.1)
 
 ## 1. Escopo
 
 Este documento registra a revisão técnica da PC-002 e as correções aplicadas pela
-PC-003 em duas frentes:
+PC-003 e pela PC-003.1 em duas frentes:
 
-1. preservação do caminho original do workspace no fluxo real de inicialização;
+1. preservação do caminho original do workspace no fluxo real de inicialização
+   (PC-003);
 2. verificação de caminhos protegidos no Policy Engine por componentes, com regras
-   de caixa e separador coerentes com o sistema.
+   de caixa e separador coerentes com o sistema (PC-003) e proteção independente
+   de `C:\Windows` mais tratamento conservador de caminhos relativos Windows
+   (PC-003.1).
+
+A PC-003.1 não refez a PC-003: corrigiu apenas as duas lacunas apontadas pela
+revisão independente, com testes e documentação diretamente relacionados.
 
 O objetivo é reduzir falsos negativos e falsos positivos sem alterar os contratos
 compartilhados nem conceder qualquer autorização nova.
@@ -131,34 +137,90 @@ O caminho normalizado seria `C:\tmp\raiz`, um diretório seguro. O teste comprov
 Se o caminho tivesse sido normalizado cedo, o link não apareceria na inspeção e a
 sondagem poderia ser autorizada indevidamente.
 
-## 4. Correção 2 — Policy Engine component-aware
+## 4. Correção 2 — Policy Engine component-aware (PC-003 / PC-003.1)
 
-### 4.1 Algoritmo
+### 4.1 Lacunas encontradas na revisão independente
+
+A revisão independente da PC-003 confirmou dois problemas remanescentes:
+
+1. **`C:\Windows` não era raiz protegida.** Apenas
+   `C:\Windows\System32` estava em `BLOCKED_PREFIXES`. Assim, `C:\Windows` e
+   filhos diretos como `C:\Windows\arquivo.txt` não eram negados.
+2. **Caminho relativo Windows não era conservador.** A implementação anterior
+   retornava `None` (permitido) para qualquer relativo Windows sem unidade, mesmo
+   quando o caminho era `Windows\System32\...` ou dependia do diretório atual.
+
+A PC-003.1 corrige somente esses dois pontos e os testes/documentação
+diretamente relacionados.
+
+### 4.2 Raízes protegidas
+
+`BLOCKED_PREFIXES` agora contém `C:\Windows` como raiz independente, além de
+`C:\Windows\System32`:
+
+```python
+BLOCKED_PREFIXES = (
+    "/data/app",
+    "/data/data",
+    "/system",
+    "C:\\Windows",
+    "C:\\Windows\\System32",
+)
+```
+
+A comparação é sempre por **componentes** (`commonpath`), nunca por prefixo
+textual. `C:\WindowsApps`, `C:\WindowsBackup` e `C:\Windows.old` não pertencem a
+`C:\Windows` e continuam permitidos.
+
+### 4.3 Algoritmo
 
 Para cada valor textual nos argumentos da chamada:
 
 1. Ignorar string vazia ou composta apenas de espaços.
-2. Remover prefixo estendido `\\?\` / `\\?\UNC\`.
-3. Classificar a sintaxe:
+2. Rejeitar `//...` como ambíguo (UNC no Windows, barras repetidas no POSIX).
+3. Remover prefixo estendido `\\?\` / `\\?\UNC\`, reavaliando o conteúdo.
+4. Classificar a sintaxe:
    - Windows: letra de unidade (`C:`), `\\` inicial ou presença de `\`;
    - POSIX: caso contrário.
-4. Expandir variáveis de ambiente.
-5. Normalizar com `ntpath` ou `posixpath` conforme a sintaxe.
-6. Aplicar `normcase` (no Windows, caixa é ignorada; no POSIX, não).
-7. Colapsar `//` inicial repetido no POSIX.
-8. Ancorar caminho relativo POSIX na raiz para comparação conservadora.
+5. Expandir variáveis de ambiente.
+6. Normalizar com `ntpath` ou `posixpath` conforme a sintaxe.
+7. Aplicar `normcase` (no Windows, caixa é ignorada; no POSIX, não).
+8. Aplicar a política de caminhos relativos Windows da seção 4.4.
 9. Comparar com cada raiz de `BLOCKED_PREFIXES` usando `commonpath`, exigindo
    igualdade exata com a raiz.
-10. Negar caminho ambíguo: variável não resolvida com sintaxe de caminho ou
-    caminho relativo à unidade Windows (`C:foo`).
+10. Negar caminho ambíguo: variável não resolvida com sintaxe de caminho,
+    caminho relativo à unidade Windows (`C:foo`), UNC ou prefixo especial não
+    redutível.
 
-`BLOCKED_PREFIXES` foi preservado exatamente:
+### 4.4 Política de caminhos relativos Windows
 
-```python
-("/data/app", "/data/data", "/system", "C:\\Windows\\System32")
-```
+Um caminho relativo não é tratado como seguro apenas por não possuir unidade.
+A decisão diferencia as situações a seguir:
 
-### 4.2 Argumentos
+| Forma | Exemplo | Decisão | Justificativa |
+|---|---|---|---|
+| UNC | `\\server\share\...` | DENY | servidor/share externo; pode mapear para share administrativo do volume local |
+| Relativo à unidade | `C:Windows\System32\...` | DENY | depende do diretório atual da unidade `C:` |
+| Relativo à raiz da unidade | `\Windows\System32\...` | DENY | depende da unidade atual; primeiro componente é `Windows` |
+| Relativo à raiz, fora de Windows | `\Users\...`, `\Temp\...` | ALLOW | primeiro componente não é `Windows`; comprovadamente fora de `C:\Windows` em qualquer unidade |
+| Relativo comum | `Windows\System32\...`, `.\Windows\...`, `..\Windows\...` | DENY | diretório atual pode estar dentro de `C:\Windows` |
+| Relativo comum sem `Windows` | `pasta\arquivo.txt` | DENY | diretório atual pode estar dentro de `C:\Windows`; não é possível provar |
+
+Para relativos à raiz da unidade, `.` e `..` são resolvidos antes da checagem do
+primeiro componente: `\Users\..\Windows\System32` normaliza para
+`\Windows\System32` e é negado. Formas que normalizam para fora de `Windows`,
+como `\Users\..\Temp`, continuam permitidas.
+
+A mesma regra vale para relativos com separador `/`: `Windows/System32`,
+`./Windows/...` e `../Windows/...` são negados. Um nome simples como
+`arquivo.txt` (sem separador e sem sintaxe de caminho) permanece permitido e não
+é afetado.
+
+Prefixos especiais (`\\?\`, `\\.\`, `\\?\UNC\`, `\\?\Volume{...}`,
+`\\?\GLOBALROOT\...`) são desembrulhados quando possível e reavaliados; quando a
+interpretação continua dependendo de contexto externo, o resultado é DENY.
+
+### 4.5 Argumentos
 
 - O argumento `path`, quando presente, precisa ser `str`, `os.PathLike` ou `None`.
 - Tipo inválido gera negação conservadora.
@@ -168,14 +230,22 @@ Para cada valor textual nos argumentos da chamada:
 - A inspeção ocorre antes da matriz de autonomia e antes da categoria personalizada.
 - Portanto a proteção vale em `Autonomy.TOTAL`.
 
-### 4.3 Comportamento por sistema
+### 4.6 Comportamento por sistema
 
 | Caminho | Windows | POSIX |
 |---|---|---|
-| `C:\Windows\System32\...` | negado | negado (sintaxe Windows) |
+| `C:\Windows` | negado | negado (sintaxe Windows) |
+| `C:\Windows\arquivo.txt` | negado | negado |
+| `C:\Windows\System32\...` | negado | negado |
 | `c:\windows\system32\...` | negado | negado |
 | `C:/Windows/System32/...` | negado | negado |
 | `C:\WindowsApps\...` | permitido | permitido |
+| `C:\WindowsBackup\...` | permitido | permitido |
+| `C:\Windows.old\...` | permitido | permitido |
+| `\Windows\System32\...` | negado | negado |
+| `Windows\System32\...` | negado | negado |
+| `\Users\...`, `\Temp\...` | permitido | permitido |
+| `\\server\share\...` | negado | negado |
 | `/system/build.prop` | negado (sintaxe POSIX) | negado |
 | `/SYSTEM/build.prop` | permitido | permitido (POSIX é case-sensitive) |
 | `/system_backup/...` | permitido | permitido |
@@ -192,8 +262,10 @@ código funcione em Windows, Linux, macOS e Android.
 | Separador | `/` e `\` | `/` |
 | Unidade | letra de unidade / UNC | raiz única `/` |
 | Relativo à unidade | `C:foo` é ambíguo e negado | não existe |
-| Prefixo estendido | `\\?\` é removido antes da comparação | não se aplica |
-| Barras iniciais repetidas | tratado como UNC/estrutura própria | colapsado para raiz única |
+| Relativo comum | negado (pode depender de `C:\Windows`) | ancorado na raiz para comparação |
+| Relativo à raiz da unidade | negado se o 1º componente for `Windows` | não se aplica |
+| Prefixo estendido | `\\?\` é desembrulhado antes da comparação | não se aplica |
+| Barras iniciais repetidas | `//...` é ambíguo e negado | `//...` é ambíguo e negado |
 
 ## 6. Compatibilidade
 
@@ -201,10 +273,13 @@ código funcione em Windows, Linux, macOS e Android.
 - `packages/agent_core` não foi alterado.
 - `ToolRegistry` e `PolicyEngine` mantêm as mesmas assinaturas.
 - `CapabilityReport`, `describe_capabilities` e `Risk.READ` permanecem iguais.
-- `BLOCKED_PREFIXES` permanece com os mesmos valores e ordem.
+- `BLOCKED_PREFIXES` ganhou `C:\Windows` como raiz independente na PC-003.1, sem
+  remover nenhuma raiz anterior; a ordem POSIX foi preservada.
 - O comportamento de `read_file` e das ferramentas existentes não foi alterado.
 - A verificação adicional de argumentos alternativos é mais restritiva, nunca mais
   permissiva.
+- Caminhos relativos Windows deixaram de ser permitidos por padrão; a mudança é
+  mais restritiva e só afeta valores com sintaxe de caminho.
 - Nenhum caminho de execução ignora o `AgentCore`/`PolicyEngine`.
 
 ## 7. Integração revalidada
@@ -225,6 +300,9 @@ Evidências:
 
 - ALLOW executa o runtime exatamente 1 vez;
 - DENY e caminho protegido não executam o runtime (0 chamadas);
+- raiz `C:\Windows` e filho direto são negados sem executar (0 chamadas);
+- caminho relativo Windows ambíguo (`Windows\System32\...`) é negado sem executar
+  (0 chamadas);
 - ASK aprovado executa; ASK negado não executa;
 - `approver` é chamado uma vez em ASK;
 - argumento inválido e argumento alternativo protegido não executam;
@@ -249,18 +327,25 @@ Resultado desta execução no Windows 11 (Python 3.14.7):
 | Conjunto | Executados | Aprovados | Reprovados | Ignorados |
 |---|---:|---:|---:|---:|
 | `tests/test_core.py` | 8 | 8 | 0 | 0 |
-| `tests/pc` | 100 | 100 | 0 | 0 |
-| **Total** | **108** | **108** | **0** | **0** |
+| `tests/pc` | 108 | 108 | 0 | 0 |
+| **Total** | **116** | **116** | **0** | **0** |
 
-Testes novos relevantes:
+Comparação com a base PC-003: 8 testes core e 100 testes PC (108 no total). A
+PC-003.1 adicionou 8 testes PC; nenhum teste anterior regrediu.
+
+Testes novos/relevantes:
 
 - `tests/pc/test_path_preservation.py` — fluxo real, junction real, `link\..`,
   caminho relativo, variável de ambiente, separadores, caixa, inexistentes e TOCTOU;
-- `tests/pc/test_policy_paths.py` — caminhos protegidos Windows/POSIX, falsos
-  positivos, `.`/`..`, `\\?\`, `//`, tipos inválidos, argumentos alternativos e
-  autonomia;
-- `tests/pc/test_integration.py` — contagem real de chamadas em ALLOW/DENY/ASK e
-  cenários de caminho inválido/protegido.
+- `tests/pc/test_policy_paths.py` — raiz `C:\Windows` e filhos, caixa alternativa,
+  separadores mistos, `WindowsApps`/`WindowsBackup`/`Windows.old`, relativos
+  Windows (`Windows\...`, `.\...`, `..\...`, `\...`, `C:...`), UNC, prefixos
+  especiais `\\?\`/`\\.\`, regressões POSIX (`/system`, `/data/app`, `/data/data`,
+  caixa POSIX e falsos positivos), `.`/`..`, tipos inválidos, argumentos
+  alternativos e autonomia;
+- `tests/pc/test_integration.py` — contagem real de chamadas em ALLOW/DENY/ASK,
+  raiz `C:\Windows`, caminho relativo Windows ambíguo e cenários de caminho
+  inválido/protegido.
 
 Validação real adicional:
 
@@ -292,17 +377,27 @@ relativa regredir, o teste falha.
 4. **Symlink**: criação pode exigir privilégio; quando indisponível, o teste é
    ignorado e a proteção continua coberta por simulação.
 5. **Cache do relatório**: em memória; não é monitoramento contínuo.
-6. **Escopo**: a PC-003 não implementa ferramentas de terminal, leitura/escrita de
-   arquivos ou controle do computador.
+6. **Relativos Windows**: a política é conservadora porque não é possível provar,
+   sem consultar o diretório/unidade atual em tempo real, que um relativo está fora
+   de `C:\Windows`. Por isso relativos comuns são negados. A alternância de unidade
+   ou diretório durante a execução não é monitorada; a decisão usa apenas o texto.
+7. **Resolução simbólica**: a política textual não resolve junctions, symlinks,
+   nomes 8.3, pontos/espaços finais nem hard links. A proteção física da escrita
+   continua no `PathSafetyChecker`, que usa `lstat`/`realpath`.
+8. **Escopo**: a PC-003/PC-003.1 não implementa ferramentas de terminal,
+   leitura/escrita de arquivos ou controle do computador.
 
 ## 10. Decisões de compatibilidade
 
 - A correção do caminho original foi feita no contexto e no detector, sem alterar
   contratos compartilhados.
 - A correção do Policy Engine foi interna, preservando assinaturas públicas.
-- `BLOCKED_PREFIXES` foi mantido; nenhuma raiz foi adicionada ou removida.
+- Na PC-003.1, `C:\Windows` foi adicionado como raiz protegida independente,
+  sem remover `C:\Windows\System32` nem as raízes POSIX.
 - A classificação Windows/POSIX é feita pela sintaxe do caminho para manter o mesmo
   comportamento em todos os hosts.
+- Caminhos relativos Windows ambíguos são negados; relativos à raiz da unidade com
+  primeiro componente diferente de `Windows` continuam permitidos.
 - Caminhos ambíguos são negados; caminhos vazios, ausentes e sem sintaxe de caminho
   não são bloqueados.
 - Nenhum merge na `main` foi realizado.
