@@ -7,6 +7,15 @@ from typing import Any, Dict, Optional
 from contracts import Autonomy, Decision, PolicyDecision, Risk, ToolCall, ToolSpec
 
 from .arguments import inspect_arguments, sanitize_arguments
+from .file_access import (
+    FileIdentity,
+    FileIdentityError,
+    NativeFileAccessUnavailable,
+    create_verified_temp_file,
+    open_verified_read,
+    read_file_verified,
+    same_file_identity,
+)
 from .paths import (
     BLOCKED_PREFIXES,
     PROTECTED_ROOTS_POSIX,
@@ -133,6 +142,9 @@ class PolicyEngine:
 
 __all__ = [
     "BLOCKED_PREFIXES",
+    "FileIdentity",
+    "FileIdentityError",
+    "NativeFileAccessUnavailable",
     "PROTECTED_ROOTS_POSIX",
     "PROTECTED_ROOTS_WINDOWS",
     "SAFE",
@@ -142,10 +154,14 @@ __all__ = [
     "PolicyConfigurationError",
     "PolicyEngine",
     "WorkspacePolicy",
+    "create_verified_temp_file",
     "current_platform",
     "inspect_arguments",
+    "open_verified_read",
     "platform_reason",
     "protected_reason",
+    "read_file_verified",
+    "same_file_identity",
     "sanitize_arguments",
     "validate_path",
 ]

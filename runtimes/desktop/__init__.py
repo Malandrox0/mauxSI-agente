@@ -6,6 +6,13 @@ from .capability_model import (
     DetectionError,
     SystemInfo,
 )
+from .active_probes import (
+    WORKSPACE_WRITE_PROBE_MANIFEST,
+    WORKSPACE_WRITE_PROBE_NAME,
+    WORKSPACE_WRITE_PROBE_SPEC,
+    register_workspace_write_probe,
+    run_workspace_write_probe,
+)
 from .discovery import (
     SCHEMA_VERSION,
     WindowsRuntime,
@@ -33,6 +40,11 @@ __all__ = [
     "CAPABILITY_TOOL_MANIFEST",
     "CAPABILITY_TOOL_NAME",
     "CAPABILITY_TOOL_SPEC",
+    "WORKSPACE_WRITE_PROBE_MANIFEST",
+    "WORKSPACE_WRITE_PROBE_NAME",
+    "WORKSPACE_WRITE_PROBE_SPEC",
+    "register_workspace_write_probe",
+    "run_workspace_write_probe",
     "CapabilityReportProvider",
     "create_describe_capabilities_tool",
     "register_describe_capabilities",

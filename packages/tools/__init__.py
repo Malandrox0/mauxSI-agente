@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from typing import Any, Callable, Optional, Sequence, Tuple
 
 from contracts import Risk, ToolSpec
-from security import SAFE, WorkspacePolicy
+from security import SAFE, WorkspacePolicy, read_file_verified
 
 
 class RegistryIntegrityError(RuntimeError):
@@ -284,19 +284,7 @@ def create_read_file(workspace_policy: WorkspacePolicy) -> Callable[..., str]:
 
     def read_file(path: str, max_bytes: int = 100_000) -> str:
         limite = _validar_max_bytes(max_bytes)
-
-        primeira = workspace_policy.validate_read(path)
-        if primeira.status != SAFE:
-            raise PermissionError(f"acesso negado: {primeira.reason}")
-
-        # Revalidacao imediata antes da operacao real.
-        segunda = workspace_policy.validate_read(path)
-        if segunda.status != SAFE:
-            raise PermissionError(f"acesso negado: {segunda.reason}")
-
-        alvo = segunda.resolved or path
-        with open(alvo, "r", encoding="utf-8", errors="replace") as arquivo:
-            return arquivo.read(limite)
+        return read_file_verified(workspace_policy, path, limite)
 
     return read_file
 
