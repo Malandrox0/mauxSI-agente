@@ -16,7 +16,7 @@
           <button type="button" data-view="chat" class="tab active">Chat</button>
           <button type="button" data-view="operar" class="tab">Operar</button>
         </nav>
-        <div class="build">P9.1 — esqueleto</div>
+        <div class="build">P9.8a — ponte local</div>
       </header>
 
       <main class="content">
@@ -35,9 +35,28 @@
           <h1 id="operar-title">Operar — Workspace</h1>
           <p class="muted">
             Painel de tarefas, terminal, explorador e aprovações entram na P10.
+            Por enquanto existe apenas leitura de arquivo pelo núcleo.
           </p>
+          <div class="tool-card">
+            <h2>Ler arquivo (read_file)</h2>
+            <p class="muted small">
+              Caminho absoluto de um arquivo dentro do workspace. A leitura passa
+              pelo Policy Engine, pelo handle verificado e pela auditoria.
+            </p>
+            <div class="tool-row">
+              <input
+                type="text"
+                id="read-path"
+                placeholder="C:\caminho\dentro\do\workspace\arquivo.txt"
+                spellcheck="false"
+                autocomplete="off"
+              />
+              <button type="button" id="read-file" class="primary">Ler</button>
+            </div>
+            <pre id="read-output" class="output" aria-live="polite"></pre>
+          </div>
           <div class="placeholder">
-            <span>Workspace autônomo ainda não habilitado.</span>
+            <span>Workspace autônomo, terminal e aprovações ainda não habilitados.</span>
           </div>
         </section>
 
@@ -68,7 +87,7 @@
       </main>
 
       <footer class="footer">
-        mauxSI desktop — equipe PC. Sem execução de comandos nesta tela.
+        mauxSI desktop — equipe PC. Leitura via núcleo; sem terminal nesta tela.
       </footer>
     </div>
     <script type="module" src="/src/main.ts"></script>

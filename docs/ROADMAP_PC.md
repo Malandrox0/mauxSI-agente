@@ -1126,6 +1126,8 @@ Entregas recentes:
 - **P9.8a.1:** `apps/desktop/dev.ps1`/`dev.cmd` sobem ponte + UI com um comando,
   com token em arquivo, `-SelfTest` de ponta a ponta e logs em
   `%LOCALAPPDATA%\mauxSI\dev`.
+- **P9.8a.3:** aba **Operar** executa `read_file` real (permitido dentro do
+  workspace, negado fora), com auditoria; validada no navegador.
 - **P0.6:** perfil do dispositivo e comandos de build/teste registrados.
 
 O `mauxSI.exe` **não** é considerado pronto. Ele depende de P9 (P9.2–P9.7 e

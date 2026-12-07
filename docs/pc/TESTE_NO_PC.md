@@ -46,7 +46,8 @@ O que ele faz:
    `%LOCALAPPDATA%\mauxSI\dev\bridge-token.txt`;
 3. sobe a ponte Python em `http://127.0.0.1:8765`;
 4. sobe a UI Vite em `http://127.0.0.1:1420`;
-5. valida `/health`, `/tools` e executa `describe_capabilities` via `/run`;
+5. valida `/health`, `/tools`, executa `describe_capabilities` e testa
+   `read_file` dentro e fora do workspace;
 6. encerra os dois processos sozinho.
 
 **Saída esperada (resumo):**
@@ -59,7 +60,8 @@ UI OK: http://127.0.0.1:1420
 Self-test: /health
 Self-test: /tools
 Self-test: /run describe_capabilities
-SELFTEST OK: ponte, tools e execucao real validados.
+Self-test: read_file permitido e negado
+SELFTEST OK: ponte, tools, capacidades e read_file validados.
 Ponte e UI encerradas.
 ```
 
@@ -80,8 +82,22 @@ O navegador abre em `http://127.0.0.1:1420`. Faça, nesta ordem:
    `read_file — READ (arquivos)`.
 3. **Consultar capacidades** → deve preencher a saída com um JSON contendo
    `permission_notice` e `report` (sistema, Python, workspace, 13 capacidades).
-4. **Abas Chat/Operar** → alternam visualmente; nesta fase são estruturas
-   estáticas (sem conversa com modelo).
+4. **Operar → Ler arquivo** → crie um arquivo de teste e leia pelo núcleo:
+
+   ```powershell
+   [IO.File]::WriteAllText("$env:LOCALAPPDATA\mauxSI\dev\workspace\teste.txt", "teste do mauxSI")
+   ```
+
+   Cole o caminho abaixo no campo e clique em **Ler**:
+
+   ```text
+   C:\Users\Xavier\AppData\Local\mauxSI\dev\workspace\teste.txt
+   ```
+
+   Esperado: o conteúdo `teste do mauxSI`. Um caminho fora do workspace (por
+   exemplo `C:\Windows\win.ini`) deve ser **negado** pela política.
+5. **Abas Chat/Operar** → alternam visualmente; Chat ainda é estrutura estática
+   (sem conversa com modelo).
 
 Para encerrar: `Ctrl+C` no terminal. A ponte e a UI são finalizadas juntas.
 

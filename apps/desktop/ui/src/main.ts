@@ -7,6 +7,13 @@ import {
 
 type ViewName = "chat" | "operar";
 
+type ToolRunResult = {
+  call_id?: string;
+  ok?: boolean;
+  output?: unknown;
+  error?: string;
+};
+
 let bridge: DesktopCoreBridge | null = null;
 
 function setStatus(text: string): void {
@@ -97,6 +104,59 @@ document
       setOutput(pretty(resultado));
     } catch (erro) {
       setOutput(`Falha ao consultar capacidades: ${String(erro)}`);
+    }
+  });
+
+function setReadOutput(text: string): void {
+  const alvo = document.querySelector<HTMLElement>("#read-output");
+  if (alvo) {
+    alvo.textContent = text;
+  }
+}
+
+async function readFileFromWorkspace(): Promise<void> {
+  if (!bridge) {
+    setReadOutput(BRIDGE_PENDING);
+    return;
+  }
+  const entrada = document.querySelector<HTMLInputElement>("#read-path");
+  const caminho = entrada?.value.trim() ?? "";
+  if (!caminho) {
+    setReadOutput(
+      "Informe um caminho absoluto de um arquivo dentro do workspace.",
+    );
+    return;
+  }
+  try {
+    const resultado = (await bridge.runTool("read_file", {
+      path: caminho,
+      max_bytes: 100_000,
+    })) as ToolRunResult;
+    if (resultado && resultado.ok === false) {
+      setReadOutput(`Leitura negada: ${resultado.error ?? "motivo desconhecido"}`);
+      return;
+    }
+    const conteudo = resultado?.output;
+    setReadOutput(
+      typeof conteudo === "string" ? conteudo : pretty(conteudo ?? resultado),
+    );
+  } catch (erro) {
+    setReadOutput(`Falha ao ler o arquivo: ${String(erro)}`);
+  }
+}
+
+document
+  .querySelector<HTMLButtonElement>("#read-file")
+  ?.addEventListener("click", () => {
+    void readFileFromWorkspace();
+  });
+
+document
+  .querySelector<HTMLInputElement>("#read-path")
+  ?.addEventListener("keydown", (evento) => {
+    if (evento.key === "Enter") {
+      evento.preventDefault();
+      void readFileFromWorkspace();
     }
   });
 

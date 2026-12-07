@@ -270,6 +270,27 @@ Convenção de entrada:
 
 ---
 
+## 2026-12-07 — P9.8a.3: leitura real na aba Operar
+
+- **Objetivo:** dar função real à aba **Operar** sem sair das ferramentas READ.
+- **O que foi feito:** campo de caminho absoluto + botão **Ler** + saída,
+  chamando `read_file` pela ponte (`DesktopApplication.run_tool`); entrada por
+  Enter; exibição do conteúdo ou da negação da política; CSS do cartão de
+  ferramenta.
+- **Como:** `npm run build` (`tsc && vite build`) OK; teste no navegador real com
+  arquivo dentro do workspace (`conteudo de teste do mauxSI`) e tentativa em
+  `C:\Windows\System32\drivers\etc\hosts` negada (`caminho protegido`), com
+  eventos `policy.decided`/`tool.denied` na auditoria. O `-SelfTest` agora também
+  cria um arquivo, lê pelo núcleo e confirma a negação fora do workspace.
+- **Arquivos:** `apps/desktop/ui/index.html`, `src/main.ts`, `src/styles.css`,
+  `README.md`, `docs/pc/TESTE_NO_PC.md`.
+- **Resultados:** leitura permitida e negada comprovadas de ponta a ponta.
+- **Limitações:** caminho precisa ser absoluto e dentro do workspace; sem
+  navegador de diretórios, edição ou terminal (P10).
+- **Próximo:** P9.8b/Tauri quando a toolchain estiver disponível.
+
+---
+
 ## Próximas atualizações obrigatórias
 
 Ao concluir qualquer missão, acrescentar uma entrada com:

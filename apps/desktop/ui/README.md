@@ -8,6 +8,8 @@ Roteiro completo de teste no PC: [`docs/pc/TESTE_NO_PC.md`](../../../docs/pc/TES
 ## O que existe
 
 - `index.html` com os ambientes **Chat** e **Operar** (abas estáticas).
+- **Operar:** leitura de arquivo via `read_file` (caminho absoluto dentro do
+  workspace), exibindo conteúdo ou negação da política.
 - Painel de **Status** com:
   - “Verificar conexão” (health da ponte);
   - “Listar ferramentas” (metadados READ do registry);

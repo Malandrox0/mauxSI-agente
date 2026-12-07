@@ -199,7 +199,32 @@ try {
             throw 'Self-test: /run nao retornou report de capacidades'
         }
 
-        Write-Host 'SELFTEST OK: ponte, tools e execucao real validados.' -ForegroundColor Green
+        Write-Host 'Self-test: read_file permitido e negado' -ForegroundColor Cyan
+        $sample = Join-Path $workspace 'selftest.txt'
+        [System.IO.File]::WriteAllText($sample, 'selftest read_file')
+        $headers = @{
+            Authorization = "Bearer $token"
+            'Content-Type' = 'application/json'
+        }
+        $body = @{ name = 'read_file'; args = @{ path = $sample } } | ConvertTo-Json -Compress
+        $read = Invoke-RestMethod -Uri "http://127.0.0.1:$BridgePort/run" `
+            -Method Post -Headers $headers -Body $body -TimeoutSec 15
+        if (-not $read.ok -or -not $read.result.ok) {
+            throw "Self-test: read_file dentro do workspace falhou: $($read.result.error)"
+        }
+        if ($read.result.output -notmatch 'selftest read_file') {
+            throw 'Self-test: read_file nao devolveu o conteudo esperado'
+        }
+
+        $fora = 'C:\Windows\win.ini'
+        $body = @{ name = 'read_file'; args = @{ path = $fora } } | ConvertTo-Json -Compress
+        $negado = Invoke-RestMethod -Uri "http://127.0.0.1:$BridgePort/run" `
+            -Method Post -Headers $headers -Body $body -TimeoutSec 15
+        if ($negado.result.ok) {
+            throw 'Self-test: read_file fora do workspace NAO foi negado'
+        }
+
+        Write-Host 'SELFTEST OK: ponte, tools, capacidades e read_file validados.' -ForegroundColor Green
     }
     else {
         if (-not $NoBrowser) {
