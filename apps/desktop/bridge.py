@@ -381,6 +381,31 @@ def _parse_autonomy(valor: str):
         return None
 
 
+def read_token_file(path: str) -> str:
+    """Le o token de um arquivo (evita expor o segredo em argv)."""
+    if type(path) is not str or not path.strip():
+        raise ValueError("caminho do token invalido")
+    with open(path, "r", encoding="utf-8") as arquivo:
+        token = arquivo.read().strip()
+    if len(token) < _MIN_TOKEN_LENGTH:
+        raise ValueError(
+            f"token do arquivo precisa ter ao menos {_MIN_TOKEN_LENGTH} caracteres"
+        )
+    return token
+
+
+def resolve_token(args: argparse.Namespace) -> str:
+    """Precedencia: --token, --token-file, env, aleatorio."""
+    if args.token:
+        return args.token
+    if args.token_file:
+        return read_token_file(args.token_file)
+    env_token = os.environ.get("MAUXSI_BRIDGE_TOKEN", "").strip()
+    if env_token:
+        return env_token
+    return secrets.token_urlsafe(32)
+
+
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="python -m apps.desktop.bridge",
@@ -399,7 +424,12 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--port", type=int, default=0, help="Porta (0 = efemera).")
     parser.add_argument(
         "--token",
-        help="Token fixo (>= 16 caracteres). Se omitido, gera um aleatorio.",
+        help="Token fixo (>= 16 caracteres). Se omitido, usa --token-file, "
+        "MAUXSI_BRIDGE_TOKEN ou gera um aleatorio.",
+    )
+    parser.add_argument(
+        "--token-file",
+        help="Arquivo com o token (>= 16 caracteres); evita expor o segredo em argv.",
     )
     parser.add_argument(
         "--print-token",
@@ -441,7 +471,13 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         print(f"composicao negada: {type(exc).__name__}: {exc}", file=sys.stderr)
         return 3
 
-    token = args.token or secrets.token_urlsafe(32)
+    try:
+        token = resolve_token(args)
+    except Exception as exc:
+        app.close()
+        print(f"token invalido: {type(exc).__name__}: {exc}", file=sys.stderr)
+        return 4
+
     try:
         bridge = start_bridge(app, token=token, port=args.port)
     except Exception as exc:

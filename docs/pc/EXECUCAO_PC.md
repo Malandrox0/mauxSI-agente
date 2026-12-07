@@ -219,6 +219,43 @@ Convenção de entrada:
 
 ---
 
+## 2026-12-07 — P9.8a.1: launcher de desenvolvimento e token em arquivo
+
+- **Objetivo:** reduzir o atrito para testar o app no PC e tirar o token da linha
+  de comando.
+- **Branch/commit:** `pc/app-desktop-composition`.
+- **O que foi feito:**
+  - `apps/desktop/dev.ps1` + `apps/desktop/dev.cmd`: sobem ponte Python e UI
+    Vite com um único comando, geram token por sessão, gravam workspace/auditoria
+    em `%LOCALAPPDATA%\mauxSI\dev`, abrem o navegador e encerram os dois
+    processos no Ctrl+C.
+  - `-SelfTest`/`--self-test`: valida `/health`, `/tools` e `/run`
+    (`describe_capabilities`) sem interação e retorna código 0/1.
+  - `apps/desktop/bridge.py`: `--token-file` e `MAUXSI_BRIDGE_TOKEN` (além de
+    `--token`), com precedência explícita; função `read_token_file()` valida
+    tamanho mínimo.
+  - 4 testes novos para token em arquivo/precedência.
+- **Como (ferramentas/comandos):**
+  - `powershell -NoProfile -ExecutionPolicy Bypass -File apps\desktop\dev.ps1
+    -SelfTest` → **SELFTEST OK** (ponte, tools e execução real).
+  - `python -m unittest tests.pc.test_desktop_bridge` → **18/18 OK**.
+- **Arquivos criados:**
+  - `apps/desktop/dev.ps1`
+  - `apps/desktop/dev.cmd`
+- **Arquivos alterados:**
+  - `apps/desktop/bridge.py`
+  - `tests/pc/test_desktop_bridge.py`
+  - `apps/desktop/ui/README.md`
+- **Resultados/evidências:** suíte PC em **355/355** (351 + 4); o self-test
+  sobe a ponte com token lido de arquivo, consulta ferramentas e executa
+  `describe_capabilities` com auditoria.
+- **Limitações:** launcher é de desenvolvimento (não substitui o sidecar do
+  shell Tauri); token ainda fica em arquivo no perfil do usuário; sem build
+  Tauri.
+- **Próximo:** P9.8b (sidecar/token por sessão dentro do shell Tauri).
+
+---
+
 ## Próximas atualizações obrigatórias
 
 Ao concluir qualquer missão, acrescentar uma entrada com:

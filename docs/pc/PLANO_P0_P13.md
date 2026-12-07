@@ -64,7 +64,8 @@ antes de existir aprovação, auditoria e isolamento mínimos.
 
 2. **P9.8b — produção da ponte (sidecar + token por sessão)**
    - P9.8a já entrega a ponte REST em loopback com token, CORS, limite de corpo
-     e execução via `DesktopApplication.run_tool`, validada no navegador real.
+     e execução via `DesktopApplication.run_tool`, validada no navegador real;
+     `apps/desktop/dev.ps1` sobe tudo com um comando e valida via `-SelfTest`.
    - Falta o shell Tauri iniciar a ponte como sidecar, gerar o token por sessão e
      injetá-lo na UI; depois CSP/hardening de produção (P11/P13).
 

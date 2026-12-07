@@ -25,7 +25,38 @@ com o composition root Python.
 - Ícones, instalador e assinatura (P13).
 - CSP definitiva e hardening de produção (P11/P13).
 
-## Como rodar (desenvolvimento, sem Tauri)
+## Atalho de desenvolvimento (um comando)
+
+Na raiz do repositório:
+
+```powershell
+apps\desktop\dev.cmd
+```
+
+ou, em PowerShell:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File apps\desktop\dev.ps1
+```
+
+O launcher:
+
+- cria workspace/auditoria em `%LOCALAPPDATA%\mauxSI\dev`;
+- gera um token por sessão em `%LOCALAPPDATA%\mauxSI\dev\bridge-token.txt`
+  (o token não vai em `argv`);
+- sobe a ponte em `127.0.0.1:8765` e a UI em `127.0.0.1:1420`;
+- abre o navegador e encerra os dois processos com Ctrl+C.
+
+Para validar tudo sem interação (health, `/tools` e `/run`):
+
+```powershell
+apps\desktop\dev.cmd --self-test
+```
+
+> `--self-test` sobe, valida e encerra sozinho; retorna código 0 em caso de
+> sucesso. Esta é a forma mais rápida de conferir o ambiente no PC.
+
+## Como rodar (desenvolvimento manual, sem Tauri)
 
 Terminal 1 — núcleo + ponte:
 
@@ -81,9 +112,12 @@ por sessão.
 - `npm run build` executado com sucesso (`tsc` + `vite build`).
 - Fluxo real validado no navegador (Vite + ponte Python): “Conectado ✓”,
   “Listar ferramentas” e “Consultar capacidades” com dados reais do runtime.
-- A ponte Python foi testada no Windows real (14 testes).
+- `apps/desktop/dev.cmd --self-test` validou ponte, `/tools` e `/run` de ponta a
+  ponta no Windows real (saída `SELFTEST OK`).
+- A ponte Python foi testada no Windows real (18 testes).
 - `npm run tauri dev` / build do `.exe` **não** foram validados porque
-  Rust/cargo não estão instalados e não há admin para instalar MSVC.
+  Rust/cargo e MSVC não estão instalados e não há admin para instalar a
+  toolchain.
 - Os JSONs de configuração foram validados por parser.
 
 ## Segurança

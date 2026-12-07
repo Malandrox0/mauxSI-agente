@@ -18,6 +18,7 @@ from apps.desktop import (
     build_desktop_application,
     start_bridge,
 )
+from apps.desktop.bridge import read_token_file, resolve_token
 
 
 def _request(
@@ -203,6 +204,46 @@ class TestDesktopBridge(unittest.TestCase):
     def test_parada_idempotente(self):
         self.bridge.stop()
         self.bridge.stop()
+
+    def test_token_file_valido(self):
+        caminho = os.path.join(self.base, "token.txt")
+        with open(caminho, "w", encoding="utf-8") as arquivo:
+            arquivo.write("  " + ("k" * 24) + "\n")
+        self.assertEqual(read_token_file(caminho), "k" * 24)
+
+    def test_token_file_curto_e_rejeitado(self):
+        caminho = os.path.join(self.base, "token-curto.txt")
+        with open(caminho, "w", encoding="utf-8") as arquivo:
+            arquivo.write("curto")
+        with self.assertRaises(ValueError):
+            read_token_file(caminho)
+
+    def test_token_file_ausente_e_rejeitado(self):
+        with self.assertRaises(OSError):
+            read_token_file(os.path.join(self.base, "nao-existe.txt"))
+
+    def test_resolve_token_respeita_precedencia(self):
+        caminho = os.path.join(self.base, "token.txt")
+        with open(caminho, "w", encoding="utf-8") as arquivo:
+            arquivo.write("arquivo-token-123456")
+
+        class Args:
+            pass
+
+        args = Args()
+        args.token = "direto-token-123456"
+        args.token_file = caminho
+        self.assertEqual(resolve_token(args), "direto-token-123456")
+
+        args.token = None
+        self.assertEqual(resolve_token(args), "arquivo-token-123456")
+
+        args.token_file = None
+        os.environ["MAUXSI_BRIDGE_TOKEN"] = "env-token-123456"
+        try:
+            self.assertEqual(resolve_token(args), "env-token-123456")
+        finally:
+            os.environ.pop("MAUXSI_BRIDGE_TOKEN", None)
 
 
 if __name__ == "__main__":

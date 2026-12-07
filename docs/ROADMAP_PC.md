@@ -1121,6 +1121,9 @@ Entregas recentes:
   obrigatório, CORS allowlist, corpo limitado e execução sempre via
   `DesktopApplication.run_tool`; UI ligada e validada no navegador real
   (health, ferramentas READ e `describe_capabilities`).
+- **P9.8a.1:** `apps/desktop/dev.ps1`/`dev.cmd` sobem ponte + UI com um comando,
+  com token em arquivo, `-SelfTest` de ponta a ponta e logs em
+  `%LOCALAPPDATA%\mauxSI\dev`.
 - **P0.6:** perfil do dispositivo e comandos de build/teste registrados.
 
 O `mauxSI.exe` **não** é considerado pronto. Ele depende de P9 (P9.2–P9.7 e
