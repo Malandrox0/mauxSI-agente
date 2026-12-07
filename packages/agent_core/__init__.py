@@ -161,10 +161,36 @@ class AgentCore:
             )
             return self._deny(call.call_id, motivo)
 
-        chamada_canonica = replace(call, args=argumentos)
+        # A politica recebe uma copia independente. Assim, nem a politica nem
+        # o aprovador podem alterar os argumentos que serao executados.
+        try:
+            argumentos_politica, motivo_copia = sanitize_arguments(argumentos)
+        except Exception as exc:
+            argumentos_politica = None
+            motivo_copia = f"falha ao copiar argumentos para a política: {type(exc).__name__}"
+        if motivo_copia or argumentos_politica is None:
+            motivo = motivo_copia or "argumentos canônicos inválidos"
+            self._emit(
+                "policy.decided",
+                **self._decision_payload(
+                    spec, call, Decision.DENY.value, motivo
+                ),
+            )
+            return self._deny(call.call_id, motivo)
+        try:
+            chamada_politica = replace(call, args=argumentos_politica)
+        except Exception as exc:
+            motivo = f"falha ao preparar chamada da política: {type(exc).__name__}"
+            self._emit(
+                "policy.decided",
+                **self._decision_payload(
+                    spec, call, Decision.DENY.value, motivo
+                ),
+            )
+            return self._deny(call.call_id, motivo)
 
         try:
-            politica = self.policy.evaluate(spec, chamada_canonica)
+            politica = self.policy.evaluate(spec, chamada_politica)
         except Exception as exc:
             motivo = f"falha no policy engine: {type(exc).__name__}"
             self._emit(
@@ -218,7 +244,30 @@ class AgentCore:
                     error="negado: falha no sink de auditoria",
                 )
             try:
-                aprovado = self.approver(spec, chamada_canonica)
+                argumentos_aprovador, motivo_aprovador = sanitize_arguments(
+                    argumentos
+                )
+            except Exception as exc:
+                argumentos_aprovador = None
+                motivo_aprovador = (
+                    "falha ao preparar argumentos para aprovação: "
+                    f"{type(exc).__name__}"
+                )
+            if motivo_aprovador or argumentos_aprovador is None:
+                motivo = motivo_aprovador or "argumentos de aprovação inválidos"
+                self._emit("tool.failed", call_id=call.call_id, error=motivo)
+                return self._deny(call.call_id, motivo)
+            try:
+                chamada_aprovador = replace(call, args=argumentos_aprovador)
+            except Exception as exc:
+                motivo = (
+                    "falha ao preparar chamada de aprovação: "
+                    f"{type(exc).__name__}"
+                )
+                self._emit("tool.failed", call_id=call.call_id, error=motivo)
+                return self._deny(call.call_id, motivo)
+            try:
+                aprovado = self.approver(spec, chamada_aprovador)
             except Exception:
                 aprovado = False
             aprovado = aprovado is True
@@ -262,6 +311,22 @@ class AgentCore:
             motivo = "registro alterado após autorização"
             self._emit("tool.failed", call_id=call.call_id, error=motivo)
             return self._deny(call.call_id, motivo)
+
+        # Ultima barreira: reconstroi os argumentos canonicos imediatamente
+        # antes da execucao. Se algo externo alterou a estrutura, nega.
+        try:
+            argumentos_finais, motivo_final = sanitize_arguments(argumentos)
+        except Exception as exc:
+            argumentos_finais = None
+            motivo_final = (
+                "falha ao revalidar argumentos antes da execução: "
+                f"{type(exc).__name__}"
+            )
+        if motivo_final or argumentos_finais is None:
+            motivo = motivo_final or "argumentos finais inválidos"
+            self._emit("tool.failed", call_id=call.call_id, error=motivo)
+            return self._deny(call.call_id, motivo)
+        argumentos = argumentos_finais
 
         try:
             saida = registro.fn(**argumentos)
