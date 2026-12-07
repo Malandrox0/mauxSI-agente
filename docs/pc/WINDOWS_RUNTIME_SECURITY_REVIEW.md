@@ -1,19 +1,22 @@
-# Windows Runtime — Revisão de segurança (PC-003 / PC-003.1)
+# Windows Runtime — Revisão de segurança (PC-003 / PC-003.1 / PC-003.2)
 
 ## 1. Escopo
 
 Este documento registra a revisão técnica da PC-002 e as correções aplicadas pela
-PC-003 e pela PC-003.1 em duas frentes:
+PC-003, pela PC-003.1 e pela PC-003.2 em três frentes:
 
 1. preservação do caminho original do workspace no fluxo real de inicialização
    (PC-003);
 2. verificação de caminhos protegidos no Policy Engine por componentes, com regras
    de caixa e separador coerentes com o sistema (PC-003) e proteção independente
    de `C:\Windows` mais tratamento conservador de caminhos relativos Windows
-   (PC-003.1).
+   (PC-003.1);
+3. inspeção recursiva de objetos `os.PathLike` em argumentos aninhados
+   (PC-003.2).
 
-A PC-003.1 não refez a PC-003: corrigiu apenas as duas lacunas apontadas pela
-revisão independente, com testes e documentação diretamente relacionados.
+A PC-003.1 não refez a PC-003, e a PC-003.2 não refez as anteriores: cada uma
+corrigiu apenas as lacunas apontadas pela revisão independente, com testes e
+documentação diretamente relacionados.
 
 O objetivo é reduzir falsos negativos e falsos positivos sem alterar os contratos
 compartilhados nem conceder qualquer autorização nova.
@@ -137,7 +140,7 @@ O caminho normalizado seria `C:\tmp\raiz`, um diretório seguro. O teste comprov
 Se o caminho tivesse sido normalizado cedo, o link não apareceria na inspeção e a
 sondagem poderia ser autorizada indevidamente.
 
-## 4. Correção 2 — Policy Engine component-aware (PC-003 / PC-003.1)
+## 4. Correção 2 — Policy Engine component-aware (PC-003 / PC-003.1 / PC-003.2)
 
 ### 4.1 Lacunas encontradas na revisão independente
 
@@ -254,6 +257,40 @@ interpretação continua dependendo de contexto externo, o resultado é DENY.
 A classificação é feita pela sintaxe do valor, não pelo host, para que o mesmo
 código funcione em Windows, Linux, macOS e Android.
 
+### 4.7 Inspeção recursiva de `os.PathLike` (PC-003.2)
+
+**Lacuna encontrada.** `_iterar_strings()` percorria strings, dicts, listas,
+tuplas, sets e frozensets, mas não inspecionava objetos `os.PathLike` aninhados.
+O argumento principal `path` tinha tratamento especial, porém um `PathLike` em
+outro campo, como `target`, podia escapar da inspeção:
+
+```python
+{"target": pathlib.PureWindowsPath(r"C:\Windows\System32\arquivo.txt")}
+```
+
+**Correção aplicada.**
+
+- `_iterar_strings()` reconhece `os.PathLike` em qualquer profundidade suportada
+  (valores de dict, chaves de dict, listas, tuplas, sets e frozensets).
+- A conversão usa exclusivamente `os.fspath()`; resultado `bytes` é decodificado
+  com `os.fsdecode()`. Não há uso de `str()` genérico para objetos arbitrários.
+- O texto convertido passa pela mesma verificação `_motivo_protegido()` usada
+  para strings.
+- O argumento principal `path` continua com tratamento dedicado.
+- Falha em `__fspath__` ou resultado não textual gera `DENY` com motivo
+  `argumento de caminho inválido`, sem bypass silencioso.
+- Estruturas cíclicas são interrompidas por um conjunto de `id()` dos contêineres
+  já visitados, evitando recursão infinita.
+- Objetos de outros tipos são ignorados, sem conversão genérica para string.
+
+**Testes adicionados.** `tests/pc/test_policy_paths.py` cobre `PathLike`
+protegido Windows/POSIX, `PathLike` aninhado em dict/lista/tupla/set/frozenset,
+`PathLike` como chave de dicionário, caminhos seguros (`WindowsApps`,
+`WindowsBackup`, `Windows.old`, POSIX fora das raízes), resultado `bytes`,
+conversão inválida e estruturas cíclicas. `tests/pc/test_integration.py` comprova
+que um `PathLike` protegido em argumento alternativo impede a execução real no
+`AgentCore`, com contador de chamadas do runtime igual a zero.
+
 ## 5. Diferenças entre Windows e Linux/Android
 
 | Aspecto | Windows | Linux/Android |
@@ -280,6 +317,8 @@ código funcione em Windows, Linux, macOS e Android.
   permissiva.
 - Caminhos relativos Windows deixaram de ser permitidos por padrão; a mudança é
   mais restritiva e só afeta valores com sintaxe de caminho.
+- Na PC-003.2, a inspeção recursiva passou a incluir `os.PathLike` em qualquer
+  profundidade suportada; a mudança é mais restritiva e não altera assinaturas.
 - Nenhum caminho de execução ignora o `AgentCore`/`PolicyEngine`.
 
 ## 7. Integração revalidada
@@ -303,6 +342,7 @@ Evidências:
 - raiz `C:\Windows` e filho direto são negados sem executar (0 chamadas);
 - caminho relativo Windows ambíguo (`Windows\System32\...`) é negado sem executar
   (0 chamadas);
+- `PathLike` protegido em argumento alternativo é negado sem executar (0 chamadas);
 - ASK aprovado executa; ASK negado não executa;
 - `approver` é chamado uma vez em ASK;
 - argumento inválido e argumento alternativo protegido não executam;
@@ -327,11 +367,12 @@ Resultado desta execução no Windows 11 (Python 3.14.7):
 | Conjunto | Executados | Aprovados | Reprovados | Ignorados |
 |---|---:|---:|---:|---:|
 | `tests/test_core.py` | 8 | 8 | 0 | 0 |
-| `tests/pc` | 108 | 108 | 0 | 0 |
-| **Total** | **116** | **116** | **0** | **0** |
+| `tests/pc` | 117 | 117 | 0 | 0 |
+| **Total** | **125** | **125** | **0** | **0** |
 
 Comparação com a base PC-003: 8 testes core e 100 testes PC (108 no total). A
-PC-003.1 adicionou 8 testes PC; nenhum teste anterior regrediu.
+PC-003.1 adicionou 8 testes PC e a PC-003.2 adicionou 9 testes PC; nenhum teste
+anterior regrediu.
 
 Testes novos/relevantes:
 
@@ -342,10 +383,11 @@ Testes novos/relevantes:
   Windows (`Windows\...`, `.\...`, `..\...`, `\...`, `C:...`), UNC, prefixos
   especiais `\\?\`/`\\.\`, regressões POSIX (`/system`, `/data/app`, `/data/data`,
   caixa POSIX e falsos positivos), `.`/`..`, tipos inválidos, argumentos
-  alternativos e autonomia;
+  alternativos, autonomia, `PathLike` protegido/aninhado/seguro, `PathLike` como
+  chave, resultado `bytes`, conversão inválida e estruturas cíclicas;
 - `tests/pc/test_integration.py` — contagem real de chamadas em ALLOW/DENY/ASK,
-  raiz `C:\Windows`, caminho relativo Windows ambíguo e cenários de caminho
-  inválido/protegido.
+  raiz `C:\Windows`, caminho relativo Windows ambíguo, `PathLike` protegido em
+  argumento alternativo e cenários de caminho inválido/protegido.
 
 Validação real adicional:
 
@@ -384,7 +426,11 @@ relativa regredir, o teste falha.
 7. **Resolução simbólica**: a política textual não resolve junctions, symlinks,
    nomes 8.3, pontos/espaços finais nem hard links. A proteção física da escrita
    continua no `PathSafetyChecker`, que usa `lstat`/`realpath`.
-8. **Escopo**: a PC-003/PC-003.1 não implementa ferramentas de terminal,
+8. **Profundidade de PathLike**: a inspeção recursiva usa a pilha do Python. Um
+   aninhamento extremamente profundo pode atingir o limite de recursão; estruturas
+   cíclicas são interrompidas, mas o limite não é contornado. Apenas `os.PathLike`
+   é convertido; objetos arbitrários não são transformados em string.
+9. **Escopo**: a PC-003/PC-003.1/PC-003.2 não implementa ferramentas de terminal,
    leitura/escrita de arquivos ou controle do computador.
 
 ## 10. Decisões de compatibilidade
@@ -398,6 +444,10 @@ relativa regredir, o teste falha.
   comportamento em todos os hosts.
 - Caminhos relativos Windows ambíguos são negados; relativos à raiz da unidade com
   primeiro componente diferente de `Windows` continuam permitidos.
+- `os.PathLike` é convertido com `os.fspath()` (e `os.fsdecode()` para `bytes`),
+  nunca com `str()` genérico; conversão inválida é negada com motivo claro.
+- Estruturas cíclicas são tratadas por conjunto de `id()` visitados, sem recursão
+  infinita.
 - Caminhos ambíguos são negados; caminhos vazios, ausentes e sem sintaxe de caminho
   não são bloqueados.
 - Nenhum merge na `main` foi realizado.
