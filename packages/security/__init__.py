@@ -7,6 +7,14 @@ from typing import Any, Dict, Optional
 from contracts import Autonomy, Decision, PolicyDecision, Risk, ToolCall, ToolSpec
 
 from .arguments import inspect_arguments, sanitize_arguments
+from .audit import (
+    AuditIntegrityError,
+    AuditSink,
+    AuditUnavailableError,
+    AuditVerification,
+    PersistentAuditSink,
+    redact_event_payload,
+)
 from .file_access import (
     FileIdentity,
     FileIdentityError,
@@ -141,12 +149,17 @@ class PolicyEngine:
 
 
 __all__ = [
+    "AuditIntegrityError",
+    "AuditSink",
+    "AuditUnavailableError",
+    "AuditVerification",
     "BLOCKED_PREFIXES",
     "FileIdentity",
     "FileIdentityError",
     "NativeFileAccessUnavailable",
     "PROTECTED_ROOTS_POSIX",
     "PROTECTED_ROOTS_WINDOWS",
+    "PersistentAuditSink",
     "SAFE",
     "UNSAFE",
     "UNDETERMINED",
@@ -161,6 +174,7 @@ __all__ = [
     "platform_reason",
     "protected_reason",
     "read_file_verified",
+    "redact_event_payload",
     "same_file_identity",
     "sanitize_arguments",
     "validate_path",

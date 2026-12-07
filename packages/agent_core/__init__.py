@@ -12,7 +12,12 @@ from contracts import (
     ToolResult,
     ToolSpec,
 )
-from security import current_platform, platform_reason, sanitize_arguments
+from security import (
+    AuditUnavailableError,
+    current_platform,
+    platform_reason,
+    sanitize_arguments,
+)
 from tools import (
     RegisteredTool,
     RegistryIntegrityError,
@@ -39,26 +44,48 @@ class AgentCore:
     a copia canonica aprovada; plataforma, risco e auditoria sao verificados.
     """
 
-    def __init__(self, registry, policy, approver=None, sink=None):
+    def __init__(
+        self,
+        registry,
+        policy,
+        approver=None,
+        sink=None,
+        *,
+        require_audit: bool = False,
+    ):
         self.registry, self.policy = registry, policy
         # Padrao: nega. Somente o valor booleano True aprova.
         self.approver = approver or (lambda spec, call: False)
-        self.events = []
+        self._events = []
         self._sink = sink
         self.audit_failed = False
+        self.require_audit = bool(require_audit)
+        if self.require_audit and self._sink is None:
+            raise AuditUnavailableError(
+                "auditoria persistente obrigatoria, mas nenhum sink foi fornecido"
+            )
+
+    @property
+    def events(self):
+        """Diagnostico em memoria; a auditoria oficial e o sink persistente."""
+        return tuple(self._events)
 
     def _emit(self, tipo: str, **payload) -> bool:
         evento = Event(tipo, payload)
-        self.events.append(evento)
+        self._events.append(evento)
         if not self._sink:
             return True
         try:
-            self._sink(evento)
+            append = getattr(self._sink, "append", None)
+            if callable(append):
+                append(evento)
+            else:
+                self._sink(evento)
             return True
         except Exception as exc:
             self.audit_failed = True
             # Registro em memoria independe do sink externo.
-            self.events.append(
+            self._events.append(
                 Event(
                     "audit.failed",
                     {"event": tipo, "error": type(exc).__name__},
