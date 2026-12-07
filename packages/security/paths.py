@@ -41,6 +41,11 @@ _FILE_ATTRIBUTE_REPARSE_POINT = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x
 VARIAVEL_NAO_RESOLVIDA = re.compile(r"%[^%]+%|\$\{[^}]+\}|\$[A-Za-z_][A-Za-z0-9_]*")
 
 
+# Um workspace precisa ser um diretorio dedicado. Raizes de unidade, UNC,
+# diretorios de sistema e raizes amplas do perfil sao rejeitadas por padrao.
+MIN_WORKSPACE_COMPONENTS = 1
+
+
 class PolicyConfigurationError(ValueError):
     """Configuracao invalida que nao pode ser convertida em autorizacao."""
 
@@ -231,8 +236,114 @@ def protected_reason(valor: Any) -> Optional[str]:
     return _compare_roots(alvo, "posix", original)
 
 
+def _sensitive_workspace_roots(is_windows: bool) -> List[str]:
+    """Raizes amplas que nao devem ser workspace sem excecao explicita."""
+    raizes: List[str] = []
+    home = os.path.expanduser("~")
+    if home:
+        raizes.append(home)
+        for nome in (
+            "Documents",
+            "Desktop",
+            "Downloads",
+            "AppData",
+            "OneDrive",
+        ):
+            raizes.append(os.path.join(home, nome))
+    if is_windows:
+        for variavel in (
+            "SystemRoot",
+            "ProgramFiles",
+            "ProgramFiles(x86)",
+            "ProgramData",
+            "USERPROFILE",
+        ):
+            valor = os.environ.get(variavel)
+            if valor:
+                raizes.append(valor)
+        raizes.extend(
+            [
+                "C:\\",
+                "C:\\Users",
+                "C:\\Program Files",
+                "C:\\Program Files (x86)",
+                "C:\\ProgramData",
+            ]
+        )
+    else:
+        raizes.extend(
+            [
+                "/",
+                "/home",
+                "/root",
+                "/usr",
+                "/etc",
+                "/var",
+                "/tmp",
+                "/opt",
+                "/bin",
+                "/sbin",
+                "/lib",
+                "/lib64",
+                "/dev",
+                "/proc",
+                "/sys",
+            ]
+        )
+    return raizes
+
+
+def _workspace_specificity_error(
+    raiz: str, is_windows: bool, allow_broad: bool
+) -> Optional[str]:
+    """Valida criterios objetivos de especificidade antes de tocar no FS."""
+    estilo = "windows" if is_windows else "posix"
+    bruto = strip_extended_prefix(raiz)
+
+    if estilo == "windows":
+        if bruto.startswith("\\\\"):
+            return "workspace UNC/externo nao e permitido"
+        unidade, resto = ntpath.splitdrive(bruto)
+        if unidade and not resto.strip("\\/"):
+            return "raiz de unidade nao pode ser workspace"
+        partes = [
+            parte
+            for parte in re.split(r"[\\/]+", resto)
+            if parte and parte != "."
+        ]
+    else:
+        if bruto.startswith("//"):
+            return "workspace UNC/barras repetidas nao e permitido"
+        if posixpath.normpath(bruto) == "/":
+            return "raiz do sistema de arquivos nao pode ser workspace"
+        partes = [
+            parte for parte in bruto.split("/") if parte and parte != "."
+        ]
+
+    if not allow_broad and len(partes) < MIN_WORKSPACE_COMPONENTS:
+        return (
+            "workspace amplo demais; use um diretorio dedicado com pelo menos "
+            f"{MIN_WORKSPACE_COMPONENTS} componentes"
+        )
+
+    alvo = normalize_comparison(raiz, estilo)
+    if _protected_root(alvo, estilo):
+        return "workspace nao pode estar em diretorio protegido"
+
+    if not allow_broad:
+        for sensivel in _sensitive_workspace_roots(is_windows):
+            if not sensivel:
+                continue
+            if normalize_comparison(sensivel, estilo) == alvo:
+                return (
+                    "workspace nao pode ser uma raiz ampla ou de sistema: "
+                    f"{sensivel}"
+                )
+    return None
+
+
 def _validar_raizes_workspace(
-    raizes: Sequence[str], is_windows: bool
+    raizes: Sequence[str], is_windows: bool, *, allow_broad: bool = False
 ) -> List[str]:
     if isinstance(raizes, str):
         raizes = (raizes,)
@@ -242,6 +353,13 @@ def _validar_raizes_workspace(
     for raiz in raizes:
         if type(raiz) is not str or not raiz.strip():
             raise PolicyConfigurationError("workspace inválido: raiz vazia ou não textual")
+        especificidade = _workspace_specificity_error(
+            raiz, is_windows, allow_broad
+        )
+        if especificidade:
+            raise PolicyConfigurationError(
+                f"workspace inválido: {especificidade}: {raiz}"
+            )
         estilo = "windows" if is_windows else "posix"
         absoluto = ntpath.isabs(raiz) if is_windows else posixpath.isabs(raiz)
         if not absoluto:
@@ -266,9 +384,20 @@ def _validar_raizes_workspace(
 class WorkspacePolicy:
     """Fronteira de arquivos baseada em raizes explicitamente configuradas."""
 
-    def __init__(self, roots: Optional[Sequence[str]] = None, *, is_windows: Optional[bool] = None):
+    def __init__(
+        self,
+        roots: Optional[Sequence[str]] = None,
+        *,
+        is_windows: Optional[bool] = None,
+        allow_broad: bool = False,
+    ):
         self.is_windows = os.name == "nt" if is_windows is None else bool(is_windows)
-        self.roots = tuple(_validar_raizes_workspace(roots or (), self.is_windows))
+        self.allow_broad = bool(allow_broad)
+        self.roots = tuple(
+            _validar_raizes_workspace(
+                roots or (), self.is_windows, allow_broad=self.allow_broad
+            )
+        )
         self.configured = bool(self.roots)
 
     def validate_read(self, caminho: str) -> PathValidation:
