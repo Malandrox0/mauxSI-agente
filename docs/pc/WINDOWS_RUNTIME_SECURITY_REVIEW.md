@@ -1,9 +1,9 @@
-# Windows Runtime — Revisão de segurança (PC-003 / PC-003.1 / PC-003.2)
+# Windows Runtime — Revisão de segurança (PC-003 / PC-003.1 / PC-003.2 / PC-003.3)
 
 ## 1. Escopo
 
 Este documento registra a revisão técnica da PC-002 e as correções aplicadas pela
-PC-003, pela PC-003.1 e pela PC-003.2 em três frentes:
+PC-003, pela PC-003.1, pela PC-003.2 e pela PC-003.3 em quatro frentes:
 
 1. preservação do caminho original do workspace no fluxo real de inicialização
    (PC-003);
@@ -12,11 +12,12 @@ PC-003, pela PC-003.1 e pela PC-003.2 em três frentes:
    de `C:\Windows` mais tratamento conservador de caminhos relativos Windows
    (PC-003.1);
 3. inspeção recursiva de objetos `os.PathLike` em argumentos aninhados
-   (PC-003.2).
+   (PC-003.2);
+4. conversão única de cada `PathLike` por avaliação de política (PC-003.3).
 
-A PC-003.1 não refez a PC-003, e a PC-003.2 não refez as anteriores: cada uma
-corrigiu apenas as lacunas apontadas pela revisão independente, com testes e
-documentação diretamente relacionados.
+A PC-003.1 não refez a PC-003, a PC-003.2 não refez as anteriores e a PC-003.3 não
+refez as anteriores: cada uma corrigiu apenas as lacunas apontadas pela revisão
+independente, com testes e documentação diretamente relacionados.
 
 O objetivo é reduzir falsos negativos e falsos positivos sem alterar os contratos
 compartilhados nem conceder qualquer autorização nova.
@@ -291,6 +292,40 @@ conversão inválida e estruturas cíclicas. `tests/pc/test_integration.py` comp
 que um `PathLike` protegido em argumento alternativo impede a execução real no
 `AgentCore`, com contador de chamadas do runtime igual a zero.
 
+### 4.8 Conversão única de `PathLike` por avaliação (PC-003.3)
+
+**Causa da conversão duplicada.** O argumento principal `path` era convertido em
+`_validar_argumentos()` e, em seguida, a varredura recursiva de `_iterar_strings()`
+convertia o mesmo objeto novamente por meio de `os.fspath()`.
+
+**Risco.** Um `PathLike` personalizado pode devolver caminhos diferentes em
+chamadas sucessivas. Se a primeira conversão fosse segura e a segunda protegida
+(ou o contrário), a política avaliaria resultados inconsistentes e poderia
+permitir uma execução que deveria ser negada.
+
+**Solução.** `_CacheConversaoPathLike` é criado no início de cada
+`_validar_argumentos()` e compartilhado entre o tratamento de `path` e a inspeção
+recursiva. Cada instância é convertida no máximo uma vez por avaliação:
+
+- a chave é o `id()` do objeto;
+- `_referencias` mantém referências fortes até o fim da avaliação, evitando
+  reutilização de `id()`;
+- o resultado bem-sucedido é reutilizado;
+- a falha também é memorizada e sempre gera `DENY` com o mesmo motivo, sem uma
+  segunda tentativa;
+- o cache é local à avaliação. Uma nova chamada de `PolicyEngine.evaluate()`
+  cria um novo cache e converte novamente a mesma instância;
+- o cache não é global e não sobrevive entre avaliações.
+
+**Testes adicionados.** `tests/pc/test_policy_paths.py` cobre contagem exata de
+`__fspath__()` para `path`, instância compartilhada em `path`/`target`/chave/valor
+e containers aninhados, `PathLike` não determinístico (seguro e protegido),
+conversão que falha, reutilização em duas avaliações, `PathLike` que também é
+container, autonomia `TOTAL` e regressão dos casos anteriores.
+`tests/pc/test_integration.py` comprova que o `AgentCore` executa a ferramenta uma
+vez com uma única conversão e que falha de conversão impede a execução
+(`runtime.calls == 0`).
+
 ## 5. Diferenças entre Windows e Linux/Android
 
 | Aspecto | Windows | Linux/Android |
@@ -319,6 +354,8 @@ que um `PathLike` protegido em argumento alternativo impede a execução real no
   mais restritiva e só afeta valores com sintaxe de caminho.
 - Na PC-003.2, a inspeção recursiva passou a incluir `os.PathLike` em qualquer
   profundidade suportada; a mudança é mais restritiva e não altera assinaturas.
+- Na PC-003.3, cada `PathLike` é convertido no máximo uma vez por avaliação; o
+  cache é local e não global, sem alterar contratos públicos.
 - Nenhum caminho de execução ignora o `AgentCore`/`PolicyEngine`.
 
 ## 7. Integração revalidada
@@ -343,6 +380,9 @@ Evidências:
 - caminho relativo Windows ambíguo (`Windows\System32\...`) é negado sem executar
   (0 chamadas);
 - `PathLike` protegido em argumento alternativo é negado sem executar (0 chamadas);
+- `PathLike` compartilhado entre `path`, `target`, chaves e containers é convertido
+  uma única vez por avaliação;
+- falha de conversão de `PathLike` impede a execução (0 chamadas);
 - ASK aprovado executa; ASK negado não executa;
 - `approver` é chamado uma vez em ASK;
 - argumento inválido e argumento alternativo protegido não executam;
@@ -367,12 +407,12 @@ Resultado desta execução no Windows 11 (Python 3.14.7):
 | Conjunto | Executados | Aprovados | Reprovados | Ignorados |
 |---|---:|---:|---:|---:|
 | `tests/test_core.py` | 8 | 8 | 0 | 0 |
-| `tests/pc` | 117 | 117 | 0 | 0 |
-| **Total** | **125** | **125** | **0** | **0** |
+| `tests/pc` | 127 | 127 | 0 | 0 |
+| **Total** | **135** | **135** | **0** | **0** |
 
 Comparação com a base PC-003: 8 testes core e 100 testes PC (108 no total). A
-PC-003.1 adicionou 8 testes PC e a PC-003.2 adicionou 9 testes PC; nenhum teste
-anterior regrediu.
+PC-003.1 adicionou 8 testes PC, a PC-003.2 adicionou 9 e a PC-003.3 adicionou 10;
+nenhum teste anterior regrediu.
 
 Testes novos/relevantes:
 
@@ -384,10 +424,13 @@ Testes novos/relevantes:
   especiais `\\?\`/`\\.\`, regressões POSIX (`/system`, `/data/app`, `/data/data`,
   caixa POSIX e falsos positivos), `.`/`..`, tipos inválidos, argumentos
   alternativos, autonomia, `PathLike` protegido/aninhado/seguro, `PathLike` como
-  chave, resultado `bytes`, conversão inválida e estruturas cíclicas;
+  chave, resultado `bytes`, conversão inválida, estruturas cíclicas e contagem
+  exata de conversões por avaliação (path, compartilhado, não determinístico,
+  falha, duas avaliações, container e autonomia `TOTAL`);
 - `tests/pc/test_integration.py` — contagem real de chamadas em ALLOW/DENY/ASK,
   raiz `C:\Windows`, caminho relativo Windows ambíguo, `PathLike` protegido em
-  argumento alternativo e cenários de caminho inválido/protegido.
+  argumento alternativo, conversão única por `AgentCore` e falha de conversão
+  sem execução.
 
 Validação real adicional:
 
@@ -430,8 +473,13 @@ relativa regredir, o teste falha.
    aninhamento extremamente profundo pode atingir o limite de recursão; estruturas
    cíclicas são interrompidas, mas o limite não é contornado. Apenas `os.PathLike`
    é convertido; objetos arbitrários não são transformados em string.
-9. **Escopo**: a PC-003/PC-003.1/PC-003.2 não implementa ferramentas de terminal,
-   leitura/escrita de arquivos ou controle do computador.
+9. **Cache de PathLike**: o cache é por identidade e vive apenas durante uma
+   avaliação. A primeira conversão é a usada, mesmo que o objeto mude depois; não
+   há detecção de mutação. Não há cache global nem reaproveitamento entre
+   avaliações. A retenção de referências fortes dura somente até o fim da
+   avaliação.
+10. **Escopo**: a PC-003/PC-003.1/PC-003.2/PC-003.3 não implementa ferramentas de
+    terminal, leitura/escrita de arquivos ou controle do computador.
 
 ## 10. Decisões de compatibilidade
 
@@ -448,6 +496,8 @@ relativa regredir, o teste falha.
   nunca com `str()` genérico; conversão inválida é negada com motivo claro.
 - Estruturas cíclicas são tratadas por conjunto de `id()` visitados, sem recursão
   infinita.
+- Na PC-003.3, cada `PathLike` é convertido no máximo uma vez por avaliação, com
+  cache local e referências fortes durante a avaliação; não há cache global.
 - Caminhos ambíguos são negados; caminhos vazios, ausentes e sem sintaxe de caminho
   não são bloqueados.
 - Nenhum merge na `main` foi realizado.
