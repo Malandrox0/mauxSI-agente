@@ -1,9 +1,12 @@
-# Windows Runtime — Revisão de segurança (PC-003 / PC-003.1 / PC-003.2 / PC-003.3)
+# Windows Runtime — Revisão de segurança (PC-003 / PC-003.1 / PC-003.2 / PC-003.3 / PC-004.1)
 
 ## 1. Escopo
 
 Este documento registra a revisão técnica da PC-002 e as correções aplicadas pela
-PC-003, pela PC-003.1, pela PC-003.2 e pela PC-003.3 em quatro frentes:
+PC-003, pela PC-003.1, pela PC-003.2, pela PC-003.3 e pela PC-004.1. As seções
+1–10 preservam o histórico das correções anteriores. A seção 11 registra o
+hardening da fronteira de execução da PC-004.1, que corrige os achados da
+auditoria PC-004. As frentes originais eram:
 
 1. preservação do caminho original do workspace no fluxo real de inicialização
    (PC-003);
@@ -342,12 +345,17 @@ vez com uma única conversão e que falha de conversão impede a execução
 ## 6. Compatibilidade
 
 - `packages/contracts` não foi alterado.
-- `packages/agent_core` não foi alterado.
-- `ToolRegistry` e `PolicyEngine` mantêm as mesmas assinaturas.
+- `packages/agent_core` foi alterado na PC-004.1 para saneamento de argumentos,
+  checagem de plataforma, fail-closed e auditoria de decisões (seção 11).
+- `ToolRegistry.register()` ganhou o parâmetro opcional `manifest`; chamadas sem
+  manifesto continuam válidas, mas ferramentas de produção devem usar revisão.
+- `PolicyEngine` mantém a assinatura pública de `evaluate()`; configurações
+  inválidas passaram a falhar de forma controlada.
 - `CapabilityReport`, `describe_capabilities` e `Risk.READ` permanecem iguais.
-- `BLOCKED_PREFIXES` ganhou `C:\Windows` como raiz independente na PC-003.1, sem
-  remover nenhuma raiz anterior; a ordem POSIX foi preservada.
-- O comportamento de `read_file` e das ferramentas existentes não foi alterado.
+- `BLOCKED_PREFIXES` ganhou `C:\Windows` na PC-003.1 e `/usr`/`/etc` na PC-004.1,
+  sem remover nenhuma raiz anterior.
+- Na PC-004.1, `read_file` passou a exigir `WorkspacePolicy` explícita e nega
+  leitura sem workspace; a mudança é intencional e mais restritiva.
 - A verificação adicional de argumentos alternativos é mais restritiva, nunca mais
   permissiva.
 - Caminhos relativos Windows deixaram de ser permitidos por padrão; a mudança é
@@ -356,7 +364,8 @@ vez com uma única conversão e que falha de conversão impede a execução
   profundidade suportada; a mudança é mais restritiva e não altera assinaturas.
 - Na PC-003.3, cada `PathLike` é convertido no máximo uma vez por avaliação; o
   cache é local e não global, sem alterar contratos públicos.
-- Nenhum caminho de execução ignora o `AgentCore`/`PolicyEngine`.
+- Nenhuma chamada de ferramenta do `AgentCore` ignora o `PolicyEngine`. A CLI de
+  descoberta continua sendo um caminho read-only separado (seção 11.10).
 
 ## 7. Integração revalidada
 
@@ -407,12 +416,12 @@ Resultado desta execução no Windows 11 (Python 3.14.7):
 | Conjunto | Executados | Aprovados | Reprovados | Ignorados |
 |---|---:|---:|---:|---:|
 | `tests/test_core.py` | 8 | 8 | 0 | 0 |
-| `tests/pc` | 127 | 127 | 0 | 0 |
-| **Total** | **135** | **135** | **0** | **0** |
+| `tests/pc` | 203 | 203 | 0 | 0 |
+| **Total** | **211** | **211** | **0** | **0** |
 
 Comparação com a base PC-003: 8 testes core e 100 testes PC (108 no total). A
-PC-003.1 adicionou 8 testes PC, a PC-003.2 adicionou 9 e a PC-003.3 adicionou 10;
-nenhum teste anterior regrediu.
+PC-003.1 adicionou 8 testes PC, a PC-003.2 adicionou 9, a PC-003.3 adicionou 10 e a
+PC-004.1 adicionou 75; nenhum teste anterior regrediu.
 
 Testes novos/relevantes:
 
@@ -453,10 +462,10 @@ relativa regredir, o teste falha.
    validação e a criação. O runtime retorna `unknown` quando não consegue provar a
    identidade, mas não promete atomicidade impossível.
 2. **Policy Engine textual**: a camada de política não consulta o sistema de
-   arquivos. Formas como nomes 8.3 (`WINDOW~1`), pontos/espaços finais por
-   componente, junctions reais e hard links não são resolvidas nessa comparação.
-   A proteção da escrita física continua no `PathSafetyChecker`, que usa
-   `lstat`/`realpath`.
+   arquivos. A PC-004.1 passou a negar textualmente pontos/espaços finais, mas
+   nomes 8.3 (`WINDOW~1`), junctions, symlinks e hard links continuam dependendo da
+   validação canônica no ponto de execução (`validate_path`/`WorkspacePolicy`).
+   Nomes 8.3 e hard links ainda não são resolvidos.
 3. **Junction real**: criada nos testes com `mklink /J`. Em ambientes onde o
    recurso não estiver disponível, o teste é ignorado explicitamente.
 4. **Symlink**: criação pode exigir privilégio; quando indisponível, o teste é
@@ -466,9 +475,10 @@ relativa regredir, o teste falha.
    sem consultar o diretório/unidade atual em tempo real, que um relativo está fora
    de `C:\Windows`. Por isso relativos comuns são negados. A alternância de unidade
    ou diretório durante a execução não é monitorada; a decisão usa apenas o texto.
-7. **Resolução simbólica**: a política textual não resolve junctions, symlinks,
-   nomes 8.3, pontos/espaços finais nem hard links. A proteção física da escrita
-   continua no `PathSafetyChecker`, que usa `lstat`/`realpath`.
+7. **Resolução simbólica no ponto de execução**: `validate_path` usa
+   `lstat`/`realpath`, detecta symlink/junction/reparse point e nega
+   `unsafe`/`undetermined`. Nomes 8.3 e hard links permanecem limitações; a
+   política textual sozinha não os resolve.
 8. **Profundidade de PathLike**: a inspeção recursiva usa a pilha do Python. Um
    aninhamento extremamente profundo pode atingir o limite de recursão; estruturas
    cíclicas são interrompidas, mas o limite não é contornado. Apenas `os.PathLike`
@@ -501,3 +511,214 @@ relativa regredir, o teste falha.
 - Caminhos ambíguos são negados; caminhos vazios, ausentes e sem sintaxe de caminho
   não são bloqueados.
 - Nenhum merge na `main` foi realizado.
+
+## 11. PC-004.1 — Hardening do Policy Engine e da fronteira de execução
+
+### 11.1 Motivação
+
+A auditoria PC-004 reproduziu bypasses críticos que as seções anteriores não
+cobriam: mappings que não eram `dict`, subclasses de `str`, `PathLike` não
+determinístico, ponto/espaço final, junctions reais lidas por `read_file`,
+`PERSONALIZADO` fail-open e ausência de fronteira de workspace. A PC-004.1 corrige
+esses pontos sem criar ferramentas reais de operação do desktop e sem alterar
+`packages/contracts`.
+
+### 11.2 Nova fronteira de execução
+
+```text
+ToolCall.args
+  -> AgentCore: sanitize_arguments()
+       - aceita apenas Mapping
+       - aceita str exato; rejeita subclasses de str
+       - converte PathLike uma única vez, com cache por chamada
+       - rejeita tipos não suportados, ciclos e falhas de iteração/conversão
+  -> PolicyEngine: inspect_arguments() sobre os argumentos já canônicos
+  -> AgentCore: valida risco declarado e plataforma
+  -> ferramenta de arquivo: WorkspacePolicy.validate_read()/validate_write()
+       - validate_path() canônico no ponto de uso
+       - lstat componente a componente, detecção de reparse/symlink
+       - realpath + raízes protegidas + contenção no workspace
+  -> fn(**argumentos_canonicos)
+```
+
+Garantias:
+
+1. A ferramenta recebe exatamente a cópia canônica que a política inspecionou.
+2. Nenhuma ferramenta precisa (nem deve) chamar `os.fspath()` novamente.
+3. Um `PathLike` que devolve caminho seguro na primeira conversão e protegido na
+   segunda executa com o caminho seguro e sofre uma única conversão.
+4. Tipos não inspecionáveis negam a chamada; não há autorização por ausência de
+   inspeção.
+
+### 11.3 Política central de caminhos
+
+`packages/security/paths.py` concentra:
+
+- `BLOCKED_PREFIXES`, agora também com `/usr` e `/etc` (alinhado ao
+  `PathSafetyChecker`; ver B-01);
+- `protected_reason()` — inspeção textual pura usada pelo Policy Engine;
+- `validate_path()` — validação canônica usada no ponto de execução;
+- `WorkspacePolicy` — fronteira explícita de leitura/escrita;
+- constantes `SAFE`, `UNSAFE`, `UNDETERMINED`.
+
+`validate_path()`:
+
+1. aceita somente `str` exato;
+2. expande variáveis e rejeita variável não resolvida;
+3. rejeita UNC, caminho relativo à unidade, relativo ambíguo quando exigido;
+4. rejeita componente com ponto ou espaço final no Windows;
+5. remove prefixos estendidos `\\?\` / `\\.\` antes da inspeção;
+6. percorre os componentes com `lstat`, sem normalizar cedo;
+7. nega symlink, junction ou reparse point em qualquer componente;
+8. compara o caminho textual e o `realpath` com as raízes protegidas;
+9. exige identidade entre caminho normalizado e resolvido;
+10. quando `require_workspace=True`, exige contenção textual e resolvida na raiz;
+11. falha de `lstat`/`realpath` vira `undetermined`, nunca autorização;
+12. `allow_missing="leaf"` permite apenas o componente final ausente, após validar
+    todos os pais.
+
+`PathSafetyChecker` foi refatorado para delegar a `validate_path()`, mantendo a
+API pública e o comportamento observado pelo probe de escrita.
+
+### 11.4 Fronteira de workspace
+
+- A raiz é fornecida explicitamente (`default_registry(workspace=...)` ou
+  `WorkspacePolicy([...])`). Não existe raiz fixa no código.
+- A raiz precisa ser absoluta, existente, segura e sem link/reparse.
+- `read_file` usa `create_read_file(WorkspacePolicy)`, revalida imediatamente antes
+  do `open` e nega `..`, junction, symlink, caminho fora do workspace, arquivo
+  protegido e falha de resolução.
+- Sem workspace configurado, toda leitura é negada.
+- `_read_file` histórico permanece no módulo apenas fail-closed; ele não lê sem uma
+  política explícita.
+- `validate_write()` usa `allow_missing="leaf"` para futuras ferramentas de escrita.
+
+### 11.5 Fail-closed de política e configuração
+
+- `PolicyEngine` valida `Autonomy` na construção; valor inválido gera
+  `PolicyConfigurationError`.
+- `custom` precisa ser `Mapping`; valores aceitos são `Decision` ou strings
+  conhecidas (`allow`/`ask`/`deny`). `None`, `False`, `0`, números, objetos e
+  strings desconhecidas falham na construção.
+- Risco inválido gera `DENY`, sem `KeyError`.
+- `AgentCore` executa somente quando a decisão final é exatamente
+  `Decision.ALLOW`.
+- ASK exige aprovação explicitamente `True`; aprovação truthy não booleana, exceção
+  do aprovador ou decisão desconhecida negam.
+- Exceções do Policy Engine são convertidas em negação controlada sem executar a
+  ferramenta.
+
+### 11.6 Registro confiável e plataformas
+
+- `ToolManifest` registra revisão explícita de nome, risco e plataformas.
+  `ToolRegistry.register(..., manifest=...)` rejeita manifesto não revisado ou
+  incompatível.
+- O manifesto é um controle de revisão, **não** um sandbox e **não** prova o
+  comportamento de uma função Python arbitrária. Essa limitação permanece.
+- `AgentCore` valida `ToolSpec.platforms` antes da execução. Lista vazia,
+  metadados inválidos, plataforma desconhecida e plataforma incompatível negam;
+  `"*"` e `"any"` são aceitos como wildcard explícito.
+
+### 11.7 Auditoria de decisões
+
+Eventos emitidos:
+
+| Evento | Conteúdo |
+|---|---|
+| `tool.requested` | ferramenta e `call_id` |
+| `policy.decided` | ferramenta, `call_id`, decisão, motivo, risco, plataforma, aprovação |
+| `permission.asked` | `call_id` e motivo (ASK) |
+| `policy.resolved` | decisão final e resultado da aprovação (ASK) |
+| `tool.denied` | `call_id` e motivo |
+| `tool.failed` | `call_id` e erro |
+| `tool.completed` | `call_id` |
+| `audit.failed` | evento que falhou e tipo do erro |
+
+ALLOW, DENY e ASK deixam trilha. Falha do sink antes da execução nega a chamada;
+falha do sink em `tool.completed` sinaliza `ok=False` com a mensagem de auditoria.
+Os eventos não incluem os argumentos completos nem conteúdo de arquivos.
+
+### 11.8 Status dos achados da PC-004
+
+| Achado | Status | Evidência |
+|---|---|---|
+| C-01 mapping não-dict | RESOLVIDO | `UserDict`, `MappingProxyType` e Mapping próprio negados; testes `test_pc0041_arguments` |
+| C-02 subclasse de str | RESOLVIDO | `strip`/`startswith` sobrescritos negados; testes de regressão |
+| C-03 PathLike divergente | RESOLVIDO | conversão única; ferramenta recebe o valor aprovado; testes de contador |
+| C-04 ponto/junction/reparse | RESOLVIDO | `validate_path` + guard negam; testes reais de junction/symlink |
+| C-05 custom fail-open | RESOLVIDO | valores inválidos falham na construção; testes |
+| A-01 leitura arbitrária | RESOLVIDO | `WorkspacePolicy` + `create_read_file`; testes dentro/fora/escape |
+| A-02 composition root | NÃO RESOLVIDO | `apps/`/`services/` continuam vazios; pendência explícita |
+| A-03 risco declarado | PARCIALMENTE RESOLVIDO | manifesto/revisão e rejeição de metadados incompatíveis; sem sandbox/verificação estática |
+| A-04 plataformas | RESOLVIDO | validação antes da execução; testes Windows/Android simulados por patch |
+| M-01 exceções/enums | RESOLVIDO | configuração controlada e negação sem execução |
+| M-02 auditoria ALLOW | RESOLVIDO | `policy.decided` com motivo/risco/plataforma |
+| M-03 duas políticas | RESOLVIDO | `PathSafetyChecker` delega à política central |
+| B-01 raízes POSIX | RESOLVIDO | `/usr` e `/etc` alinhados |
+| B-02 teste de eventos | RESOLVIDO | expectativa atualizada para `policy.decided` |
+
+**A PC-003 não é declarada consolidada automaticamente.** A decisão final continua
+pendente de revisão do gerente técnico e do DONO, após eventual PC-004.2.
+
+### 11.9 Testes da PC-004.1
+
+| Conjunto | Executados | Aprovados | Falhas | Ignorados |
+|---|---:|---:|---:|---:|
+| `tests/test_core.py` | 8 | 8 | 0 | 0 |
+| `tests/pc` | 203 | 203 | 0 | 0 |
+| **Total** | **211** | **211** | **0** | **0** |
+
+`compileall` passou. Os 75 testes novos estão em:
+
+- `tests/pc/test_pc0041_arguments.py` — C-01, C-02, C-03, C-05, M-01;
+- `tests/pc/test_pc0041_paths.py` — C-04, A-01, workspace, junction/symlink reais;
+- `tests/pc/test_pc0041_agent_boundary.py` — A-03, A-04, M-02, sink/auditoria.
+
+### 11.10 Limitações e riscos residuais
+
+1. **TOCTOU**: a revalidação antes do `open` reduz a janela, mas a operação não é
+   atômica. Um atacante com controle concorrente do sistema de arquivos ainda pode
+   alterar o caminho entre a validação e a operação. O runtime não promete
+   atomicidade impossível.
+2. **Nomes 8.3 e hard links**: `validate_path` usa `lstat`/`realpath`, mas não
+   expande nomes curtos 8.3 nem detecta hard links. Formas que não podem ser
+   provadas devem ser negadas; a expansão 8.3 não está implementada.
+3. **Manifesto não é sandbox**: `ToolManifest` registra revisão, mas não prova que a
+   função executa apenas o risco declarado. Ferramentas de produção exigem revisão
+   explícita; não há isolamento de processo.
+4. **Composition root ausente (A-02)**: não há `apps/desktop` montando
+   `ToolRegistry` + `AgentCore` + `PolicyEngine` + runtime. A integração continua
+   em nível de adaptador/testes.
+5. **Workspace explícito**: `read_file` nega sem workspace; quem compõe o runtime
+   precisa fornecer e validar a raiz.
+6. **Plataformas**: `darwin` não está na lista padrão de `ToolSpec`; ferramentas
+   padrão serão negadas no macOS até revisão dos metadados.
+7. **CLI de descoberta**: continua chamando `discover_capabilities()` diretamente,
+   sem `AgentCore`/`PolicyEngine`. É leitura pura e não concede autorização, mas não
+   é o fluxo de produção.
+8. **Auditoria**: o motivo pode conter o caminho envolvido; não contém conteúdo de
+   arquivos nem argumentos completos. O sink externo pode falhar; nesse caso a
+   execução é negada ou sinalizada como falha.
+
+### 11.11 Compatibilidade
+
+- `packages/contracts` não foi alterado.
+- `ToolRegistry.register()` ganhou o parâmetro opcional `manifest`; chamadas
+  existentes continuam válidas.
+- `default_registry()` ganhou `workspace`/`workspace_policy` opcionais; sem
+  workspace, `read_file` falha fechado (mudança intencional).
+- `PathSafetyChecker` mantém a API e delega à política central.
+- `BLOCKED_PREFIXES` ganhou `/usr` e `/etc`; nenhuma raiz foi removida.
+- `AgentCore` passou a emitir `policy.decided` (e `policy.resolved` em ASK); testes
+  que exigiam exatamente `tool.requested`/`tool.completed` foram atualizados.
+- A mudança é mais restritiva, nunca mais permissiva.
+
+### 11.12 Conclusão da PC-004.1
+
+As correções críticas e altas têm regressão automatizada e validação no Windows
+real. A fronteira de workspace está efetiva para `read_file`; a ferramenta recebe os
+argumentos efetivamente autorizados; a decisão final exige `Decision.ALLOW`; riscos
+e plataformas são validados; a auditoria registra decisões. A composição de produção
+(A-02) e a impossibilidade de provar estaticamente o comportamento de uma função
+(A-03) continuam pendentes e estão documentadas. Nenhuma ferramenta real de operação
+do desktop foi introduzida.

@@ -1,4 +1,4 @@
-# Windows Runtime — Integração com Agent Core (PC-002 + PC-003)
+# Windows Runtime — Integração com Agent Core (PC-002 + PC-003 + PC-004.1)
 
 ## 1. Objetivo
 
@@ -15,14 +15,17 @@ apps/desktop (futuro)
 AgentCore.run_tool(ToolCall("describe_capabilities", ...))
         |
         v
+sanitize_arguments (PC-004.1)
+        |
+        v
 ToolRegistry.get("describe_capabilities")
         |
         v
-PolicyEngine.evaluate(spec, call)
+PolicyEngine.evaluate(spec, call)  +  validação de plataforma/risco
         |
-        +---- DENY  -> ToolResult(ok=False, error="negado: ...")
+        +---- DENY  -> policy.decided + tool.denied
         |
-        +---- ASK   -> aprovação -> ALLOW ou DENY
+        +---- ASK   -> permission.asked -> policy.resolved -> ALLOW/DENY
         |
         +---- ALLOW -> describe_capabilities(...)
                           |
@@ -66,9 +69,11 @@ O adaptador usa `packages/tools.ToolRegistry` e `packages/security.PolicyEngine`
 sem reimplementá-los. O caminho de importação de `packages` é ajustado localmente
 pelo adaptador porque o repositório não possui um pacote `packages/__init__.py`.
 
-A PC-003 alterou apenas a implementação interna da verificação de caminhos do
-`PolicyEngine`. A API pública (`PolicyEngine(level, custom)` e `evaluate(spec, call)`)
-e o contrato `PolicyDecision` permanecem iguais.
+A PC-003 alterou a implementação interna da verificação de caminhos do
+`PolicyEngine`. A PC-004.1 adicionou saneamento de argumentos, validação de
+plataforma/risco e eventos de auditoria no `AgentCore`, sem alterar
+`packages/contracts`. A API pública (`PolicyEngine(level, custom)` e
+`evaluate(spec, call)`) e o contrato `PolicyDecision` permanecem iguais.
 
 ## 4. Ferramenta `describe_capabilities`
 
@@ -193,6 +198,17 @@ A partir da PC-003, a verificação:
 - nega argumento `path` de tipo inválido;
 - continua valendo em `Autonomy.TOTAL` e antes da categoria em `PERSONALIZADO`.
 
+A PC-004.1 acrescentou a fronteira de execução:
+
+- mappings (`collections.abc.Mapping`) são inspecionados recursivamente;
+- subclasses de `str` são rejeitadas antes de qualquer método virtualizável;
+- `PathLike` é convertido uma única vez e a ferramenta recebe o valor canônico;
+- a ferramenta de arquivo valida o caminho com `validate_path()` imediatamente antes
+  da operação, incluindo `lstat`, `realpath`, reparse points e workspace;
+- `read_file` exige `WorkspacePolicy` explícita e nega fora do workspace;
+- ALLOW/DENY/ASK geram `policy.decided`; ASK gera também `permission.asked` e
+  `policy.resolved`.
+
 ### Capacidade não é permissão
 
 Testes ponta a ponta registram:
@@ -242,12 +258,16 @@ Arquivos: `tests/pc/test_integration.py`, `tests/pc/test_policy_paths.py` e
   evolução futura pode tornar `packages` um pacote instalável.
 - O relatório reflete o momento da descoberta/cache; não é monitoramento contínuo.
 - A verificação do Policy Engine é textual. Ela normaliza `.`/`..`, prefixos
-  estendidos e separadores, mas não consulta o sistema de arquivos. Formas como
-  nomes 8.3 (`WINDOW~1`), pontos/espaços finais ou links reais não são resolvidas
-  nessa camada; a proteção física de escrita continua sendo do
-  `PathSafetyChecker`, que usa `lstat`/`realpath`.
+  estendidos, separadores e pontos/espaços finais, mas não consulta o sistema de
+  arquivos. A validação canônica de links/reparse/workspace ocorre no ponto de
+  execução (`validate_path`/`WorkspacePolicy`). Nomes 8.3 e hard links permanecem
+  limitações.
 - Assim como na PC-002, a revalidação de caminho reduz mas não elimina a janela
-  TOCTOU.
+  TOCTOU; a operação não é atômica.
+- A composição de produção (`apps/desktop`) continua pendente (A-02). O adaptador e
+  os testes não constituem composition root.
+- O manifesto de ferramenta registra revisão, mas não prova o comportamento da
+  função nem substitui sandbox (A-03 parcialmente resolvido).
 
 ## 8. Comandos de validação
 
@@ -256,6 +276,30 @@ python tests/test_core.py -v
 python -m unittest discover -s tests/pc -v
 python -m unittest discover -s tests/pc -p "test_path_preservation.py" -v
 python -m unittest discover -s tests/pc -p "test_policy_paths.py" -v
+python -m unittest discover -s tests/pc -p "test_pc0041_arguments.py" -v
+python -m unittest discover -s tests/pc -p "test_pc0041_paths.py" -v
+python -m unittest discover -s tests/pc -p "test_pc0041_agent_boundary.py" -v
 python -m compileall -q packages runtimes tests
 python -m runtimes.desktop.cli --format json --no-version-probes
 ```
+
+## 9. PC-004.1 — fronteira de execução
+
+A PC-004.1 corrigiu os achados da auditoria PC-004 sem criar ferramentas reais de
+operação do desktop:
+
+- `AgentCore` sanea argumentos antes da política e entrega à ferramenta exatamente
+  a cópia canônica aprovada;
+- `PolicyEngine` falha fechado para configuração inválida e risco inválido;
+- `AgentCore` só executa com `Decision.ALLOW`, valida plataforma e registra
+  `policy.decided`;
+- `packages/security/paths.py` centraliza raízes protegidas, inspeção textual,
+  `validate_path()` e `WorkspacePolicy`;
+- `PathSafetyChecker` delega à política central;
+- `read_file` exige workspace explícito e revalida antes do `open`;
+- `ToolManifest` registra revisão explícita de nome, risco e plataformas.
+
+Status: C-01..C-05, A-01, A-04, M-01..M-03 e B-01/B-02 corrigidos com regressão;
+A-03 parcialmente resolvido; A-02 (composition root) continua pendente. A PC-003
+não é declarada consolidada automaticamente. Consulte a seção 11 de
+`WINDOWS_RUNTIME_SECURITY_REVIEW.md` para detalhes e limitações.
