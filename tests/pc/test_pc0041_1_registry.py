@@ -217,6 +217,34 @@ class TestFaseBSnapshotImutavel(unittest.TestCase):
         self.assertEqual(snapshot.manifest.risk, Risk.WRITE)
         self.assertEqual(snapshot.manifest.platforms, ("windows",))
 
+    def test_alterar_nome_do_spec_nao_renomeia_o_registro(self):
+        spec = ToolSpec("t", "c", "", Risk.READ)
+        chamadas = []
+        reg = ToolRegistry()
+        _registrar(reg, spec, lambda **kw: chamadas.append(kw) or "ok")
+        spec.name = "outro"
+        self.assertIsNone(reg.get("outro"))
+        self.assertEqual(reg.resolve("t").name, "t")
+
+        core = _core(reg, Autonomy.TOTAL)
+        self.assertTrue(core.run_tool(ToolCall("t")).ok)
+        self.assertFalse(core.run_tool(ToolCall("outro")).ok)
+        self.assertEqual(len(chamadas), 1)
+
+    def test_alterar_plataformas_do_spec_nao_muda_a_execucao(self):
+        if PLATAFORMA == "unknown":
+            self.skipTest("plataforma desconhecida")
+        spec = ToolSpec("t", "c", "", Risk.READ, (PLATAFORMA,))
+        chamadas = []
+        reg = ToolRegistry()
+        _registrar(reg, spec, lambda **kw: chamadas.append(kw) or "ok")
+        spec.platforms = (OUTRA_PLATAFORMA,)
+        self.assertEqual(reg.resolve("t").platforms, (PLATAFORMA,))
+
+        resultado = _core(reg, Autonomy.TOTAL).run_tool(ToolCall("t"))
+        self.assertTrue(resultado.ok, resultado.error)
+        self.assertEqual(len(chamadas), 1)
+
     def test_get_devolve_copia_independente(self):
         reg, _, _ = self._registrado()
         copia, fn = reg.get("t")

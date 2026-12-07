@@ -418,12 +418,12 @@ Resultado desta execução no Windows 11 (Python 3.14.7):
 | Conjunto | Executados | Aprovados | Reprovados | Ignorados |
 |---|---:|---:|---:|---:|
 | `tests/test_core.py` | 8 | 8 | 0 | 0 |
-| `tests/pc` | 235 | 235 | 0 | 0 |
-| **Total** | **243** | **243** | **0** | **0** |
+| `tests/pc` | 237 | 237 | 0 | 0 |
+| **Total** | **245** | **245** | **0** | **0** |
 
 Comparação com a base PC-003: 8 testes core e 100 testes PC (108 no total). A
 PC-003.1 adicionou 8 testes PC, a PC-003.2 adicionou 9, a PC-003.3 adicionou 10, a
-PC-004.1 adicionou 75 e a PC-004.1.1 adicionou 32; nenhum teste anterior regrediu.
+PC-004.1 adicionou 75 e a PC-004.1.1 adicionou 34; nenhum teste anterior regrediu.
 
 Testes novos/relevantes:
 
@@ -681,18 +681,18 @@ pendente de revisão do gerente técnico e do DONO, após eventual PC-004.2.
 | Conjunto | Executados | Aprovados | Falhas | Ignorados |
 |---|---:|---:|---:|---:|
 | `tests/test_core.py` | 8 | 8 | 0 | 0 |
-| `tests/pc` | 235 | 235 | 0 | 0 |
-| **Total** | **243** | **243** | **0** | **0** |
+| `tests/pc` | 237 | 237 | 0 | 0 |
+| **Total** | **245** | **245** | **0** | **0** |
 
 `compileall` passou. Os testes novos estão em:
 
 - `tests/pc/test_pc0041_arguments.py` — C-01, C-02, C-03, C-05, M-01;
 - `tests/pc/test_pc0041_paths.py` — C-04, A-01, workspace, junction/symlink reais;
 - `tests/pc/test_pc0041_agent_boundary.py` — A-03, A-04, M-02, sink/auditoria;
-- `tests/pc/test_pc0041_1_registry.py` — 32 testes de manifesto obrigatório,
+- `tests/pc/test_pc0041_1_registry.py` — 34 testes de manifesto obrigatório,
   snapshot imutável, integridade do AgentCore e rebaixamento de risco.
 
-Os 75 testes da PC-004.1 e os 32 da PC-004.1.1 somam 107 testes específicos; os
+Os 75 testes da PC-004.1 e os 34 da PC-004.1.1 somam 109 testes específicos; os
 128 anteriores continuam passando.
 
 ### 11.10 Limitações e riscos residuais
