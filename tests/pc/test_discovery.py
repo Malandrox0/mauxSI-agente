@@ -1,11 +1,13 @@
 import json
 import os
 import platform
+import stat
 import sys
 import tempfile
 import unittest
 from dataclasses import replace
 from io import StringIO
+from types import SimpleNamespace
 from contextlib import redirect_stdout
 from unittest.mock import patch
 
@@ -24,6 +26,13 @@ from runtimes.desktop import (
 )
 from runtimes.desktop.cli import main as cli_main
 from runtimes.desktop.probe_context import create_temp_probe
+
+
+def _lstat_simulado(caminho):
+    nome = str(caminho).replace("/", "\\").rsplit("\\", 1)[-1]
+    if ".mauxsi-probe-" in nome:
+        return SimpleNamespace(st_mode=stat.S_IFREG, st_file_attributes=0)
+    return SimpleNamespace(st_mode=stat.S_IFDIR, st_file_attributes=0)
 
 
 def contexto(sistema="Windows", workspace=None, **sobrescritas):
@@ -50,8 +59,11 @@ def contexto(sistema="Windows", workspace=None, **sobrescritas):
         is_symlink=lambda caminho: False,
         readable=lambda caminho: True,
         run_command=lambda argv: "",
-        write_probe=lambda caminho: caminho + "\\probe.tmp",
+        write_probe=lambda caminho: caminho + "\\.mauxsi-probe-1.tmp",
         remove_file=lambda caminho: None,
+        realpath=lambda caminho: str(caminho),
+        lstat=_lstat_simulado,
+        expandvars=lambda caminho: str(caminho),
     )
     return replace(base, **sobrescritas)
 
@@ -141,6 +153,9 @@ class TestDeteccao(unittest.TestCase):
         self.assertEqual(cap.status, CapabilityStatus.AVAILABLE)
         self.assertEqual(cap.evidence["version"], "unknown")
         self.assertEqual(cap.metadata["version_status"], "unknown")
+        self.assertEqual(
+            cap.metadata["version_reason"], "sondagem de versao desabilitada"
+        )
 
     def test_versao_do_powershell_com_argv_fixo(self):
         chamados = []
@@ -282,7 +297,7 @@ class TestDeteccao(unittest.TestCase):
 
         def write(caminho):
             chamados.append(caminho)
-            return caminho + "\\probe.tmp"
+            return caminho + "\\.mauxsi-probe-1.tmp"
 
         ctx = contexto(workspace="C:\\Windows\\System32", write_probe=write)
         cap = relatorio(ctx).get("workspace.writable")
@@ -307,7 +322,7 @@ class TestDeteccao(unittest.TestCase):
         rel = relatorio(
             contexto(
                 workspace="C:\\workspace",
-                write_probe=lambda caminho: caminho + "\\probe.tmp",
+                write_probe=lambda caminho: caminho + "\\.mauxsi-probe-1.tmp",
                 remove_file=remove,
             )
         )

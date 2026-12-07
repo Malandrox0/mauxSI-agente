@@ -38,6 +38,9 @@ class ProbeContext:
     run_command: Callable[[List[str]], str]
     write_probe: Callable[[str], str]
     remove_file: Callable[[str], None]
+    realpath: Callable[[str], str]
+    lstat: Callable[[str], object]
+    expandvars: Callable[[str], str]
 
 
 def _decode_output(raw: bytes) -> str:
@@ -98,12 +101,12 @@ def _resolve_workspace(valor: Optional[str]) -> Optional[str]:
     bruto = valor if valor is not None else os.environ.get("MAUXSI_WORKSPACE")
     if not bruto:
         return None
-    return os.path.abspath(os.path.expanduser(str(bruto)))
+    return os.path.abspath(os.path.expandvars(os.path.expanduser(str(bruto))))
 
 
 def default_context(
     workspace: Optional[str] = None,
-    probe_versions: bool = True,
+    probe_versions: bool = False,
     timeout_seconds: float = 5.0,
 ) -> ProbeContext:
     """Constroi o contexto com mecanismos reais e seguros do stdlib."""
@@ -129,4 +132,7 @@ def default_context(
         run_command=_make_run_command(timeout_seconds),
         write_probe=create_temp_probe,
         remove_file=os.unlink,
+        realpath=os.path.realpath,
+        lstat=os.lstat,
+        expandvars=os.path.expandvars,
     )

@@ -23,9 +23,14 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Formato da saida (padrao: text).",
     )
     parser.add_argument(
+        "--probe-versions",
+        action="store_true",
+        help="Habilita explicitamente a consulta de versao de PowerShell/Git.",
+    )
+    parser.add_argument(
         "--no-version-probes",
         action="store_true",
-        help="Nao consulta versoes de PowerShell/Git via argv fixo.",
+        help="Compatibilidade: garante que nenhuma sondagem de versao seja feita.",
     )
     return parser
 
@@ -34,7 +39,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     args = _build_parser().parse_args(argv)
     relatorio = discover_capabilities(
         workspace=args.workspace,
-        probe_versions=not args.no_version_probes,
+        probe_versions=args.probe_versions and not args.no_version_probes,
     )
     if args.format == "json":
         print(relatorio.to_json())

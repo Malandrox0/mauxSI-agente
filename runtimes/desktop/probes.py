@@ -5,13 +5,19 @@ do teste controlado e temporario de escrita no workspace autorizado.
 """
 from __future__ import annotations
 
-import os
 import re
+import stat
 import subprocess
 from dataclasses import dataclass
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from .capability_model import Capability, CapabilityStatus, DetectionError
+from .path_safety import (
+    SAFE,
+    PathSafetyChecker,
+    PathSafetyResult,
+    _e_link,
+)
 from .probe_context import ProbeContext
 
 
@@ -439,24 +445,66 @@ def detect_workspace_readable(
     )
 
 
-_PROTECTED_WRITE_PREFIXES = (
-    "C:\\WINDOWS\\SYSTEM32",
-    "C:\\WINDOWS",
-    "/SYSTEM",
-    "/DATA/APP",
-    "/DATA/DATA",
-    "/USR",
-    "/ETC",
-)
+_PREFIXO_PROBE = ".mauxsi-probe-"
+_SUFIXO_PROBE = ".tmp"
 
 
-def _write_probe_is_safe(caminho: str) -> bool:
-    alvo = str(caminho)
-    normalizado = os.path.abspath(alvo)
-    for candidato in (alvo.upper(), normalizado.upper()):
-        if candidato.startswith(_PROTECTED_WRITE_PREFIXES):
-            return False
-    return True
+def _bloqueio_de_caminho(
+    ctx: ProbeContext,
+    definition: CapabilityDefinition,
+    errors: List[DetectionError],
+    resultado: PathSafetyResult,
+) -> Capability:
+    errors.append(
+        DetectionError(
+            definition.id,
+            "PathSafetyResult",
+            f"{resultado.status}: {resultado.reason}",
+        )
+    )
+    return _make_capability(
+        ctx,
+        definition,
+        CapabilityStatus.UNKNOWN,
+        resultado.reason,
+        {"path": ctx.workspace, "path_safety": resultado.status,
+         "path_evidence": resultado.evidence},
+        {"write_test": "blocked", "atomic_guarantee": False},
+    )
+
+
+def _nome_e_valido(caminho: str, checker: PathSafetyChecker) -> bool:
+    nome = checker.modulo.basename(str(caminho))
+    return nome.startswith(_PREFIXO_PROBE) and nome.endswith(_SUFIXO_PROBE)
+
+
+def _verificar_arquivo_criado(
+    ctx: ProbeContext,
+    checker: PathSafetyChecker,
+    criado: str,
+    raiz_resolvida: str,
+) -> Tuple[bool, str]:
+    """Confirma que o arquivo esta dentro do workspace e e regular, sem links."""
+    if not _nome_e_valido(criado, checker):
+        return False, "Arquivo criado nao possui o nome esperado da sondagem."
+    try:
+        if not checker.is_within(criado, raiz_resolvida):
+            return False, "Arquivo criado esta fora do workspace autorizado."
+        resolvido = checker.resolve(criado)
+        pai = checker.modulo.dirname(resolvido)
+        if not checker.same_path(pai, raiz_resolvida):
+            return False, "Diretorio pai do arquivo nao e o workspace autorizado."
+        info = ctx.lstat(criado)
+        if _e_link(info):
+            return False, "Arquivo criado e um link; nao e seguro considera-lo valido."
+        if not stat.S_ISREG(getattr(info, "st_mode", 0)):
+            return False, "Arquivo criado nao e um arquivo regular."
+    except OSError as exc:
+        return False, (
+            "Nao foi possivel verificar o arquivo criado: "
+            f"{type(exc).__name__}: {exc}"
+        )
+    return True, "Arquivo temporario verificado dentro do workspace autorizado."
 
 
 def detect_workspace_writable(
@@ -488,14 +536,11 @@ def detect_workspace_writable(
             "Workspace e um link simbolico; teste de escrita nao realizado.",
             {"path": caminho, "symlink": True},
         )
-    if not _write_probe_is_safe(caminho):
-        return _make_capability(
-            ctx,
-            definition,
-            CapabilityStatus.UNKNOWN,
-            "Diretorio protegido; teste de escrita nao realizado.",
-            {"path": caminho, "write_probe": "blocked"},
-        )
+
+    checker = PathSafetyChecker.from_context(ctx)
+    primeira = checker.check(caminho)
+    if primeira.status != SAFE:
+        return _bloqueio_de_caminho(ctx, definition, errors, primeira)
 
     try:
         if not ctx.readable(caminho):
@@ -504,9 +549,9 @@ def detect_workspace_writable(
                 definition,
                 CapabilityStatus.REQUIRES_PERMISSION,
                 "Leitura do workspace negada; escrita nao testada.",
-                {"path": caminho},
+                {"path": caminho, "resolved_path": primeira.resolved},
             )
-    except (OSError, PermissionError) as exc:
+    except OSError as exc:
         return _make_capability(
             ctx,
             definition,
@@ -515,12 +560,62 @@ def detect_workspace_writable(
             {"path": caminho},
         )
 
+    # Revalidacao imediata antes da escrita para reduzir janela TOCTOU.
+    segunda = checker.check(caminho)
+    if segunda.status != SAFE or not checker.same_path(
+        primeira.resolved or "", segunda.resolved or ""
+    ):
+        erro = DetectionError(
+            definition.id,
+            "TOCTOU",
+            "Workspace mudou entre a validacao e a escrita: "
+            f"{primeira.status}/{primeira.resolved} -> "
+            f"{segunda.status}/{segunda.resolved}",
+        )
+        errors.append(erro)
+        return _make_capability(
+            ctx,
+            definition,
+            CapabilityStatus.UNKNOWN,
+            erro.message,
+            {"path": caminho, "path_safety": segunda.status,
+             "toctou_revalidated": True},
+            {"write_test": "blocked", "atomic_guarantee": False},
+        )
+    if ctx.is_symlink(caminho):
+        return _make_capability(
+            ctx,
+            definition,
+            CapabilityStatus.UNKNOWN,
+            "Workspace passou a ser um link antes da escrita; teste cancelado.",
+            {"path": caminho, "symlink": True},
+            {"write_test": "blocked", "atomic_guarantee": False},
+        )
+
     criado: Optional[str] = None
     status = CapabilityStatus.AVAILABLE
     motivo = "Arquivo temporario proprio criado no workspace autorizado."
     limpeza_ok = True
+    verificado = False
+    raiz = segunda.resolved or caminho
     try:
         criado = ctx.write_probe(caminho)
+        if not criado:
+            status = CapabilityStatus.UNKNOWN
+            motivo = "Sondagem nao retornou o caminho do arquivo temporario criado."
+            errors.append(
+                DetectionError(definition.id, "ProbeVerification", motivo)
+            )
+        else:
+            verificado, motivo_verificacao = _verificar_arquivo_criado(
+                ctx, checker, criado, raiz
+            )
+            if not verificado:
+                status = CapabilityStatus.UNKNOWN
+                motivo = motivo_verificacao
+                errors.append(
+                    DetectionError(definition.id, "ProbeVerification", motivo)
+                )
     except PermissionError as exc:
         status = CapabilityStatus.REQUIRES_PERMISSION
         motivo = f"Escrita no workspace negada: {exc}"
@@ -529,18 +624,34 @@ def detect_workspace_writable(
         motivo = f"Escrita no workspace nao pôde ser determinada: {exc}"
     finally:
         if criado:
-            try:
-                ctx.remove_file(criado)
-            except Exception as exc:
+            pode_remover = _nome_e_valido(criado, checker)
+            if pode_remover:
+                try:
+                    if not checker.is_within(criado, raiz):
+                        pode_remover = False
+                except OSError:
+                    pode_remover = False
+            if pode_remover:
+                try:
+                    ctx.remove_file(criado)
+                except Exception as exc:
+                    limpeza_ok = False
+                    status = CapabilityStatus.UNKNOWN
+                    motivo = (
+                        "Falha ao remover arquivo temporario criado pela sondagem: "
+                        f"{type(exc).__name__}: {exc}"
+                    )
+                    errors.append(
+                        DetectionError(definition.id, type(exc).__name__, motivo)
+                    )
+            else:
                 limpeza_ok = False
                 status = CapabilityStatus.UNKNOWN
                 motivo = (
-                    "Falha ao remover arquivo temporario criado pela sondagem: "
-                    f"{type(exc).__name__}: {exc}"
+                    "Arquivo criado nao pode ser identificado com seguranca como "
+                    "proprio da sondagem; nao foi removido."
                 )
-                errors.append(
-                    DetectionError(definition.id, type(exc).__name__, motivo)
-                )
+                errors.append(DetectionError(definition.id, "UnsafeCleanup", motivo))
 
     return _make_capability(
         ctx,
@@ -549,10 +660,13 @@ def detect_workspace_writable(
         motivo,
         {
             "path": caminho,
-            "probe_file": os.path.basename(criado) if criado else None,
+            "resolved_path": raiz,
+            "probe_file": checker.modulo.basename(criado) if criado else None,
             "cleanup_ok": limpeza_ok,
+            "created_verified": verificado,
+            "toctou_revalidated": True,
         },
-        {"write_test": "temporary_file"},
+        {"write_test": "temporary_file", "atomic_guarantee": False},
     )
 
 

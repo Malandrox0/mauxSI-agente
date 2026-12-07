@@ -27,7 +27,7 @@ class WindowsRuntimeDiscovery:
     def __init__(
         self,
         workspace: Optional[str] = None,
-        probe_versions: bool = True,
+        probe_versions: bool = False,
         timeout_seconds: float = 5.0,
         context: Optional[ProbeContext] = None,
     ):
@@ -138,7 +138,7 @@ WindowsRuntime = WindowsRuntimeDiscovery
 
 def discover_capabilities(
     workspace: Optional[str] = None,
-    probe_versions: bool = True,
+    probe_versions: bool = False,
     timeout_seconds: float = 5.0,
     context: Optional[ProbeContext] = None,
 ) -> CapabilityReport:
