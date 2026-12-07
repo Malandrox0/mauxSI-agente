@@ -624,8 +624,9 @@ A PC-004.1.1 endureceu este ponto: o manifesto deixou de ser opcional.
   descrição, risco, plataformas, função e manifesto revisado. O snapshot não
   compartilha a instância mutável de `ToolSpec` fornecida pelo chamador.
 - `ToolRegistry.resolve()` devolve o snapshot somente após recalcular o fingerprint
-  e conferir manifesto/metadados. `ToolRegistry.get()` mantém compatibilidade, mas
-  devolve uma cópia independente de `ToolSpec`.
+  e conferir manifesto/metadados. A partir da PC-004.3.1, `ToolRegistry.get()` foi
+  removido; `get_spec()` devolve somente cópia dos metadados e nunca o callable.
+  `resolve()` é reservado à fronteira de execução confiável do `AgentCore`.
 - Re-registrar um nome já existente é rejeitado, mesmo com metadados iguais.
 - `AgentCore` resolve o snapshot confiável, valida novamente o registro antes da
   política e revalida imediatamente antes de executar. Risco e plataformas efetivos
@@ -718,9 +719,9 @@ Os 75 testes da PC-004.1 e os 34 da PC-004.1.1 somam 109 testes específicos; os
    precisa fornecer e validar a raiz.
 6. **Plataformas**: `darwin` não está na lista padrão de `ToolSpec`; ferramentas
    padrão serão negadas no macOS até revisão dos metadados.
-7. **CLI de descoberta**: continua chamando `discover_capabilities()` diretamente,
-   sem `AgentCore`/`PolicyEngine`. É leitura pura e não concede autorização, mas não
-   é o fluxo de produção.
+7. **CLI de descoberta**: é estritamente passiva e chama `discover_passive()`
+   diretamente, sem `AgentCore`/`PolicyEngine`. Não executa subprocessos nem
+   sondagens de versão e não concede autorização; não é o fluxo de produção.
 8. **Auditoria**: o motivo pode conter o caminho envolvido; não contém conteúdo de
    arquivos nem argumentos completos. O sink externo pode falhar; nesse caso a
    execução é negada ou sinalizada como falha.
@@ -732,8 +733,9 @@ Os 75 testes da PC-004.1 e os 34 da PC-004.1.1 somam 109 testes específicos; os
   mantida, mas registro sem manifesto passou a ser erro (mudança intencional).
 - `ToolRegistry.register()` devolve o snapshot `RegisteredTool`; chamadas que ignoram
   o retorno continuam funcionando.
-- `ToolRegistry.get()` mantém o contrato `(ToolSpec, fn)`, agora com cópia
-  independente do `ToolSpec`; `resolve()` é a API confiável para o `AgentCore`.
+- `ToolRegistry.get()` foi removido na PC-004.3.1. `get_spec()` devolve apenas
+  metadados (sem callable); `resolve()` continua sendo a API da fronteira de
+  execução usada pelo `AgentCore`.
 - `default_registry()` ganhou `workspace`/`workspace_policy` opcionais; sem
   workspace, `read_file` falha fechado (mudança intencional).
 - `PathSafetyChecker` mantém a API e delega à política central.
@@ -1050,3 +1052,124 @@ processo, ferramentas reais de operação do desktop e PC-005. A proteção por 
 não é sandbox; a auditoria persistente é obrigatória apenas quando a composição
 passar `require_audit=True` e um sink; o workspace exige configuração dedicada. A
 revisão independente do GERENTE continua necessária antes de qualquer PC-005.
+
+## 13. PC-004.3.1 — fechamento das pendências de segurança
+
+A revisão independente da PC-004.3 confirmou as melhorias e apontou quatro
+pendências. Esta seção registra a correção de cada uma, sem composition root,
+sandbox, ferramentas reais de desktop ou PC-005. `packages/contracts` não foi
+alterado.
+
+### 13.1 F01 residual — fallback ativo no provider READ
+
+**Causa.** `CapabilityReportProvider.get_report()` usava `discover_passive()`
+quando disponível, mas recorria a `discover()` quando o runtime não oferecia o
+método passivo. Isso permitia que uma ferramenta `Risk.READ` executasse o caminho
+ativo.
+
+**Correção.** O provider agora aceita somente um relatório pré-existente ou um
+runtime com `discover_passive()` callable. Runtime sem esse contrato falha com
+`TypeError`; `discover()` nunca é chamado como fallback. O comportamento é
+fail-closed e o erro chega ao `AgentCore` como `ToolResult(ok=False)`.
+
+**Testes.** `tests/pc/test_pc0043_1_f01_passive_contract.py`: runtime sem
+`discover_passive()`; runtime com `discover_passive()`; runtime cujo `discover()`
+tem efeito colateral; relatório pré-existente; execução via `AgentCore`.
+
+**Garantia real.** A ferramenta READ não possui caminho de código que chame o
+método ativo de descoberta.
+
+**Limitação residual.** O runtime precisa implementar corretamente o contrato
+`discover_passive()`; o adaptador não prova o comportamento interno de um objeto
+arbitrário.
+
+### 13.2 F06 — acesso direto ao callable do registry
+
+**Causa.** `ToolRegistry.get()` devolvia `(ToolSpec, registro.fn)`, expondo o
+callable operacional fora da fronteira do `AgentCore`.
+
+**Correção.** `get()` foi removido. A consulta pública usa `get_spec()`, que
+devolve somente uma cópia dos metadados, ou `list()`/`manifest()`, que também não
+expõem callable. `resolve()` permanece reservado ao `AgentCore` e à fronteira de
+execução confiável; seu docstring explicita que não é uma API comum de consulta.
+
+**Testes.** `tests/pc/test_pc0043_1_f06_registry.py`: ausência de `get()`;
+`get_spec()` sem `fn`; `list()`/`manifest()` sem callable; cópia independente; e
+execução legítima via `AgentCore`.
+
+**Garantia real.** A API pública de consulta não entrega o callable registrado.
+
+**Limitação residual.** `resolve()` continua devolvendo o snapshot com a função
+para a fronteira de execução; código Python arbitrário no mesmo processo não é
+isolado. Isso não é sandbox.
+
+### 13.3 F08 — CLI com caminho ativo
+
+**Causa.** A CLI aceitava `--probe-versions` e chamava `discover_capabilities()`
+diretamente, permitindo sondagens de versão fora do `AgentCore`, da aprovação e da
+auditoria.
+
+**Correção.** A CLI usa exclusivamente `WindowsRuntimeDiscovery(...).discover_passive()`.
+A opção `--probe-versions` foi removida; `--no-version-probes` continua aceita por
+compatibilidade e é inócua. Ajuda e documentação declaram que a CLI é estritamente
+passiva, não executa subprocessos e não aplica política. As APIs internas
+`discover()`/`discover_capabilities(probe_versions=True)` continuam existindo para
+diagnóstico controlado, mas não são acessíveis pela CLI.
+
+**Testes.** `tests/pc/test_pc0043_1_f08_cli.py`: flag ativa rejeitada; opção de
+compatibilidade aceita; `subprocess.run` proibido durante a execução; PATH
+adulterado com `git.cmd` falso não executado e sem marcador de execução.
+
+**Garantia real.** A CLI não possui flag ou rota que ative subprocessos/sondagens.
+
+**Limitação residual.** APIs Python internas ainda permitem sondagem ativa quando
+chamadas explicitamente por código confiável; isso não passa pelo `AgentCore`.
+
+### 13.4 F09 residual — validação apenas do último registro
+
+**Causa.** `PersistentAuditSink._load_tail()` verificava somente o último registro
+de cada arquivo, aceitando cadeia histórica adulterada ou descontínua.
+
+**Correção.** A inicialização usa `_check_chain()`, que valida todos os registros
+dos arquivos rotacionados e atual: JSON, campos obrigatórios, tipos, `seq`,
+`prev_hash`, hash e continuidade entre arquivos. Corrupção, truncamento, sequência
+quebrada ou hash inválido levantam `AuditIntegrityError` antes de qualquer nova
+gravação. A retenção remove apenas o prefixo mais antigo, preservando uma cadeia
+contígua e permitindo `anchored=False` quando o início legítimo foi removido. A
+verificação e a inicialização compartilham a mesma rotina sob o lock do sink.
+
+**Testes.** `tests/pc/test_pc0043_1_f09_audit_chain.py`: reinício válido;
+registro antigo adulterado; registro final adulterado; truncamento; sequência
+quebrada entre arquivos; rotação válida; retenção com cadeia não ancorada; arquivo
+vazio.
+
+**Garantia real.** Um sink não inicia nova sessão sobre cadeia histórica
+corrompida.
+
+**Limitação residual.** A hash chain detecta adulteração/truncamento local, mas
+não impede um adversário com controle total do armazenamento de reescrever toda a
+cadeia. A retenção pode remover o início (`anchored=False`). A auditoria não é
+inviolável.
+
+### 13.5 Validação da PC-004.3.1
+
+Windows 11 `10.0.26200`, Python 3.14.7, AMD64:
+
+| Conjunto | Executados | Aprovados | Falhas |
+|---|---:|---:|---:|
+| `python tests/test_core.py` | 8 | 8 | 0 |
+| `python -m unittest discover -s tests/pc` | 321 | 321 | 0 |
+| `python -m compileall -q packages runtimes tests` | — | passou | 0 |
+
+Testes reais no Windows incluem PATH adulterado, rotação de auditoria, arquivos
+rotacionados, hard links, symlinks/junctions e handles. Testes simulados cobrem
+runtime sem contrato passivo e falha fechada de plataforma. Não houve execução em
+host Linux/macOS real. Nenhum teste anterior foi removido ou mascarado.
+
+### 13.6 Conclusão da PC-004.3.1
+
+As quatro pendências têm correção e regressão. Permanecem não implementados:
+composition root (A-02), sandbox/isolamento de processo, ferramentas reais de
+desktop e PC-005. O runtime não é declarado pronto para produção; a auditoria não é
+declarada inviolável; callable Python não está protegido contra código arbitrário no
+mesmo processo. A revisão independente do GERENTE continua necessária.

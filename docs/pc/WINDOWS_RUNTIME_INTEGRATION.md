@@ -165,6 +165,11 @@ retorna:
   separadamente e sujeito a aprovação; não é ferramenta operacional.
 - `register_describe_capabilities`/`create_describe_capabilities_tool` não aceitam
   `**runtime_kwargs`; runtime ou relatório devem ser explícitos.
+- Runtime fornecido precisa implementar `discover_passive()`; não há fallback para
+  `discover()`. Runtime sem o contrato falha fechado.
+- A consulta pública do registry usa `get_spec()`/`list()`/`manifest()` e não
+  devolve o callable; `resolve()` é reservado à fronteira do `AgentCore`.
+- A CLI é estritamente passiva e não oferece `--probe-versions`.
 
 ## 5. Fluxo de autorização comprovado nos testes
 
@@ -282,6 +287,15 @@ Arquivos: `tests/pc/test_integration.py`, `tests/pc/test_policy_paths.py` e
   retenção e redaction, mas `require_audit` é opt-in nesta missão. A composição de
   produção deve fornecer o sink e `require_audit=True`. A integridade é local e
   detectável, não resistente a um adversário com controle total do arquivo.
+- `PersistentAuditSink` valida a cadeia histórica completa na inicialização e
+  rejeita corrupção/truncamento/sequência quebrada antes de gravar. A retenção pode
+  remover o início legítimo (`anchored=False`), mas não remove buracos internos.
+- `ToolRegistry.get()` foi removido; `get_spec()` expõe somente metadados. Código
+  Python confiável no mesmo processo ainda pode usar `resolve()` na fronteira do
+  `AgentCore`; isso não é sandbox.
+- A CLI é estritamente passiva, não aplica `PolicyEngine` e não deve ser tratada
+  como autorização. Sondagens ativas continuam sendo APIs internas explícitas, fora
+  do caminho da CLI.
 - O workspace precisa ser dedicado e específico (`WorkspacePolicy`); raiz de
   unidade, UNC, diretórios de sistema, home/Documents e caminhos ambíguos são
   rejeitados. `allow_broad=True` é uma exceção explícita e justificada.
@@ -394,3 +408,40 @@ Resultado no Windows real: 8/8 em `test_core.py`, 297/297 em `tests/pc` e
 A composição de produção (A-02), a sandbox/isolamento de processo, ferramentas
 reais de desktop e PC-005 continuam fora desta missão. A auditoria persistente só
 se torna obrigatória quando a composição passar `require_audit=True` e um sink.
+
+## 12. PC-004.3.1 — fechamento das pendências
+
+A PC-004.3.1 corrigiu as quatro pendências da revisão independente:
+
+- **F01 residual:** runtime fornecido à ferramenta READ precisa implementar
+  `discover_passive()`; não existe fallback para `discover()`. Runtime sem o
+  contrato falha fechado.
+- **F06:** `ToolRegistry.get()` foi removido. `get_spec()`, `list()` e `manifest()`
+  expõem somente metadados; `resolve()` permanece na fronteira de execução do
+  `AgentCore`.
+- **F08:** a CLI é estritamente passiva, usa `discover_passive()` e não aceita
+  `--probe-versions`. `--no-version-probes` continua aceita por compatibilidade e
+  não ativa nada. PATH adulterado/executável falso não é executado.
+- **F09 residual:** `PersistentAuditSink` valida toda a cadeia histórica na
+  inicialização, incluindo arquivos rotacionados, campos obrigatórios, sequência,
+  `prev_hash`, hash e continuidade. Cadeia corrompida não aceita nova gravação. A
+  retenção remove apenas o prefixo mais antigo e produz `anchored=False` de forma
+  legítima.
+
+Comandos de validação:
+
+```bash
+python tests/test_core.py -v
+python -m unittest discover -s tests/pc -v
+python -m compileall -q packages runtimes tests
+```
+
+Resultado no Windows real: 8/8 em `test_core.py`, 321/321 em `tests/pc` e
+`compileall` sem erro. Testes novos:
+`tests/pc/test_pc0043_1_f01_passive_contract.py`,
+`test_pc0043_1_f06_registry.py`, `test_pc0043_1_f08_cli.py` e
+`test_pc0043_1_f09_audit_chain.py`.
+
+A composição de produção (A-02), a sandbox, ferramentas reais de desktop e PC-005
+continuam não implementadas. O runtime não é declarado pronto para produção e a
+auditoria não é declarada inviolável.

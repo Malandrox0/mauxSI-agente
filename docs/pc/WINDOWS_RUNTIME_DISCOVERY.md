@@ -121,8 +121,12 @@ Também é possível manter o objeto:
 from runtimes.desktop import WindowsRuntimeDiscovery
 
 runtime = WindowsRuntimeDiscovery(workspace=r"C:\proj\workspace")
-relatorio = runtime.discover()
+relatorio = runtime.discover_passive()
 ```
+
+`discover_passive()` é o contrato usado pela ferramenta READ e pela CLI. O método
+`discover()` é uma API interna de diagnóstico que pode executar sondagens ativas
+quando configurado explicitamente; ele não é usado pela CLI nem pelo adaptador READ.
 
 Se `workspace` não for informado, o runtime usa a variável de ambiente
 `MAUXSI_WORKSPACE`.
@@ -132,12 +136,14 @@ Se `workspace` não for informado, o runtime usa a variável de ambiente
 ```bash
 python -m runtimes.desktop.cli
 python -m runtimes.desktop.cli --format json --workspace C:\proj\workspace
-python -m runtimes.desktop.cli --probe-versions
+python -m runtimes.desktop.cli --no-version-probes
 ```
 
-A sondagem de versão é **desativada por padrão**. Use `--probe-versions` para
-habilitar explicitamente. `--no-version-probes` continua aceito por compatibilidade
-e garante que nenhuma sondagem externa seja executada.
+A CLI é **estritamente passiva**: usa `discover_passive()`, não executa
+subprocessos, não faz sondagens de versão, não cria arquivos e não aplica o Policy
+Engine. `--no-version-probes` continua aceito por compatibilidade e é inócuo. A
+opção `--probe-versions` foi removida; sondagens ativas continuam disponíveis
+somente como API interna explícita, fora da CLI.
 
 ## 6. Capacidades implementadas
 
@@ -148,8 +154,8 @@ e garante que nenhuma sondagem externa seja executada.
 | `os.architecture` | Arquitetura da máquina |
 | `environment` | Plataforma, implementação Python e diretório atual |
 | `python` | Interpretador em uso, versão e executável |
-| `powershell` | Executável no PATH; versão só com `probe_versions=True` |
-| `git` | Executável no PATH; versão só com `probe_versions=True` |
+| `powershell` | Executável no PATH; versão só na API interna com `probe_versions=True` |
+| `git` | Executável no PATH; versão só na API interna com `probe_versions=True` |
 | `cmd` | Interpretador de comandos do Windows |
 | `directories.user_home` | Diretório home do usuário |
 | `workspace.configured` | Existência de workspace configurado |
@@ -238,9 +244,12 @@ criado, mesmo que o caminho normalizado final seja um diretório seguro.
 ## 8. Sondagens externas
 
 O padrão é **não executar nenhum executável externo**. `git` e `powershell` são
-detectados apenas por `shutil.which`, sem execução.
+detectados apenas por `shutil.which`, sem execução. A CLI não possui caminho para
+sondagens ativas.
 
-Quando `probe_versions=True` é habilitado explicitamente:
+Quando `probe_versions=True` é habilitado explicitamente em **API interna**
+(`discover()` ou `discover_capabilities(..., probe_versions=True)`), fora da CLI e
+do adaptador READ:
 
 - PowerShell usa `argv` fixo `-NoProfile -NonInteractive -Command ...`.
 - Git usa `argv` fixo `--version`.
@@ -300,7 +309,7 @@ Fluxo obrigatório:
 ```text
 usuário/agente
   -> AgentCore.run_tool(ToolCall("describe_capabilities", ...))
-  -> ToolRegistry.get("describe_capabilities")
+  -> ToolRegistry.resolve (fronteira confiável do AgentCore)
   -> PolicyEngine.evaluate(spec, call)
   -> ALLOW / ASK / DENY
   -> se autorizado: executar describe_capabilities
@@ -341,11 +350,10 @@ Cobertura PC-002:
 - caminho relativo e caminho normalizado;
 - caminho protegido com variação de maiúsculas;
 - caminho semelhante a diretório protegido, mas não descendente;
-- workspace alterado entre verificação e escrita (TOCTOU);
-- falha ao criar e ao remover arquivo temporário;
-- arquivo criado fora do workspace não é removido;
+- descoberta passiva sem escrita e sem subprocessos;
+- falha de limpeza não existe na descoberta passiva;
 - subprocesso não executado por padrão;
-- subprocesso executado apenas com `probe_versions=True`;
+- subprocesso executado apenas na API interna com `probe_versions=True`;
 - timeout, executável ausente e falha de versão sem perder a existência;
 - registro, metadados, retorno JSON, consulta por id e erro de id inválido;
 - Policy Engine permitindo, negando e exigindo aprovação;
@@ -407,3 +415,19 @@ Nenhuma alteração em `packages/contracts`, `packages/agent_core`, equipe Cell,
 `README.md` global ou `ROADMAP_CELL.md` foi necessária. O Policy Engine compartilhado
 foi corrigido internamente, preservando API e comportamento de autorização; os
 detalhes estão em `docs/pc/WINDOWS_RUNTIME_SECURITY_REVIEW.md`.
+
+## 13. PC-004.3.1 — fechamento de pendências
+
+- A ferramenta `describe_capabilities` só aceita relatório pré-existente ou runtime
+  com `discover_passive()`; não há fallback para `discover()`.
+- A CLI é estritamente passiva: usa `discover_passive()`, não aceita
+  `--probe-versions` e não executa subprocessos. `--no-version-probes` é compatível
+  e inócuo.
+- `ToolRegistry.get()` foi removido; `get_spec()`, `list()` e `manifest()` expõem
+  somente metadados. `resolve()` continua reservado à fronteira do `AgentCore`.
+- `PersistentAuditSink` valida toda a cadeia histórica na inicialização, inclusive
+  arquivos rotacionados, antes de aceitar nova gravação. Retenção legítima produz
+  `anchored=False`, mas não cria buracos internos.
+
+Detalhes, testes e limitações estão na seção 13 de
+`docs/pc/WINDOWS_RUNTIME_SECURITY_REVIEW.md`.
