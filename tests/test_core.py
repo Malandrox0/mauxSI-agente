@@ -2,7 +2,7 @@ import os, sys, tempfile, unittest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "packages"))
 from contracts import *
 from security import PolicyEngine
-from tools import default_registry
+from tools import ToolManifest, default_registry
 from agent_core import AgentCore
 
 def tmpfile(text="olá", workspace=None):
@@ -66,7 +66,9 @@ class T(unittest.TestCase):
     def test_ask_com_aprovacao(self):
         from tools import ToolRegistry
         from contracts import ToolSpec, Risk
-        reg = ToolRegistry(); reg.register(ToolSpec("w", "arquivos", "", Risk.WRITE), lambda: "ok")
+        reg = ToolRegistry()
+        spec_w = ToolSpec("w", "arquivos", "", Risk.WRITE)
+        reg.register(spec_w, lambda: "ok", manifest=ToolManifest.from_spec(spec_w))
         c = AgentCore(reg, PolicyEngine(Autonomy.ASSISTIDO), approver=lambda s, c: True)
         self.assertTrue(c.run_tool(ToolCall("w")).ok)
         c2 = AgentCore(reg, PolicyEngine(Autonomy.ASSISTIDO))

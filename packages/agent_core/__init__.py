@@ -13,6 +13,11 @@ from contracts import (
     ToolSpec,
 )
 from security import current_platform, platform_reason, sanitize_arguments
+from tools import (
+    RegisteredTool,
+    RegistryIntegrityError,
+    verify_registered_tool,
+)
 
 
 def _coerce_decision(valor: Any) -> Optional[Decision]:
@@ -73,6 +78,26 @@ class AgentCore:
             "approval": approval,
         }
 
+    def _resolve(self, name: str):
+        """Obtem o snapshot confiavel ou falha fechado.
+
+        O registry precisa expor ``resolve``; um registry antigo, ausente ou
+        adulterado nao pode ser usado como fonte de metadados.
+        """
+        resolver = getattr(self.registry, "resolve", None)
+        if not callable(resolver):
+            raise RegistryIntegrityError(
+                "registry não oferece resolve confiável"
+            )
+        registro = resolver(name)
+        if registro is None:
+            return None
+        if not isinstance(registro, RegisteredTool):
+            raise RegistryIntegrityError("snapshot de registro inválido")
+        # Nao confia nem no registry: valida manifesto, metadados e fingerprint.
+        verify_registered_tool(registro)
+        return registro
+
     def _deny(self, call_id: str, reason: str) -> ToolResult:
         motivo = reason or "política negou a execução"
         self._emit("tool.denied", call_id=call_id, reason=motivo)
@@ -88,33 +113,26 @@ class AgentCore:
             )
 
         try:
-            encontrado = self.registry.get(call.tool)
+            registro = self._resolve(call.tool)
         except Exception as exc:
-            self._emit(
-                "tool.failed", call_id=call.call_id,
-                error=f"falha no registry: {type(exc).__name__}",
-            )
-            return ToolResult(
-                call.call_id, False,
-                error=f"falha no registry: {type(exc).__name__}",
-            )
-        if not encontrado:
+            motivo = f"registro inválido: {type(exc).__name__}"
+            self._emit("tool.failed", call_id=call.call_id, error=motivo)
+            return self._deny(call.call_id, motivo)
+        if registro is None:
             self._emit("tool.failed", call_id=call.call_id, error="desconhecida")
             return ToolResult(
                 call.call_id, False, error=f"ferramenta desconhecida: {call.tool}"
             )
 
-        try:
-            spec, fn = encontrado
-        except Exception:
-            return self._deny(call.call_id, "entrada de registry inválida")
-
+        # Copia independente para politica/auditoria. O risco e as plataformas
+        # efetivos vem do snapshot revisado, nunca de metadados do chamador.
+        spec = registro.to_spec()
         if not isinstance(spec, ToolSpec):
             return self._deny(call.call_id, "spec de ferramenta inválida")
-        if not callable(fn):
+        if not callable(registro.fn):
             return self._deny(call.call_id, "implementação da ferramenta inválida")
-        if not isinstance(spec.risk, Risk):
-            motivo = f"risco inválido: {type(spec.risk).__name__}"
+        if not isinstance(registro.risk, Risk):
+            motivo = f"risco inválido: {type(registro.risk).__name__}"
             self._emit(
                 "policy.decided",
                 **self._decision_payload(
@@ -123,7 +141,7 @@ class AgentCore:
             )
             return self._deny(call.call_id, motivo)
 
-        motivo_plataforma = platform_reason(spec)
+        motivo_plataforma = platform_reason(registro)
         if motivo_plataforma:
             self._emit(
                 "policy.decided",
@@ -226,8 +244,27 @@ class AgentCore:
         if decisao != Decision.ALLOW:
             return self._deny(call.call_id, motivo_politica)
 
+        # Revalida o registro imediatamente antes da execucao. Se o manifesto,
+        # o snapshot ou a funcao mudarem apos a autorizacao, nega sem chamar.
         try:
-            saida = fn(**argumentos)
+            atual = self._resolve(call.tool)
+        except Exception as exc:
+            motivo = f"registro alterado após autorização: {type(exc).__name__}"
+            self._emit("tool.failed", call_id=call.call_id, error=motivo)
+            return self._deny(call.call_id, motivo)
+        if (
+            atual is None
+            or atual.fingerprint != registro.fingerprint
+            or atual.fn is not registro.fn
+            or atual.risk != registro.risk
+            or tuple(atual.platforms) != tuple(registro.platforms)
+        ):
+            motivo = "registro alterado após autorização"
+            self._emit("tool.failed", call_id=call.call_id, error=motivo)
+            return self._deny(call.call_id, motivo)
+
+        try:
+            saida = registro.fn(**argumentos)
         except Exception as exc:
             self._emit("tool.failed", call_id=call.call_id, error=str(exc))
             return ToolResult(call.call_id, False, error=str(exc))

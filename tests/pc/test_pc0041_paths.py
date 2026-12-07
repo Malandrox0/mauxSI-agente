@@ -22,7 +22,13 @@ from security import (
     WorkspacePolicy,
     validate_path,
 )
-from tools import READ_FILE, ToolRegistry, create_read_file, default_registry
+from tools import (
+    READ_FILE,
+    READ_FILE_MANIFEST,
+    ToolRegistry,
+    create_read_file,
+    default_registry,
+)
 
 WINDOWS = platform.system() == "Windows"
 
@@ -287,7 +293,11 @@ class TestA01Workspace(unittest.TestCase):
 class TestIntegracaoReadFile(unittest.TestCase):
     def test_read_file_continua_negando_protegido_na_politica(self):
         registro = ToolRegistry()
-        registro.register(READ_FILE, lambda **kwargs: "nao deveria executar")
+        registro.register(
+            READ_FILE,
+            lambda **kwargs: "nao deveria executar",
+            manifest=READ_FILE_MANIFEST,
+        )
         core = AgentCore(registro, PolicyEngine(Autonomy.TOTAL))
         resultado = core.run_tool(
             ToolCall("read_file", {"path": r"C:\Windows\System32\x"})

@@ -20,7 +20,7 @@ from security import (
     PolicyEngine,
     sanitize_arguments,
 )
-from tools import ToolRegistry
+from tools import ToolManifest, ToolRegistry
 
 PROTEGIDO = r"C:\Windows\System32\segredo.txt"
 SEGURO = r"C:\WindowsApps\seguro.txt"
@@ -39,7 +39,8 @@ def core_com_fake(nome="ferramenta", risk=Risk.READ, level=Autonomy.OBSERVADOR):
         chamadas.append(kwargs)
         return {"ok": True}
 
-    registro.register(ToolSpec(nome, "teste", "", risk), fake)
+    spec = ToolSpec(nome, "teste", "", risk)
+    registro.register(spec, fake, manifest=ToolManifest.from_spec(spec))
     return AgentCore(registro, PolicyEngine(level)), chamadas
 
 
@@ -344,18 +345,21 @@ class TestC05Custom(unittest.TestCase):
         self.assertEqual(resultado.decision, Decision.DENY)
         self.assertIn("risco", resultado.reason)
 
-    def test_agent_core_nega_risco_invalido_sem_executar(self):
+    def test_registro_com_risco_invalido_e_rejeitado_sem_executar(self):
         registro = ToolRegistry()
         chamadas = []
-        registro.register(
-            ToolSpec("t", "c", "", "read"),
-            lambda **kwargs: chamadas.append(kwargs) or "ok",
+        spec = ToolSpec("t", "c", "", "read")
+        manifest = ToolManifest(
+            "t", Risk.READ, ("android", "windows", "linux"), True
         )
-        core = AgentCore(registro, PolicyEngine(Autonomy.OBSERVADOR))
-        resultado = core.run_tool(ToolCall("t"))
-        self.assertFalse(resultado.ok)
+        with self.assertRaises(ValueError):
+            registro.register(
+                spec,
+                lambda **kwargs: chamadas.append(kwargs) or "ok",
+                manifest=manifest,
+            )
         self.assertEqual(chamadas, [])
-        self.assertIn("risco", resultado.error)
+        self.assertIsNone(registro.get("t"))
 
     def test_excecao_no_policy_engine_nega_sem_executar(self):
         class PolicyQueFalha:
@@ -364,9 +368,11 @@ class TestC05Custom(unittest.TestCase):
 
         registro = ToolRegistry()
         chamadas = []
+        spec_t = ToolSpec("t", "c", "", Risk.READ)
         registro.register(
-            ToolSpec("t", "c", "", Risk.READ),
+            spec_t,
             lambda **kwargs: chamadas.append(kwargs) or "ok",
+            manifest=ToolManifest.from_spec(spec_t),
         )
         core = AgentCore(registro, PolicyQueFalha())
         resultado = core.run_tool(ToolCall("t"))
@@ -384,9 +390,11 @@ class TestC05Custom(unittest.TestCase):
 
         registro = ToolRegistry()
         chamadas = []
+        spec_t = ToolSpec("t", "c", "", Risk.READ)
         registro.register(
-            ToolSpec("t", "c", "", Risk.READ),
+            spec_t,
             lambda **kwargs: chamadas.append(kwargs) or "ok",
+            manifest=ToolManifest.from_spec(spec_t),
         )
         core = AgentCore(registro, PolicyEstranha())
         resultado = core.run_tool(ToolCall("t"))

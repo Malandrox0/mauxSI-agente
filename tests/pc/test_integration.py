@@ -13,7 +13,7 @@ for caminho in (RAIZ, PACOTES):
 from contracts import Autonomy, Decision, Risk, ToolCall, ToolSpec
 from agent_core import AgentCore
 from security import PolicyEngine
-from tools import ToolRegistry
+from tools import ToolManifest, ToolRegistry
 from runtimes.desktop import (
     CAPABILITY_TOOL_SPEC,
     Capability,
@@ -348,7 +348,7 @@ class TestPolitica(unittest.TestCase):
             execucoes["total"] += 1
             return {"campos": sorted(kwargs)}
 
-        registry.register(spec, ferramenta)
+        registry.register(spec, ferramenta, manifest=ToolManifest.from_spec(spec))
         core = AgentCore(registry, PolicyEngine(Autonomy.TOTAL))
 
         objeto = PathLikeContador(r"C:\WindowsApps\seguro.txt")
@@ -404,9 +404,13 @@ class TestPontaAPonta(unittest.TestCase):
             executou.append("powershell")
             return "nao deveria executar"
 
+        spec_powershell = ToolSpec(
+            "run_powershell", "terminal", "Executa PowerShell", Risk.EXECUTE
+        )
         registry.register(
-            ToolSpec("run_powershell", "terminal", "Executa PowerShell", Risk.EXECUTE),
+            spec_powershell,
             run_powershell,
+            manifest=ToolManifest.from_spec(spec_powershell),
         )
         core = AgentCore(registry, PolicyEngine(Autonomy.OBSERVADOR))
 
@@ -426,9 +430,13 @@ class TestPontaAPonta(unittest.TestCase):
         registry = ToolRegistry()
         register_describe_capabilities(registry, runtime=runtime)
         escreveu = []
+        spec_write = ToolSpec(
+            "write_file", "arquivos", "Escreve arquivo", Risk.WRITE
+        )
         registry.register(
-            ToolSpec("write_file", "arquivos", "Escreve arquivo", Risk.WRITE),
+            spec_write,
             lambda path="": escreveu.append(path) or "ok",
+            manifest=ToolManifest.from_spec(spec_write),
         )
         core = AgentCore(registry, PolicyEngine(Autonomy.OBSERVADOR))
 

@@ -21,6 +21,8 @@ PLATAFORMA = current_platform()
 
 def _registro(spec, fn, *, manifest=None):
     registro = ToolRegistry()
+    if manifest is None:
+        manifest = ToolManifest.from_spec(spec)
     registro.register(spec, fn, manifest=manifest)
     return registro
 
@@ -129,15 +131,22 @@ class TestA04Plataforma(unittest.TestCase):
         self.assertTrue(resultado.ok, resultado.error)
         self.assertEqual(len(chamadas), 1)
 
-    def test_plataforma_vazia_e_negada(self):
-        core = _core(self._spec(()), lambda: "ok")
-        self.assertFalse(core.run_tool(ToolCall("t")).ok)
+    def test_plataforma_vazia_e_rejeitada_no_registro(self):
+        chamadas = []
+        with self.assertRaises(ValueError):
+            _core(self._spec(()), lambda **kw: chamadas.append(kw) or "ok")
+        self.assertEqual(chamadas, [])
 
-    def test_metadados_invalidos_sao_negados(self):
+    def test_metadados_invalidos_sao_rejeitados_no_registro(self):
         for plataformas in (None, "windows", (123,), ("  ",), (None,)):
             with self.subTest(plataformas=plataformas):
-                core = _core(self._spec(plataformas), lambda: "ok")
-                self.assertFalse(core.run_tool(ToolCall("t")).ok)
+                chamadas = []
+                with self.assertRaises(ValueError):
+                    _core(
+                        self._spec(plataformas),
+                        lambda **kw: chamadas.append(kw) or "ok",
+                    )
+                self.assertEqual(chamadas, [])
 
     def test_plataforma_desconhecida_e_negada(self):
         core = _core(self._spec(("windows",)), lambda: "ok")
