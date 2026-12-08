@@ -26,7 +26,8 @@
     <string name="update_download">Baixar e instalar</string>
     <string name="update_cancel">Cancelar download</string>
     <string name="update_downloading">Baixando… %1$d%%</string>
-    <string name="update_ready">APK baixado e validado. Toque em Instalar.</string>
+    <string name="update_ready">APK da versão %1$s (%2$d) baixado e validado. Toque em Instalar.</string>
+    <string name="update_same_version">O APK publicado é a versão %1$s (%2$d), que não é mais nova que a instalada (%3$d). Download descartado — provável erro na publicação.</string>
     <string name="update_install">Instalar</string>
     <string name="update_cancelled">Download cancelado.</string>
     <string name="update_download_failed">Falha no download:</string>

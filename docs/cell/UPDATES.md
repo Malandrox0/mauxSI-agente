@@ -150,6 +150,10 @@ Dá para provar o fluxo inteiro com um único APK:
   `*.githubusercontent.com`); máximo 120 MB.
 - Confere se o arquivo é um ZIP válido (todo APK é) e, se o manifesto trouxer
   `apk_sha256`, confere o hash. Divergência = apaga e avisa.
+- **Confere a versão do próprio APK baixado** (`versionCode` lido do arquivo). Se
+  não for maior que a instalada, descarta e explica — é a proteção contra
+  manifesto errado ou APK publicado trocado (foi assim que um teste pegou um
+  laço de "atualizar" que nunca atualizava).
 - **PARAR TUDO** cancela o download em andamento.
 - O APK é entregue ao instalador por `content://` (provider interno, não exposto
   a outros apps), então não precisa de permissão de armazenamento.

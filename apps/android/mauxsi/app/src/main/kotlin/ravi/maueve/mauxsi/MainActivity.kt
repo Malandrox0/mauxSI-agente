@@ -423,13 +423,38 @@ class MainActivity : Activity() {
                     target.delete()
                     if (!partial.renameTo(target)) throw IllegalStateException("falha ao gravar o APK")
                 }
+                // O manifesto pode estar errado (ou a publicação ter saído trocada):
+                // confere a versão do próprio APK baixado antes de oferecer instalar.
+                val archive = packageManager.getPackageArchiveInfo(target.absolutePath, 0)
+                val apkCode = if (archive == null) {
+                    0
+                } else if (android.os.Build.VERSION.SDK_INT >= 28) {
+                    archive.longVersionCode.toInt()
+                } else {
+                    @Suppress("DEPRECATION")
+                    archive.versionCode
+                }
+                val apkName = archive?.versionName ?: "?"
+                if (apkCode <= versionCode()) {
+                    target.delete()
+                    runOnUiThread {
+                        downloading = false
+                        pendingApk = null
+                        btnUpdate.text = getString(R.string.update_download)
+                        txtUpdate.text =
+                            getString(R.string.update_same_version, apkName, apkCode, versionCode())
+                    }
+                    logAction("atualização: APK baixado tem versionCode " + apkCode +
+                        ", não é mais novo que o instalado (" + versionCode() + ")")
+                    return@Thread
+                }
                 runOnUiThread {
                     downloading = false
                     pendingApk = target
                     btnUpdate.text = getString(R.string.update_install)
-                    txtUpdate.text = getString(R.string.update_ready) +
+                    txtUpdate.text = getString(R.string.update_ready, apkName, apkCode) +
                         " (" + (target.length() / 1024) + " KB)"
-                    logAction("atualização: APK pronto (" + target.length() + " bytes)")
+                    logAction("atualização: APK " + apkName + " (" + apkCode + ") pronto")
                 }
             } catch (e: Exception) {
                 partial.delete()
