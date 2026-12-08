@@ -24,7 +24,10 @@ FILES=(
   "packages/tools/__init__.py"
   "packages/agent_core/__init__.py"
   "runtimes/android/file_tools.py"
+  "runtimes/android/command_tool.py"
+  "runtimes/android/runtime_tools.py"
   "tests/cell/test_file_tools.py"
+  "tests/cell/test_command_tool.py"
 )
 
 echo "• origem: $REPO @ $REF"
@@ -66,8 +69,9 @@ PY
 cd "$DEST"
 
 echo
-echo "== 22 testes unitários =="
+echo "== testes unitários =="
 python3 tests/cell/test_file_tools.py
+python3 tests/cell/test_command_tool.py
 
 echo
 echo "== ensaio real no Termux =="
@@ -79,7 +83,8 @@ sys.path.insert(0, "runtimes/android")
 
 from agent_core import AgentCore
 from contracts import Autonomy, ToolCall
-from file_tools import Trash, build_registry
+from file_tools import Trash
+from runtime_tools import build_registry
 from security import PolicyEngine, is_protected
 
 prefix = os.environ.get("PREFIX", "")
@@ -131,6 +136,20 @@ check("caminho protegido negado", (not r.ok) and "protegido" in r.error, r.error
 
 r = call("delete", path=home)
 check("delete da HOME recusado", (not r.ok) and "raiz do ambiente" in r.error, r.error)
+
+r = call("run_command", command="echo smoke-c2")
+check(
+    "run_command executa",
+    r.ok and r.output["exit_code"] == 0 and "smoke-c2" in r.output["stdout"],
+    r.error,
+)
+
+r = call("run_command", command="echo oi", cwd="/")
+check(
+    "run_command recusa cwd /",
+    (not r.ok) and "fora das pastas permitidas" in r.error,
+    r.error,
+)
 
 shutil.rmtree(box, ignore_errors=True)
 

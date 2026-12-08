@@ -63,6 +63,7 @@ def _guard_delete(path, trash):
     critical = set()
     for value in (
         os.environ.get("HOME"),
+        os.path.expanduser("~"),
         os.environ.get("PREFIX"),
         os.environ.get("TMPDIR"),
         trash.root,
