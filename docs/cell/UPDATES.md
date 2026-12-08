@@ -87,6 +87,42 @@ Endereço usado pelo app: `apps/android/mauxsi/app/src/main/res/values/config.xm
 
 `versionCode` repetido = ninguém recebe aviso. É o erro mais comum.
 
+### 4.1 Publicar em um comando (Termux) — sem token no repositório
+
+O script `runtimes/android/publish_release.sh` faz os passos 5 a 9 acima de uma
+vez: cria/reaproveita a Release, envia o APK, calcula o SHA-256 e atualiza
+`updates/latest.json` (commit direto pela API, na branch informada).
+
+**Preparar o token, uma única vez** (fine-grained, só este repositório,
+permissão `Contents: Read and write`):
+
+```bash
+mkdir -p ~/.mauxsi && chmod 700 ~/.mauxsi
+printf '%s' 'COLE_O_TOKEN_AQUI' > ~/.mauxsi/token
+chmod 600 ~/.mauxsi/token
+```
+
+O arquivo fica **fora do repositório** e **fora do APK**. Para trocar/revogar,
+basta apagar o arquivo e gerar outro token.
+
+**Publicar:**
+
+```bash
+cd ~/mauxSI-agente
+git pull
+bash runtimes/android/publish_release.sh ~/storage/downloads/mauxsi-1.2.apk \
+     --notes "O app agora baixa e instala a atualização."
+```
+
+- `versionCode` e `versionName` vêm de `module.toml` (aumente antes!).
+- `--dry-run` mostra versão, tamanho e SHA sem enviar nada.
+- `--no-manifest` publica só a Release.
+- `--branch main` para quando a branch for integrada.
+- Para pegar o APK do CodeAssist sem procurar: `termux-setup-storage` uma vez, e
+  copie com o MT Manager para `Download/` (o Termux lê `~/storage/downloads`).
+
+Se o token estiver com permissão de leitura para outros apps, o script avisa.
+
 ### Teste sem publicar versão nova
 
 Dá para provar o fluxo inteiro com um único APK:
@@ -154,7 +190,7 @@ O que fazer no lugar:
 |---|---|---|
 | App verificar/baixar atualização | **nenhum segredo** | asset de Release público + `apk_url` no manifesto |
 | Publicar APK automaticamente ao dar push | *Secrets* do GitHub Actions | o workflow assina e publica; o token nunca aparece no código |
-| Publicar APK a partir do celular (Termux) | arquivo privado do Termux (`~/.config/gh/hosts.yml`) ou variável de ambiente | token **fine-grained**, só neste repositório, só `Contents: write` |
+| Publicar APK a partir do celular (Termux) | arquivo privado do Termux (`~/.mauxsi/token`) ou variável de ambiente | `runtimes/android/publish_release.sh`; token **fine-grained**, só neste repositório, só `Contents: write` |
 | Chave de API de modelo (LLM) usada pelo agente | digitada pelo usuário no app, guardada no **Android Keystore** | nunca empacotada; cada usuário usa a própria chave |
 
 Se um token vazar, mesmo que "escondido": **revogar na hora** em

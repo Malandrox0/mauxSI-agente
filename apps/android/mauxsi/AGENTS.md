@@ -49,9 +49,9 @@ Itens marcados **[A DEFINIR]** não estão decididos: pergunte ao usuário, não
 1. ~~Usuário testa a ponte~~ **Feito (07/12/2026): conectou.**
 2. ~~Levar este projeto ao repositório~~ **Feito: `apps/android/mauxsi/` e `runtimes/android/`.**
 3. Verificar se o CodeAssist reimporta o projeto sem a pasta `.platform`.
-4. **Atualização:** publicar o APK da v1.2 como asset de uma Release do GitHub, preencher
-   `apk_url` e `apk_sha256` em `updates/latest.json`, subir o `versionCode` para 4 e
-   confirmar no aparelho o ciclo baixar → instalar (roteiro em `docs/cell/UPDATES.md`).
+4. **Atualização:** gerar o APK no CodeAssist e publicar com
+   `runtimes/android/publish_release.sh` (cria a Release, calcula o SHA-256 e atualiza
+   o manifesto); depois confirmar no aparelho o ciclo baixar → instalar.
 5. Seguir o roadmap: C0 (preparação), C1 (capacidades), C2 (ferramentas de arquivos) e adiante.
 6. Ideias de funções de outros apps (MT Manager etc.) ficam em `docs/cell/INSPIRACOES.md`;
    nada de lá vira código sem ligação com uma fase do roadmap e aprovação.
