@@ -1,0 +1,60 @@
+name: PC desktop
+
+# SEM-PC-11: validação contínua da equipe PC no Windows.
+# Observação: este workflow vale para o repositório compartilhado; a inclusão em
+# main depende da coordenação PC/Cell.
+
+on:
+  push:
+    paths:
+      - "apps/**"
+      - "packages/**"
+      - "runtimes/**"
+      - "tests/**"
+      - ".github/workflows/pc.yml"
+  pull_request:
+    paths:
+      - "apps/**"
+      - "packages/**"
+      - "runtimes/**"
+      - "tests/**"
+      - ".github/workflows/pc.yml"
+  workflow_dispatch:
+
+jobs:
+  python:
+    name: Python (core + PC)
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Core
+        run: python tests/test_core.py -v
+      - name: PC
+        run: python -m unittest discover -s tests/pc -v
+      - name: Compileall
+        run: python -m compileall -q packages runtimes apps tests
+
+  ui:
+    name: UI (TypeScript + Vite)
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: apps/desktop/ui
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: apps/desktop/ui/package-lock.json
+      - name: Install
+        run: npm ci --no-audit --no-fund
+      - name: Build
+        run: npm run build
