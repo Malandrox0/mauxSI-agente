@@ -108,6 +108,8 @@ python3 runtimes/android/file_tools.py --tools
 
 ## 6. Testes
 
+No PC:
+
 ```bash
 python tests/cell/test_file_tools.py    # 22
 python tests/test_core.py               # 9
@@ -119,6 +121,29 @@ atômica, undo de criação e de sobrescrita, recusa de undo após edição, per
 negada no Assistido, aprovação explícita, caminho protegido no nível Total,
 backup de `move` com sobrescrita, `copy` de arquivo e pasta, e proteção da
 própria lixeira.
+
+### No Termux, sem git
+
+O `git` não funciona quando `github.com` está bloqueado na rede, mas
+`raw.githubusercontent.com` funciona. O script abaixo baixa só os arquivos
+necessários, roda os 22 testes e faz um ensaio real dentro da HOME do Termux:
+
+```bash
+# 1. baixar o próprio script (curl costuma falhar no DNS; python3 acerta)
+python3 - <<'PY'
+import urllib.request
+url = ("https://raw.githubusercontent.com/Malandrox0/mauxSI-agente/"
+       "refs/heads/cell/import-apk-v0/runtimes/android/smoke_c2.sh")
+open("smoke_c2.sh", "wb").write(urllib.request.urlopen(url, timeout=30).read())
+PY
+
+# 2. rodar
+bash smoke_c2.sh
+```
+
+O ensaio confere, no aparelho: escrita/leitura/busca na HOME, `delete` indo
+para a lixeira, `undo` restaurando, caminho de outro app negado e `delete` da
+própria HOME recusado. Termina com `SMOKE C2: OK`.
 
 ## 7. Pendente na C2
 
