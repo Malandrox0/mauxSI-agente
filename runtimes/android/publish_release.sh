@@ -21,6 +21,7 @@
 #   -h, --help           esta ajuda
 #
 # Variável: MAUXSI_RETRIES (padrão 3) = tentativas quando a rede/DNS falha.
+#           MAUXSI_RESOLVE=0 desliga a resolução via python (curl resolve sozinho).
 
 set -euo pipefail
 
@@ -146,6 +147,21 @@ trap 'rm -f "$TMP_BODY"' EXIT
 
 RETRIES="${MAUXSI_RETRIES:-3}"
 
+# O DNS do Termux é instável: o resolvedor do curl (c-ares) falha mesmo quando o
+# sistema resolve. Resolvemos uma vez com python e fixamos o IP no curl.
+API_HOST_IP=""
+UPLOAD_HOST_IP=""
+RESOLVE_ARGS=()
+if [ "${MAUXSI_RESOLVE:-1}" = "1" ]; then
+  API_HOST_IP="$(python3 -c 'import socket; print(socket.gethostbyname("api.github.com"))' 2>/dev/null || true)"
+  UPLOAD_HOST_IP="$(python3 -c 'import socket; print(socket.gethostbyname("uploads.github.com"))' 2>/dev/null || true)"
+  if [ -n "$API_HOST_IP" ]; then
+    RESOLVE_ARGS+=(--resolve "api.github.com:443:$API_HOST_IP")
+    info "api.github.com -> $API_HOST_IP (via python)"
+  fi
+  [ -z "$UPLOAD_HOST_IP" ] || info "uploads.github.com -> $UPLOAD_HOST_IP (via python)"
+fi
+
 # Faz a chamada e deixa o corpo em $TMP_BODY. NUNCA use em $(...) sem redirecionar,
 # senão o HTTP_CODE se perde no subshell. HTTP 000 (DNS/queda) é repetido.
 api() {
@@ -154,6 +170,9 @@ api() {
               -H "Authorization: Bearer $TOKEN"
               -H "Accept: application/vnd.github+json"
               -H "X-GitHub-Api-Version: 2022-11-28")
+  if [ "${#RESOLVE_ARGS[@]}" -gt 0 ]; then
+    args+=("${RESOLVE_ARGS[@]}")
+  fi
   if [ -n "$data" ]; then
     args+=(-H "Content-Type: application/json" --data-binary "$data")
   fi
@@ -210,12 +229,15 @@ fi
 # --------------------------------------------------------------- subir o APK
 info "enviando APK…"
 UPLOAD_URL="https://uploads.github.com/repos/$REPO/releases/$RELEASE_ID/assets?name=$ASSET"
+UPLOAD_RESOLVE=()
+[ -z "$UPLOAD_HOST_IP" ] || UPLOAD_RESOLVE=(--resolve "uploads.github.com:443:$UPLOAD_HOST_IP")
 attempt=1
 while :; do
   HTTP_CODE="$(curl -sS -X POST \
     -H "Authorization: Bearer $TOKEN" \
     -H "Accept: application/vnd.github+json" \
     -H "Content-Type: application/vnd.android.package-archive" \
+    "${UPLOAD_RESOLVE[@]}" \
     --data-binary "@$APK" \
     -o "$TMP_BODY" -w '%{http_code}' "$UPLOAD_URL")" || true
   [ "$HTTP_CODE" = "000" ] || break
