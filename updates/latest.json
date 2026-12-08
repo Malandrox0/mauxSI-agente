@@ -1,7 +1,7 @@
 {
-  "versionCode": 2,
-  "versionName": "1.1",
-  "notes": "Adiciona a verificação de atualização pelo GitHub (aba Status).",
+  "versionCode": 3,
+  "versionName": "1.2",
+  "notes": "TESTE do aviso de atualização. Ainda não existe APK publicado desta versão.",
   "apk_url": "",
   "page_url": "https://github.com/Malandrox0/mauxSI-agente/releases"
 }
