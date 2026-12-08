@@ -19,6 +19,7 @@ from apps.desktop import (
     start_bridge,
 )
 from apps.desktop.bridge import read_token_file, resolve_token
+from apps.desktop.sessions import SessionStore
 
 
 def _request(
@@ -70,7 +71,10 @@ class TestDesktopBridge(unittest.TestCase):
         )
         self.app = build_desktop_application(self.config)
         self.token = "t" * 32
-        self.bridge = start_bridge(self.app, token=self.token)
+        self.sessions = SessionStore(os.path.join(self.base, "sessions"))
+        self.bridge = start_bridge(
+            self.app, token=self.token, sessions=self.sessions
+        )
         self.port = self.bridge.port
 
     def tearDown(self):
@@ -95,7 +99,10 @@ class TestDesktopBridge(unittest.TestCase):
         )
         self.assertEqual(status, 200)
         nomes = {item["name"] for item in payload["tools"]}
-        self.assertEqual(nomes, {"describe_capabilities", "read_file"})
+        self.assertEqual(
+            nomes,
+            {"describe_capabilities", "read_file", "list_dir", "search_text"},
+        )
         for item in payload["tools"]:
             self.assertNotIn("fn", item)
             self.assertEqual(item["risk"], "READ")
@@ -244,6 +251,89 @@ class TestDesktopBridge(unittest.TestCase):
             self.assertEqual(resolve_token(args), "env-token-123456")
         finally:
             os.environ.pop("MAUXSI_BRIDGE_TOKEN", None)
+
+
+    def test_info_autenticado(self):
+        status, payload, _ = _request(
+            self.port, "GET", "/info", token=self.token
+        )
+        self.assertEqual(status, 200)
+        self.assertTrue(payload["ok"])
+        self.assertEqual(payload["service"], "mauxsi-desktop-bridge")
+        self.assertEqual(payload["autonomy"], "OBSERVADOR")
+        self.assertEqual(os.path.abspath(payload["workspace"]), os.path.abspath(self.workspace))
+        self.assertNotIn(self.token, json.dumps(payload))
+
+    def test_info_sem_token_e_401(self):
+        status, payload, _ = _request(self.port, "GET", "/info")
+        self.assertEqual(status, 401)
+        self.assertFalse(payload["ok"])
+
+    def test_sessoes_criar_listar_carregar_anexar(self):
+        status, payload, _ = _request(
+            self.port,
+            "POST",
+            "/sessions",
+            token=self.token,
+            body={"title": "Sessão de teste"},
+        )
+        self.assertEqual(status, 201)
+        session_id = payload["session"]["session_id"]
+
+        status, payload, _ = _request(
+            self.port, "GET", "/sessions", token=self.token
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(payload["sessions"][0]["session_id"], session_id)
+
+        status, payload, _ = _request(
+            self.port, "POST", f"/sessions/{session_id}/messages",
+            token=self.token, body={"role": "user", "content": "olá"},
+        )
+        self.assertEqual(status, 200)
+        self.assertTrue(payload["ok"])
+
+        status, payload, _ = _request(
+            self.port, "GET", f"/sessions/{session_id}", token=self.token
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(payload["messages"][0]["content"], "olá")
+
+    def test_sessao_renomear_e_apagar(self):
+        _, payload, _ = _request(
+            self.port, "POST", "/sessions", token=self.token, body={}
+        )
+        session_id = payload["session"]["session_id"]
+
+        status, payload, _ = _request(
+            self.port, "PATCH", f"/sessions/{session_id}",
+            token=self.token, body={"title": "Novo"},
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(payload["session"]["title"], "Novo")
+
+        status, payload, _ = _request(
+            self.port, "DELETE", f"/sessions/{session_id}", token=self.token
+        )
+        self.assertEqual(status, 200)
+        self.assertTrue(payload["deleted"])
+
+        status, payload, _ = _request(
+            self.port, "GET", f"/sessions/{session_id}", token=self.token
+        )
+        self.assertEqual(status, 404)
+
+    def test_sessao_inexistente_e_404(self):
+        status, payload, _ = _request(
+            self.port, "GET", "/sessions/s_nao_existe", token=self.token
+        )
+        self.assertEqual(status, 404)
+        self.assertFalse(payload["ok"])
+
+    def test_sessao_sem_token_e_401(self):
+        status, payload, _ = _request(self.port, "POST", "/sessions", body={})
+        self.assertEqual(status, 401)
+        self.assertFalse(payload["ok"])
 
 
 if __name__ == "__main__":

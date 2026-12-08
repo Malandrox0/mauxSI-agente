@@ -30,6 +30,11 @@ from .composition import (
     DesktopConfig,
     build_desktop_application,
 )
+from .sessions import (
+    SessionNotFoundError,
+    SessionStore,
+    SessionStoreError,
+)
 
 
 DEFAULT_HOST = "127.0.0.1"
@@ -87,6 +92,14 @@ class BridgeConfig:
 class _Handler(BaseHTTPRequestHandler):
     server_version = "mauxSI-bridge/0.1"
     protocol_version = "HTTP/1.1"
+
+    def setup(self) -> None:
+        super().setup()
+        # Evita conexoes penduradas segurando threads do servidor local.
+        try:
+            self.connection.settimeout(15.0)
+        except OSError:
+            pass
 
     def log_message(self, fmt: str, *args: Any) -> None:
         # Nunca registrar cabecalhos (podem conter token).
@@ -153,8 +166,20 @@ class _Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.close_connection = True
 
+    def _route(self) -> Tuple[str, Tuple[str, ...]]:
+        limpo = self.path.split("?", 1)[0].rstrip("/") or "/"
+        return limpo, tuple(parte for parte in limpo.split("/") if parte)
+
+    def _session_error(self, exc: Exception) -> None:
+        if isinstance(exc, SessionNotFoundError):
+            status = HTTPStatus.NOT_FOUND
+        else:
+            status = HTTPStatus.BAD_REQUEST
+        self._send_json(status, {"ok": False, "error": str(exc)})
+
     def do_GET(self) -> None:  # noqa: N802
-        if self.path == "/health":
+        rota, segmentos = self._route()
+        if rota == "/health":
             self._send_json(
                 HTTPStatus.OK,
                 {"ok": True, "service": "mauxsi-desktop-bridge"},
@@ -170,7 +195,7 @@ class _Handler(BaseHTTPRequestHandler):
                 HTTPStatus.UNAUTHORIZED, {"ok": False, "error": "nao autorizado"}
             )
             return
-        if self.path == "/tools":
+        if rota == "/tools":
             ferramentas = [
                 {
                     "name": spec.name,
@@ -181,6 +206,31 @@ class _Handler(BaseHTTPRequestHandler):
                 for spec in self.bridge.app.list_tools()
             ]
             self._send_json(HTTPStatus.OK, {"ok": True, "tools": ferramentas})
+            return
+        if rota == "/info":
+            self._send_json(
+                HTTPStatus.OK,
+                {
+                    "ok": True,
+                    "service": "mauxsi-desktop-bridge",
+                    "version": "0.1.0",
+                    "autonomy": self.bridge.app.autonomy.name,
+                    "workspace": self.bridge.app.workspace,
+                    "tools": len(self.bridge.app.list_tools()),
+                },
+            )
+            return
+        if rota == "/sessions":
+            sessoes = [item.to_dict() for item in self.bridge.sessions.list()]
+            self._send_json(HTTPStatus.OK, {"ok": True, "sessions": sessoes})
+            return
+        if len(segmentos) == 2 and segmentos[0] == "sessions":
+            try:
+                dados = self.bridge.sessions.load(segmentos[1])
+            except Exception as exc:
+                self._session_error(exc)
+                return
+            self._send_json(HTTPStatus.OK, {"ok": True, **dados})
             return
         self._send_json(
             HTTPStatus.NOT_FOUND, {"ok": False, "error": "rota desconhecida"}
@@ -229,6 +279,7 @@ class _Handler(BaseHTTPRequestHandler):
         return payload
 
     def do_POST(self) -> None:  # noqa: N802
+        rota, segmentos = self._route()
         if not self._origin_allowed():
             self._send_json(
                 HTTPStatus.FORBIDDEN, {"ok": False, "error": "origem negada"}
@@ -239,7 +290,37 @@ class _Handler(BaseHTTPRequestHandler):
                 HTTPStatus.UNAUTHORIZED, {"ok": False, "error": "nao autorizado"}
             )
             return
-        if self.path != "/run":
+        if rota == "/sessions":
+            payload = self._read_json_body()
+            if payload is None:
+                return
+            try:
+                info = self.bridge.sessions.create(payload.get("title"))
+            except Exception as exc:
+                self._session_error(exc)
+                return
+            self._send_json(
+                HTTPStatus.CREATED, {"ok": True, "session": info.to_dict()}
+            )
+            return
+        if (
+            len(segmentos) == 3
+            and segmentos[0] == "sessions"
+            and segmentos[2] == "messages"
+        ):
+            payload = self._read_json_body()
+            if payload is None:
+                return
+            try:
+                mensagem = self.bridge.sessions.append_message(
+                    segmentos[1], payload.get("role"), payload.get("content")
+                )
+            except Exception as exc:
+                self._session_error(exc)
+                return
+            self._send_json(HTTPStatus.OK, {"ok": True, "message": mensagem})
+            return
+        if rota != "/run":
             self._send_json(
                 HTTPStatus.NOT_FOUND, {"ok": False, "error": "rota desconhecida"}
             )
@@ -286,17 +367,77 @@ class _Handler(BaseHTTPRequestHandler):
             },
         )
 
+    def do_PATCH(self) -> None:  # noqa: N802
+        _rota, segmentos = self._route()
+        if not self._origin_allowed():
+            self._send_json(
+                HTTPStatus.FORBIDDEN, {"ok": False, "error": "origem negada"}
+            )
+            return
+        if not self._authorized():
+            self._send_json(
+                HTTPStatus.UNAUTHORIZED, {"ok": False, "error": "nao autorizado"}
+            )
+            return
+        if len(segmentos) != 2 or segmentos[0] != "sessions":
+            self._send_json(
+                HTTPStatus.NOT_FOUND, {"ok": False, "error": "rota desconhecida"}
+            )
+            return
+        payload = self._read_json_body()
+        if payload is None:
+            return
+        try:
+            info = self.bridge.sessions.rename(segmentos[1], payload.get("title"))
+        except Exception as exc:
+            self._session_error(exc)
+            return
+        self._send_json(HTTPStatus.OK, {"ok": True, "session": info.to_dict()})
+
+    def do_DELETE(self) -> None:  # noqa: N802
+        _rota, segmentos = self._route()
+        if not self._origin_allowed():
+            self._send_json(
+                HTTPStatus.FORBIDDEN, {"ok": False, "error": "origem negada"}
+            )
+            return
+        if not self._authorized():
+            self._send_json(
+                HTTPStatus.UNAUTHORIZED, {"ok": False, "error": "nao autorizado"}
+            )
+            return
+        if len(segmentos) != 2 or segmentos[0] != "sessions":
+            self._send_json(
+                HTTPStatus.NOT_FOUND, {"ok": False, "error": "rota desconhecida"}
+            )
+            return
+        try:
+            self.bridge.sessions.delete(segmentos[1])
+        except Exception as exc:
+            self._session_error(exc)
+            return
+        self._send_json(HTTPStatus.OK, {"ok": True, "deleted": True})
+
 
 class BridgeServer:
     """Servidor HTTP local que encapsula um ``DesktopApplication``."""
 
-    def __init__(self, app: DesktopApplication, config: BridgeConfig):
+    def __init__(
+        self,
+        app: DesktopApplication,
+        config: BridgeConfig,
+        *,
+        sessions: Optional[SessionStore] = None,
+    ):
         if not isinstance(app, DesktopApplication):
             raise TypeError("app deve ser DesktopApplication")
         if not isinstance(config, BridgeConfig):
             raise TypeError("config deve ser BridgeConfig")
+        if sessions is not None and not isinstance(sessions, SessionStore):
+            raise TypeError("sessions deve ser SessionStore")
         self.app = app
         self.config = config
+        self.sessions = sessions or SessionStore()
         self._lock = threading.RLock()
         self._started = False
         self._httpd = ThreadingHTTPServer(
@@ -361,6 +502,7 @@ def start_bridge(
     port: int = 0,
     allowed_origins: Optional[Sequence[str]] = None,
     max_body_bytes: int = MAX_BODY_BYTES,
+    sessions: Optional[SessionStore] = None,
 ) -> BridgeServer:
     """Cria e inicia a ponte; sem token, gera um segredo aleatorio."""
     config = BridgeConfig(
@@ -369,7 +511,7 @@ def start_bridge(
         allowed_origins=tuple(allowed_origins or DEFAULT_ORIGINS),
         max_body_bytes=max_body_bytes,
     )
-    return BridgeServer(app, config).start()
+    return BridgeServer(app, config, sessions=sessions).start()
 
 
 def _parse_autonomy(valor: str):
@@ -422,6 +564,10 @@ def _build_parser() -> argparse.ArgumentParser:
         help="OBSERVADOR, ASSISTIDO, OPERACIONAL, AVANCADO, TOTAL ou PERSONALIZADO.",
     )
     parser.add_argument("--port", type=int, default=0, help="Porta (0 = efemera).")
+    parser.add_argument(
+        "--sessions-root",
+        help="Diretorio das sessoes (padrao: %%LOCALAPPDATA%%/mauxSI/sessions).",
+    )
     parser.add_argument(
         "--token",
         help="Token fixo (>= 16 caracteres). Se omitido, usa --token-file, "
@@ -478,8 +624,11 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         print(f"token invalido: {type(exc).__name__}: {exc}", file=sys.stderr)
         return 4
 
+    sessions = SessionStore(args.sessions_root) if args.sessions_root else None
     try:
-        bridge = start_bridge(app, token=token, port=args.port)
+        bridge = start_bridge(
+            app, token=token, port=args.port, sessions=sessions
+        )
     except Exception as exc:
         app.close()
         print(f"ponte nao iniciou: {type(exc).__name__}: {exc}", file=sys.stderr)

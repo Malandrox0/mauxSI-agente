@@ -22,21 +22,64 @@
       <main class="content">
         <section id="chat" class="view active" aria-labelledby="chat-title">
           <h1 id="chat-title">Chat</h1>
-          <p class="muted">
-            Estrutura da conversa entra na P9.4. Nenhuma mensagem é enviada e
-            nenhuma ferramenta é executada nesta fase.
+          <p class="muted small">
+            Histórico local funcional. A conversa com modelo entra na P9.4–P9.7 e
+            depende da decisão de provedor/modelo.
           </p>
-          <div class="placeholder">
-            <span>Histórico, modelos e memória serão conectados ao Agent Core.</span>
+          <div class="chat-layout">
+            <aside class="session-panel" aria-labelledby="sessions-title">
+              <h2 id="sessions-title">Sessões</h2>
+              <div class="session-actions">
+                <button type="button" id="new-session" class="secondary">Nova</button>
+                <button type="button" id="rename-session" class="secondary">Renomear</button>
+                <button type="button" id="delete-session" class="secondary">Apagar</button>
+              </div>
+              <ul id="session-list" class="session-list" aria-live="polite"></ul>
+            </aside>
+            <div class="chat-main">
+              <div id="chat-messages" class="messages" aria-live="polite"></div>
+              <p id="chat-note" class="muted small">
+                Nenhuma sessão selecionada. Crie uma para começar.
+              </p>
+              <div class="composer">
+                <textarea
+                  id="chat-input"
+                  rows="3"
+                  placeholder="Escreva uma mensagem para o histórico local..."
+                ></textarea>
+                <button type="button" id="send-message" class="primary">
+                  Adicionar mensagem
+                </button>
+              </div>
+            </div>
           </div>
         </section>
 
         <section id="operar" class="view" aria-labelledby="operar-title">
           <h1 id="operar-title">Operar — Workspace</h1>
           <p class="muted">
-            Painel de tarefas, terminal, explorador e aprovações entram na P10.
-            Por enquanto existe apenas leitura de arquivo pelo núcleo.
+            Explorador e leitura de arquivos pelo núcleo. Terminal, tarefas e
+            aprovações entram na P10.
           </p>
+          <div class="tool-card">
+            <h2>Explorador (list_dir)</h2>
+            <p class="muted small">
+              Caminho absoluto de um diretório dentro do workspace. Clique em uma
+              pasta para entrar e em um arquivo para ler.
+            </p>
+            <div class="tool-row">
+              <input
+                type="text"
+                id="dir-path"
+                placeholder="C:\caminho\dentro\do\workspace"
+                spellcheck="false"
+                autocomplete="off"
+              />
+              <button type="button" id="list-dir" class="primary">Listar</button>
+              <button type="button" id="dir-up" class="secondary">Acima</button>
+            </div>
+            <ul id="dir-entries" class="entries" aria-live="polite"></ul>
+          </div>
           <div class="tool-card">
             <h2>Ler arquivo (read_file)</h2>
             <p class="muted small">
@@ -82,12 +125,14 @@
             <dd>Python — composition root (A-02)</dd>
             <dt>Ponte</dt>
             <dd>REST local com token (P9.8)</dd>
+            <dt>Workspace</dt>
+            <dd id="workspace-path" class="mono">—</dd>
           </dl>
         </aside>
       </main>
 
       <footer class="footer">
-        mauxSI desktop — equipe PC. Leitura via núcleo; sem terminal nesta tela.
+        mauxSI desktop — equipe PC. Histórico local e leitura via núcleo; sem terminal nesta tela.
       </footer>
     </div>
     <script type="module" src="/src/main.ts"></script>

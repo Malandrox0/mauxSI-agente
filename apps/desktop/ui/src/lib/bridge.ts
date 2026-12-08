@@ -10,6 +10,49 @@ export type ToolMetadata = {
   platforms?: string[];
 };
 
+export type BridgeInfo = {
+  ok: boolean;
+  service: string;
+  version: string;
+  autonomy: string;
+  workspace: string;
+  tools: number;
+};
+
+export type SessionInfo = {
+  session_id: string;
+  title: string;
+  created_at: number;
+  updated_at: number;
+  message_count: number;
+};
+
+export type SessionMessage = {
+  id: string;
+  role: string;
+  content: string;
+  ts: number;
+};
+
+export type SessionDetail = {
+  session: SessionInfo;
+  messages: SessionMessage[];
+};
+
+export type DirEntry = {
+  name: string;
+  path: string;
+  type: "file" | "dir" | "link" | "other";
+  size: number;
+  mtime: number;
+};
+
+export type DirListing = {
+  path: string;
+  entries: DirEntry[];
+  truncated: boolean;
+};
+
 /**
  * Contrato da ponte entre a UI e o composition root Python.
  *
@@ -18,8 +61,19 @@ export type ToolMetadata = {
  */
 export interface DesktopCoreBridge {
   health(): Promise<CoreHealth>;
+  info(): Promise<BridgeInfo>;
   listTools(): Promise<readonly ToolMetadata[]>;
   runTool(name: string, args?: Record<string, unknown>): Promise<unknown>;
+  listSessions(): Promise<readonly SessionInfo[]>;
+  createSession(title?: string): Promise<SessionInfo>;
+  loadSession(sessionId: string): Promise<SessionDetail>;
+  appendMessage(
+    sessionId: string,
+    role: string,
+    content: string,
+  ): Promise<SessionMessage>;
+  renameSession(sessionId: string, title: string): Promise<SessionInfo>;
+  deleteSession(sessionId: string): Promise<void>;
 }
 
 export type BridgeLocation = {
@@ -69,6 +123,10 @@ export function createHttpBridge(url: string, token: string): DesktopCoreBridge 
     return corpo as T;
   }
 
+  function jsonBody(body: unknown): RequestInit {
+    return { method: "POST", body: JSON.stringify(body ?? {}) };
+  }
+
   return {
     async health(): Promise<CoreHealth> {
       const resposta = await request<{ ok: boolean; service?: string }>("/health");
@@ -76,6 +134,10 @@ export function createHttpBridge(url: string, token: string): DesktopCoreBridge 
         ok: Boolean(resposta.ok),
         detail: resposta.service ?? "mauxSI bridge",
       };
+    },
+
+    async info(): Promise<BridgeInfo> {
+      return request<BridgeInfo>("/info");
     },
 
     async listTools(): Promise<readonly ToolMetadata[]> {
@@ -87,11 +149,61 @@ export function createHttpBridge(url: string, token: string): DesktopCoreBridge 
       name: string,
       args?: Record<string, unknown>,
     ): Promise<unknown> {
-      const resposta = await request<{ ok: boolean; result: unknown }>("/run", {
-        method: "POST",
-        body: JSON.stringify({ name, args: args ?? {} }),
-      });
+      const resposta = await request<{ ok: boolean; result: unknown }>(
+        "/run",
+        jsonBody({ name, args: args ?? {} }),
+      );
       return resposta.result;
+    },
+
+    async listSessions(): Promise<readonly SessionInfo[]> {
+      const resposta = await request<{ sessions: SessionInfo[] }>("/sessions");
+      return resposta.sessions;
+    },
+
+    async createSession(title?: string): Promise<SessionInfo> {
+      const resposta = await request<{ session: SessionInfo }>(
+        "/sessions",
+        jsonBody({ title }),
+      );
+      return resposta.session;
+    },
+
+    async loadSession(sessionId: string): Promise<SessionDetail> {
+      const resposta = await request<SessionDetail>(
+        `/sessions/${encodeURIComponent(sessionId)}`,
+      );
+      return resposta;
+    },
+
+    async appendMessage(
+      sessionId: string,
+      role: string,
+      content: string,
+    ): Promise<SessionMessage> {
+      const resposta = await request<{ message: SessionMessage }>(
+        `/sessions/${encodeURIComponent(sessionId)}/messages`,
+        jsonBody({ role, content }),
+      );
+      return resposta.message;
+    },
+
+    async renameSession(sessionId: string, title: string): Promise<SessionInfo> {
+      const resposta = await request<{ session: SessionInfo }>(
+        `/sessions/${encodeURIComponent(sessionId)}`,
+        {
+          method: "PATCH",
+          body: JSON.stringify({ title }),
+        },
+      );
+      return resposta.session;
+    },
+
+    async deleteSession(sessionId: string): Promise<void> {
+      await request<{ ok: boolean }>(
+        `/sessions/${encodeURIComponent(sessionId)}`,
+        { method: "DELETE" },
+      );
     },
   };
 }

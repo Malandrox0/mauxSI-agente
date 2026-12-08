@@ -29,9 +29,10 @@ $workspace = Join-Path $baseDir 'workspace'
 $auditDir = Join-Path $baseDir 'audit'
 $auditFile = Join-Path $auditDir 'audit.jsonl'
 $logDir = Join-Path $baseDir 'logs'
+$sessionsDir = Join-Path $baseDir 'sessions'
 $tokenFile = Join-Path $baseDir 'bridge-token.txt'
 
-foreach ($dir in @($workspace, $auditDir, $logDir)) {
+foreach ($dir in @($workspace, $auditDir, $logDir, $sessionsDir)) {
     if (-not (Test-Path $dir)) {
         New-Item -ItemType Directory -Force -Path $dir | Out-Null
     }
@@ -133,6 +134,7 @@ $bridgeArgs = @(
     '-m', 'apps.desktop.bridge',
     '--workspace', ('"{0}"' -f $workspace),
     '--audit', ('"{0}"' -f $auditFile),
+    '--sessions-root', ('"{0}"' -f $sessionsDir),
     '--port', "$BridgePort",
     '--token-file', ('"{0}"' -f $tokenFile)
 )
@@ -224,7 +226,31 @@ try {
             throw 'Self-test: read_file fora do workspace NAO foi negado'
         }
 
-        Write-Host 'SELFTEST OK: ponte, tools, capacidades e read_file validados.' -ForegroundColor Green
+        Write-Host 'Self-test: /info e sessoes' -ForegroundColor Cyan
+        $info = Invoke-RestMethod -Uri "http://127.0.0.1:$BridgePort/info" `
+            -Headers $headers -TimeoutSec 10
+        if (-not $info.ok -or -not $info.workspace) {
+            throw 'Self-test: /info invalido'
+        }
+        $criada = Invoke-RestMethod -Uri "http://127.0.0.1:$BridgePort/sessions" `
+            -Method Post -Headers $headers `
+            -Body (@{ title = 'Self-test' } | ConvertTo-Json -Compress) `
+            -ContentType 'application/json' -TimeoutSec 10
+        $sid = $criada.session.session_id
+        if (-not $sid) { throw 'Self-test: sessao sem id' }
+        Invoke-RestMethod -Uri "http://127.0.0.1:$BridgePort/sessions/$sid/messages" `
+            -Method Post -Headers $headers `
+            -Body (@{ role = 'user'; content = 'mensagem self-test' } | ConvertTo-Json -Compress) `
+            -ContentType 'application/json' -TimeoutSec 10 | Out-Null
+        $detalhe = Invoke-RestMethod -Uri "http://127.0.0.1:$BridgePort/sessions/$sid" `
+            -Headers $headers -TimeoutSec 10
+        if (@($detalhe.messages).Count -lt 1) {
+            throw 'Self-test: mensagem nao foi persistida'
+        }
+        Invoke-RestMethod -Uri "http://127.0.0.1:$BridgePort/sessions/$sid" `
+            -Method Delete -Headers $headers -TimeoutSec 10 | Out-Null
+
+        Write-Host 'SELFTEST OK: ponte, tools, capacidades, read_file e sessoes validados.' -ForegroundColor Green
     }
     else {
         if (-not $NoBrowser) {

@@ -51,8 +51,15 @@ from security import (  # noqa: E402
 from tools import (  # noqa: E402
     READ_FILE,
     READ_FILE_MANIFEST,
+    ToolManifest,
     ToolRegistry,
     create_read_file,
+)
+from apps.desktop.read_tools import (  # noqa: E402
+    LIST_DIR,
+    SEARCH_TEXT,
+    create_list_dir,
+    create_search_text,
 )
 from runtimes.desktop import (  # noqa: E402
     WindowsRuntimeDiscovery,
@@ -318,6 +325,18 @@ def build_desktop_application(
         READ_FILE,
         create_read_file(workspace_policy),
         manifest=READ_FILE_MANIFEST,
+    )
+    registry.register(
+        LIST_DIR,
+        create_list_dir(workspace_policy),
+        manifest=ToolManifest.from_spec(LIST_DIR, source="apps.desktop.read_tools"),
+    )
+    registry.register(
+        SEARCH_TEXT,
+        create_search_text(workspace_policy),
+        manifest=ToolManifest.from_spec(
+            SEARCH_TEXT, source="apps.desktop.read_tools"
+        ),
     )
 
     audit = sink or PersistentAuditSink(config.audit_path)

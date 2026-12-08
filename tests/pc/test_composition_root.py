@@ -56,7 +56,7 @@ class TestCompositionRoot(unittest.TestCase):
         specs = app.list_tools()
         self.assertEqual(
             {spec.name for spec in specs},
-            {"describe_capabilities", "read_file"},
+            {"describe_capabilities", "read_file", "list_dir", "search_text"},
         )
         for spec in specs:
             self.assertIsInstance(spec, ToolSpec)
