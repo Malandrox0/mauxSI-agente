@@ -19,6 +19,8 @@
 #   --no-manifest        só publica a Release, não mexe no manifesto
 #   --dry-run            mostra o que faria, sem chamar a API
 #   -h, --help           esta ajuda
+#
+# Variável: MAUXSI_RETRIES (padrão 3) = tentativas quando a rede/DNS falha.
 
 set -euo pipefail
 
@@ -142,8 +144,10 @@ fi
 TMP_BODY="$(mktemp)"
 trap 'rm -f "$TMP_BODY"' EXIT
 
+RETRIES="${MAUXSI_RETRIES:-3}"
+
 # Faz a chamada e deixa o corpo em $TMP_BODY. NUNCA use em $(...) sem redirecionar,
-# senão o HTTP_CODE se perde no subshell.
+# senão o HTTP_CODE se perde no subshell. HTTP 000 (DNS/queda) é repetido.
 api() {
   local method="$1" path="$2" data="${3:-}"
   local args=(-sS -X "$method"
@@ -153,7 +157,15 @@ api() {
   if [ -n "$data" ]; then
     args+=(-H "Content-Type: application/json" --data-binary "$data")
   fi
-  HTTP_CODE="$(curl "${args[@]}" -o "$TMP_BODY" -w '%{http_code}' "https://api.github.com$path")" || true
+  local attempt=1
+  while :; do
+    HTTP_CODE="$(curl "${args[@]}" -o "$TMP_BODY" -w '%{http_code}' "https://api.github.com$path")" || true
+    [ "$HTTP_CODE" = "000" ] || break
+    [ "$attempt" -lt "$RETRIES" ] || break
+    attempt=$((attempt + 1))
+    warn "sem resposta do GitHub (DNS/rede); tentativa $attempt de $RETRIES…"
+    sleep 3
+  done
 }
 
 jget() { python3 -c 'import json,sys; d=json.load(sys.stdin); v=d.get(sys.argv[1], ""); print(v if v is not None else "")' "$1"; }
@@ -198,12 +210,20 @@ fi
 # --------------------------------------------------------------- subir o APK
 info "enviando APK…"
 UPLOAD_URL="https://uploads.github.com/repos/$REPO/releases/$RELEASE_ID/assets?name=$ASSET"
-HTTP_CODE="$(curl -sS -X POST \
-  -H "Authorization: Bearer $TOKEN" \
-  -H "Accept: application/vnd.github+json" \
-  -H "Content-Type: application/vnd.android.package-archive" \
-  --data-binary "@$APK" \
-  -o "$TMP_BODY" -w '%{http_code}' "$UPLOAD_URL")"
+attempt=1
+while :; do
+  HTTP_CODE="$(curl -sS -X POST \
+    -H "Authorization: Bearer $TOKEN" \
+    -H "Accept: application/vnd.github+json" \
+    -H "Content-Type: application/vnd.android.package-archive" \
+    --data-binary "@$APK" \
+    -o "$TMP_BODY" -w '%{http_code}' "$UPLOAD_URL")" || true
+  [ "$HTTP_CODE" = "000" ] || break
+  [ "$attempt" -lt "$RETRIES" ] || break
+  attempt=$((attempt + 1))
+  warn "upload sem resposta (DNS/rede); tentativa $attempt de $RETRIES…"
+  sleep 3
+done
 [ "$HTTP_CODE" = "201" ] || die "falha no upload (HTTP $HTTP_CODE): $(cat "$TMP_BODY")"
 ASSET_URL="$(jget browser_download_url < "$TMP_BODY")"
 [ -n "$ASSET_URL" ] || die "upload sem browser_download_url"
