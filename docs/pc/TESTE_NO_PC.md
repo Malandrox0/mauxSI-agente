@@ -5,6 +5,10 @@
 **Objetivo:** validar amanhã, no PC, o que já está pronto **sem** depender do
 build Tauri/`.exe` (bloqueado por Rust/MSVC ausentes).
 
+> Planejamento das próximas sessões: [`MISSOES_COM_PC.md`](MISSOES_COM_PC.md)
+> (o que depende de você) e [`MISSOES_SEM_PC.md`](MISSOES_SEM_PC.md) (o que eu
+> adianto sozinho).
+
 > Importante: isto testa a **UI + ponte + núcleo Python reais**, no navegador.
 > O `mauxSI.exe` empacotado ainda **não** existe; veja a seção 7.
 

@@ -1088,6 +1088,10 @@ Documentos de apoio:
   ambiente Windows (P0.6).
 - [`docs/pc/TESTE_NO_PC.md`](pc/TESTE_NO_PC.md) — roteiro de teste no PC
   (self-test, UI, logs e bloqueios).
+- [`docs/pc/MISSOES_COM_PC.md`](pc/MISSOES_COM_PC.md) — missões que dependem de
+  você no PC (admin, decisões, validação visual).
+- [`docs/pc/MISSOES_SEM_PC.md`](pc/MISSOES_SEM_PC.md) — missões que eu adianto
+  sozinho com o PC ligado e sem você.
 - [`docs/pc/WINDOWS_RUNTIME_SECURITY_REVIEW.md`](pc/WINDOWS_RUNTIME_SECURITY_REVIEW.md)
   — hardening, achados e limitações do runtime.
 - [`docs/pc/WINDOWS_RUNTIME_DISCOVERY.md`](pc/WINDOWS_RUNTIME_DISCOVERY.md) e

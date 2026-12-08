@@ -10,6 +10,13 @@ ordem das próximas missões. Ele **não substitui** o roadmap: as fases e os
 critérios de aceitação continuam em `docs/ROADMAP_PC.md`. O registro do que foi
 feito, como e com quais ferramentas fica em `docs/pc/EXECUCAO_PC.md`.
 
+A fila operacional está separada por dependência do usuário:
+
+- [`MISSOES_COM_PC.md`](MISSOES_COM_PC.md) — exige você no PC (admin, decisões,
+  validação visual e aceitação).
+- [`MISSOES_SEM_PC.md`](MISSOES_SEM_PC.md) — eu executo sozinho com o PC ligado
+  (código, testes, docs e configuração sem admin).
+
 ## Legenda
 
 - **Concluída:** entregue com evidência e teste.

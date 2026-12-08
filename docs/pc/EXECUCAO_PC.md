@@ -291,6 +291,26 @@ Convenção de entrada:
 
 ---
 
+## 2026-12-07 — P9.8a.4: separação das missões (com PC × sem PC)
+
+- **Objetivo:** separar o que depende do usuário no PC do que o agente pode
+  adiantar sozinho, para orientar as próximas sessões.
+- **O que foi feito:**
+  - `docs/pc/MISSOES_COM_PC.md`: sessões, toolchain (admin/UAC), build Tauri,
+    decisões de modelo/autonomia/dados/identidade, validação visual/ambiente,
+    instalador e aceitação.
+  - `docs/pc/MISSOES_SEM_PC.md`: fila SEM-PC-01..12 com sidecar, sessões,
+    endpoints, ferramentas READ, UI, auditoria, evals, docs, preparação do P13,
+    CI e estudo de modelo local — com limites explícitos.
+- **Arquivos:** os dois documentos; links em `docs/ROADMAP_PC.md` e
+  `docs/pc/PLANO_P0_P13.md`.
+- **Resultados:** próxima missão autônoma definida (SEM-PC-01) e próxima missão
+  dependente do usuário definida (COM-PC-01).
+- **Limitações:** a lista é uma proposta; prioridades podem mudar conforme sua
+  decisão.
+
+---
+
 ## Próximas atualizações obrigatórias
 
 Ao concluir qualquer missão, acrescentar uma entrada com:
