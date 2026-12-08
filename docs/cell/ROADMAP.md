@@ -175,5 +175,9 @@ C0 → C1 → C2 → C3 → C4 (marco: **agente funcionando offline no celular v
 - **Ordem ajustada:** uma fatia mínima da C6.1 (servidor local) e da C7.1 (app) foi adiantada para validar cedo a ponte APK ↔ núcleo. O restante segue a ordem da seção 7.
 - **Ambiente:** OpenCode roda no Ubuntu via proot-distro dentro do Termux. O app é feito no CodeAssist (sem Gradle, sem shell). A C7.1 diz "Jetpack Compose", mas o suporte do CodeAssist a Compose não foi confirmado; o APK v0 usa telas XML.
 - **Estado (07/12/2026):** APK v0 compila (`assemble:app:debug` OK, zero diagnósticos) e a **ponte APK ↔ `server_min.py` foi testada no aparelho pelo usuário e conectou**. Projeto espelhado no monorepo em `apps/android/mauxsi/` + `runtimes/android/`. Ver `AGENTS.md`.
-- **Atualização do app (07/12/2026):** APK v1.1 (`versionCode` 2) com verificador de atualização: lê `updates/latest.json` do GitHub por HTTPS, compara `versionCode` e mostra aviso + botão de download. Sem instalação silenciosa (o Android sempre confirma); na Play Store o mesmo botão abrirá a loja. Roteiro: `docs/cell/UPDATES.md`. Isso adianta parte da C10.4.
+- **Atualização do app (07/12/2026):** APK v1.2 (`versionCode` 3) com atualização completa:
+  lê `updates/latest.json` do GitHub por HTTPS, compara `versionCode`, **baixa o APK** com
+  progresso, valida (ZIP + `apk_sha256`) e entrega ao instalador do Android (escolha entre
+  instaladores, ex.: MT Manager). O toque final é sempre do usuário. Roteiro:
+  `docs/cell/UPDATES.md`. Isso adianta parte da C10.4.
 - **Acesso remoto em desenvolvimento:** o CodeAssist expõe um servidor MCP (porta 8765, Streamable HTTP) usado pelo OpenCode do PC via relay; o MT Manager expõe outro MCP na porta 8787 (LAN `192.168.0.101` em casa; `127.0.0.1` com `adb forward`).

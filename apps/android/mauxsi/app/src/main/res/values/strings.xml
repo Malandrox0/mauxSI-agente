@@ -22,4 +22,17 @@
     <string name="update_error">Não foi possível verificar atualizações.</string>
     <string name="update_open">Baixar atualização</string>
     <string name="update_version_line">Versão instalada: %1$s (%2$d)</string>
+    <string name="update_available">Nova versão %1$s disponível</string>
+    <string name="update_download">Baixar e instalar</string>
+    <string name="update_cancel">Cancelar download</string>
+    <string name="update_downloading">Baixando… %1$d%%</string>
+    <string name="update_ready">APK baixado e validado. Toque em Instalar.</string>
+    <string name="update_install">Instalar</string>
+    <string name="update_cancelled">Download cancelado.</string>
+    <string name="update_download_failed">Falha no download:</string>
+    <string name="update_hash_mismatch">O arquivo baixado não confere com o publicado (SHA-256). Foi descartado.</string>
+    <string name="update_no_apk">Ainda não há APK publicado; o botão abre a página de releases.</string>
+    <string name="update_bad_host">Endereço de APK recusado: só HTTPS do GitHub é aceito.</string>
+    <string name="update_install_permission">Permita \"instalar apps desconhecidos\" para o mauxSI e toque em Instalar de novo.</string>
+    <string name="update_no_installer">Nenhum instalador de APK disponível neste aparelho.</string>
 </resources>

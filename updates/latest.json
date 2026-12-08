@@ -1,7 +1,8 @@
 {
   "versionCode": 3,
   "versionName": "1.2",
-  "notes": "TESTE do aviso de atualização. Ainda não existe APK publicado desta versão.",
+  "notes": "O app agora baixa a nova versão e abre o instalador do Android.",
   "apk_url": "",
+  "apk_sha256": "",
   "page_url": "https://github.com/Malandrox0/mauxSI-agente/releases"
 }

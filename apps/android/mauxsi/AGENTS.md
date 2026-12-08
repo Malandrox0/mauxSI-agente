@@ -16,7 +16,7 @@ Itens marcados **[A DEFINIR]** não estão decididos: pergunte ao usuário, não
 - Usuário: aprova e testa no aparelho.
 - A equipe PC é outra, cuida de `runtimes/desktop` e `apps/desktop`. Não mexer lá. `packages/contracts` só muda por Pedido de Mudança de Contrato.
 
-## Estado atual (APK v1.1)
+## Estado atual (APK v1.2)
 - Pacote `ravi.maueve.mauxsi`, Kotlin, `android.app.Activity` (sem AppCompat, sem Compose), telas em XML, minSdk 21.
 - `MainActivity` com 3 abas: **Status** (GET /health), **Chat** (POST /echo, só eco), **Operar** (placeholder + histórico de ações do app).
 - Botão **PARAR TUDO** sempre visível: cancela as requisições em andamento.
@@ -24,11 +24,13 @@ Itens marcados **[A DEFINIR]** não estão decididos: pergunte ao usuário, não
 - Servidor de teste: `runtimes/android/server_min.py` (biblioteca padrão; `python3 server_min.py`).
 - Build debug passou (07/12/2026). **Ponte APK ↔ servidor testada no aparelho pelo usuário e conectou** (07/12/2026).
 - Projeto espelhado no monorepo em `apps/android/mauxsi/` (07/12/2026).
-- **Verificador de atualização (v1.1, versionCode 2):** lê `updates/latest.json` do GitHub
-  por HTTPS (`update_manifest_url` em `res/values/config.xml`), compara `versionCode` e,
-  se houver versão maior, mostra aviso + botão que abre o link de download. Sem instalação
-  silenciosa: o Android sempre pede confirmação. Detalhes e checklist de release em
-  `docs/cell/UPDATES.md`.
+- **Verificador de atualização (v1.2, versionCode 3):** lê `updates/latest.json` do GitHub
+  por HTTPS (`update_manifest_url` em `res/values/config.xml`), compara `versionCode`,
+  **baixa o APK** com progresso, valida (ZIP + `apk_sha256` quando existir) e entrega ao
+  **instalador do Android** por `content://` (`ApkProvider`, sem bibliotecas externas).
+  Se houver mais de um instalador (ex.: MT Manager), o sistema mostra a escolha. O toque
+  final de confirmação é sempre do usuário — app comum não instala em silêncio.
+  Detalhes e checklist de release em `docs/cell/UPDATES.md`.
 
 ## Convenções técnicas
 - Sem coroutines nem bibliotecas externas por enquanto: HTTP com `HttpURLConnection` em `Thread`, JSON com `org.json`.
@@ -47,9 +49,12 @@ Itens marcados **[A DEFINIR]** não estão decididos: pergunte ao usuário, não
 1. ~~Usuário testa a ponte~~ **Feito (07/12/2026): conectou.**
 2. ~~Levar este projeto ao repositório~~ **Feito: `apps/android/mauxsi/` e `runtimes/android/`.**
 3. Verificar se o CodeAssist reimporta o projeto sem a pasta `.platform`.
-4. **Atualização:** instalar a v1.1 no aparelho, depois subir `updates/latest.json` com
-   `versionCode = 3` e confirmar o aviso (roteiro em `docs/cell/UPDATES.md`).
+4. **Atualização:** publicar o APK da v1.2 como asset de uma Release do GitHub, preencher
+   `apk_url` e `apk_sha256` em `updates/latest.json`, subir o `versionCode` para 4 e
+   confirmar no aparelho o ciclo baixar → instalar (roteiro em `docs/cell/UPDATES.md`).
 5. Seguir o roadmap: C0 (preparação), C1 (capacidades), C2 (ferramentas de arquivos) e adiante.
+6. Ideias de funções de outros apps (MT Manager etc.) ficam em `docs/cell/INSPIRACOES.md`;
+   nada de lá vira código sem ligação com uma fase do roadmap e aprovação.
 
 ## Pendências [A DEFINIR]
 Níveis de autonomia (vêm do Policy Engine do PC), suporte a Compose no CodeAssist, rodar no proot ou no Termux nativo, licença e política de privacidade, forma de parear com o PC (Fase C9, via contratos).

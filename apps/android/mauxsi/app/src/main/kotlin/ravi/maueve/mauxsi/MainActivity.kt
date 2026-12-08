@@ -1,9 +1,11 @@
 package ravi.maueve.mauxsi
 
 import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.provider.Settings
 import android.view.View
 import android.widget.Button
 import android.widget.EditText
@@ -11,9 +13,12 @@ import android.widget.ScrollView
 import android.widget.TextView
 import org.json.JSONObject
 import java.io.BufferedReader
+import java.io.File
+import java.io.FileOutputStream
 import java.io.InputStreamReader
 import java.net.HttpURLConnection
 import java.net.URL
+import java.security.MessageDigest
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -50,7 +55,13 @@ class MainActivity : Activity() {
     private lateinit var txtUpdate: TextView
     private lateinit var btnUpdate: Button
 
-    private var updateUrl: String = ""
+    // Estado da atualização: o próprio app baixa o APK e chama o instalador.
+    private var updateApkUrl: String = ""
+    private var updatePageUrl: String = ""
+    private var updateSha256: String = ""
+    private var pendingApk: File? = null
+    private var downloading = false
+    @Volatile private var downloadCancelled = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -80,7 +91,7 @@ class MainActivity : Activity() {
         findViewById<Button>(R.id.btnCheck).setOnClickListener { checkHealth() }
         findViewById<Button>(R.id.btnSend).setOnClickListener { sendChat() }
         findViewById<Button>(R.id.btnCheckUpdate).setOnClickListener { checkForUpdates(true) }
-        btnUpdate.setOnClickListener { openUpdate() }
+        btnUpdate.setOnClickListener { onUpdateButton() }
 
         showPanel(panelStatus)
         logAction("App iniciado (v0)")
@@ -139,6 +150,7 @@ class MainActivity : Activity() {
 
     /** Parada de emergência: cancela tudo que está em andamento, imediatamente. */
     private fun stopAll() {
+        downloadCancelled = true
         val n = cancelConnections()
         logAction("PARADA DE EMERGÊNCIA acionada: " + n + " requisição(ões) cancelada(s)")
         txtStatus.text = "Parada de emergência acionada."
@@ -253,13 +265,26 @@ class MainActivity : Activity() {
                 val pageUrl = manifest.optString("page_url", "")
                 val current = versionCode()
                 if (remoteCode > current) {
-                    updateUrl = if (apkUrl.isNotEmpty()) apkUrl else pageUrl
-                    txtUpdate.text = "Nova versão " + remoteName + " disponível" +
-                        (if (notes.isNotEmpty()) "\n" + notes else "")
-                    btnUpdate.visibility = if (updateUrl.isNotEmpty()) View.VISIBLE else View.GONE
+                    updateApkUrl = apkUrl
+                    updatePageUrl = pageUrl
+                    updateSha256 = manifest.optString("apk_sha256", "")
+                    pendingApk = null
+                    txtUpdate.text = getString(R.string.update_available, remoteName) +
+                        (if (notes.isNotEmpty()) "\n" + notes else "") +
+                        (if (apkUrl.isEmpty()) "\n" + getString(R.string.update_no_apk) else "")
+                    btnUpdate.text = if (apkUrl.isNotEmpty()) {
+                        getString(R.string.update_download)
+                    } else {
+                        getString(R.string.update_open)
+                    }
+                    btnUpdate.visibility =
+                        if (updateApkUrl.isNotEmpty() || updatePageUrl.isNotEmpty()) View.VISIBLE else View.GONE
                     logAction("atualização disponível: " + remoteName + " (" + remoteCode + ")")
                 } else {
-                    updateUrl = ""
+                    updateApkUrl = ""
+                    updatePageUrl = ""
+                    updateSha256 = ""
+                    pendingApk = null
                     btnUpdate.visibility = View.GONE
                     txtUpdate.text = if (manual) getString(R.string.update_current, remoteName) else ""
                     logAction("atualização: já está na mais nova (" + current + ")")
@@ -273,13 +298,229 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun openUpdate() {
-        if (updateUrl.isEmpty()) return
+    /**
+     * Um único botão, três estados: cancelar o download em andamento, instalar o APK
+     * já baixado, ou começar o download / abrir a página de releases.
+     */
+    private fun onUpdateButton() {
+        if (downloading) {
+            downloadCancelled = true
+            logAction("atualização: pedido de cancelamento do download")
+            return
+        }
+        val apk = pendingApk
+        if (apk != null && apk.exists()) {
+            installApk(apk)
+            return
+        }
+        if (updateApkUrl.isNotEmpty()) {
+            downloadApk()
+        } else if (updatePageUrl.isNotEmpty()) {
+            openUrl(updatePageUrl)
+        }
+    }
+
+    private fun openUrl(url: String) {
         try {
-            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(updateUrl)))
-            logAction("atualização: abrindo " + updateUrl)
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+            logAction("atualização: abrindo " + url)
         } catch (e: Exception) {
             logAction("atualização: não foi possível abrir o link")
+        }
+    }
+
+    /** Só aceita HTTPS do GitHub: endereço de APK vindo de fora é dado, não ordem. */
+    private fun apkUrlAllowed(raw: String): Boolean {
+        return try {
+            val u = URL(raw)
+            if (u.protocol != "https") return false
+            val h = u.host ?: return false
+            h == "github.com" || h.endsWith(".github.com") || h.endsWith(".githubusercontent.com")
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    private fun apkDir(): File = File(cacheDir, "apk")
+
+    /**
+     * Baixa o APK para o cache do app e valida (assinatura ZIP, tamanho e, quando o
+     * manifesto informar, o SHA-256). Nada é instalado sem a confirmação do usuário.
+     */
+    private fun downloadApk() {
+        if (downloading) return
+        if (!apkUrlAllowed(updateApkUrl)) {
+            txtUpdate.text = getString(R.string.update_bad_host)
+            logAction("atualização: URL de APK recusada (só HTTPS do GitHub)")
+            return
+        }
+        val dir = apkDir()
+        dir.listFiles()?.forEach { it.delete() }
+        dir.mkdirs()
+        val safeName = "mauxsi-" + versionName().replace(Regex("[^A-Za-z0-9._-]"), "_") + ".apk"
+        val target = File(dir, safeName)
+        val partial = File(dir, safeName + ".part")
+
+        downloading = true
+        downloadCancelled = false
+        pendingApk = null
+        btnUpdate.text = getString(R.string.update_cancel)
+        txtUpdate.text = getString(R.string.update_downloading, 0)
+        logAction("atualização: baixando APK " + updateApkUrl)
+
+        Thread {
+            var conn: HttpURLConnection? = null
+            try {
+                val c = URL(updateApkUrl).openConnection() as HttpURLConnection
+                conn = c
+                connections.add(c)
+                c.requestMethod = "GET"
+                c.connectTimeout = 15000
+                c.readTimeout = 60000
+                c.instanceFollowRedirects = true
+                c.setRequestProperty("Accept", "application/vnd.android.package-archive,*/*")
+                c.setRequestProperty("User-Agent", "mauxSI/" + versionName())
+                val code = c.responseCode
+                if (code !in 200..299) throw IllegalStateException("HTTP " + code)
+                val total = c.contentLength.toLong()
+                var written = 0L
+                var lastPct = -1
+                c.inputStream.use { input ->
+                    FileOutputStream(partial).use { out ->
+                        val buf = ByteArray(32768)
+                        while (true) {
+                            if (downloadCancelled) throw IllegalStateException("cancelado")
+                            val n = input.read(buf)
+                            if (n < 0) break
+                            out.write(buf, 0, n)
+                            written += n
+                            if (written > 120L * 1024 * 1024) {
+                                throw IllegalStateException("arquivo grande demais")
+                            }
+                            if (total > 0) {
+                                val pct = ((written * 100) / total).toInt()
+                                if (pct != lastPct) {
+                                    lastPct = pct
+                                    runOnUiThread { txtUpdate.text = getString(R.string.update_downloading, pct) }
+                                }
+                            }
+                        }
+                    }
+                }
+                if (downloadCancelled) throw IllegalStateException("cancelado")
+                if (!isZip(partial)) throw IllegalStateException("não é um APK válido")
+                if (updateSha256.isNotEmpty() && !sha256(partial).equals(updateSha256, ignoreCase = true)) {
+                    partial.delete()
+                    runOnUiThread {
+                        downloading = false
+                        btnUpdate.text = getString(R.string.update_download)
+                        txtUpdate.text = getString(R.string.update_hash_mismatch)
+                    }
+                    logAction("atualização: SHA-256 não confere; download descartado")
+                    return@Thread
+                }
+                if (!partial.renameTo(target)) {
+                    target.delete()
+                    if (!partial.renameTo(target)) throw IllegalStateException("falha ao gravar o APK")
+                }
+                runOnUiThread {
+                    downloading = false
+                    pendingApk = target
+                    btnUpdate.text = getString(R.string.update_install)
+                    txtUpdate.text = getString(R.string.update_ready) +
+                        " (" + (target.length() / 1024) + " KB)"
+                    logAction("atualização: APK pronto (" + target.length() + " bytes)")
+                }
+            } catch (e: Exception) {
+                partial.delete()
+                val msg = e.message ?: e.javaClass.simpleName
+                runOnUiThread {
+                    downloading = false
+                    pendingApk = null
+                    btnUpdate.text = if (updateApkUrl.isNotEmpty()) {
+                        getString(R.string.update_download)
+                    } else {
+                        getString(R.string.update_open)
+                    }
+                    if (msg == "cancelado") {
+                        txtUpdate.text = getString(R.string.update_cancelled)
+                        logAction("atualização: download cancelado")
+                    } else {
+                        txtUpdate.text = getString(R.string.update_download_failed) + "\n" + msg
+                        logAction("atualização: download falhou (" + msg + ")")
+                    }
+                }
+            } finally {
+                val c = conn
+                if (c != null) {
+                    connections.remove(c)
+                    c.disconnect()
+                }
+            }
+        }.start()
+    }
+
+    private fun isZip(file: File): Boolean {
+        if (file.length() < 4) return false
+        return try {
+            java.io.FileInputStream(file).use { input ->
+                val magic = ByteArray(4)
+                if (input.read(magic) != 4) return false
+                magic[0] == 'P'.code.toByte() && magic[1] == 'K'.code.toByte()
+            }
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    private fun sha256(file: File): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        java.io.FileInputStream(file).use { input ->
+            val buf = ByteArray(65536)
+            while (true) {
+                val n = input.read(buf)
+                if (n < 0) break
+                digest.update(buf, 0, n)
+            }
+        }
+        val sb = StringBuilder()
+        for (b in digest.digest()) sb.append(String.format("%02x", b))
+        return sb.toString()
+    }
+
+    /**
+     * Abre o instalador do Android. Se houver mais de um instalador (ex.: MT Manager),
+     * o próprio sistema mostra a escolha. O app nunca instala em silêncio.
+     */
+    private fun installApk(file: File) {
+        if (android.os.Build.VERSION.SDK_INT >= 26 && !packageManager.canRequestPackageInstalls()) {
+            txtUpdate.text = getString(R.string.update_install_permission)
+            logAction("atualização: falta permitir instalar apps desconhecidos")
+            try {
+                startActivity(
+                    Intent(
+                        Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        Uri.parse("package:" + packageName)
+                    )
+                )
+            } catch (e: Exception) {
+                // aparelho sem essa tela: o instalador avisa na hora de instalar
+            }
+            return
+        }
+        val uri = Uri.parse("content://" + ApkProvider.AUTHORITY + "/" + file.name)
+        val intent = Intent(Intent.ACTION_VIEW)
+        intent.setDataAndType(uri, "application/vnd.android.package-archive")
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        try {
+            startActivity(intent)
+            logAction("atualização: abrindo instalador para " + file.name)
+        } catch (e: ActivityNotFoundException) {
+            txtUpdate.text = getString(R.string.update_no_installer)
+            logAction("atualização: nenhum instalador de APK encontrado")
+        } catch (e: Exception) {
+            txtUpdate.text = getString(R.string.update_error) + "\n" + (e.message ?: "")
+            logAction("atualização: falha ao abrir o instalador")
         }
     }
 
