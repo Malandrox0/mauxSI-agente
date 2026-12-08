@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mauxsi.local/schemas/desktop-handshake-v1.json",
+  "title": "mauxSI desktop sidecar handshake",
+  "description": "Contrato versionado entre apps/desktop/sidecar.py (Python) e o shell Tauri (Rust). O token NUNCA faz parte deste documento; apenas o caminho do arquivo que o contém.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "service",
+    "version",
+    "url",
+    "pid",
+    "started_at",
+    "token_file"
+  ],
+  "properties": {
+    "service": {
+      "const": "mauxsi-desktop-sidecar"
+    },
+    "version": {
+      "const": 1
+    },
+    "url": {
+      "type": "string",
+      "pattern": "^http://127\\.0\\.0\\.1:[0-9]{1,5}$"
+    },
+    "pid": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "started_at": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "token_file": {
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}

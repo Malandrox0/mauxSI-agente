@@ -24,8 +24,8 @@ git pull
 apps\desktop\dev.cmd --self-test
 ```
 
-**Pronto quando:** aparecer `SELFTEST OK: ponte, tools, capacidades e read_file
-validados.` e o git estiver sincronizado com `origin`.
+**Pronto quando:** aparecer `SELFTEST OK: ponte, tools, capacidades, read_file e
+sessoes validados.` e o git estiver sincronizado com `origin`.
 
 Roteiro detalhado da UI: [`TESTE_NO_PC.md`](TESTE_NO_PC.md).
 
@@ -69,14 +69,20 @@ npm install
 npm run tauri dev
 ```
 
-Em outro terminal, suba o núcleo (até a P9.8b existir):
+Em outro terminal, suba o núcleo. Há duas opções:
 
 ```powershell
 cd ..\..\..
-$env:MAUXSI_BRIDGE_URL = "http://127.0.0.1:8765"
-$env:MAUXSI_BRIDGE_TOKEN = "<token do arquivo %LOCALAPPDATA%\mauxSI\dev\bridge-token.txt>"
+# Opção A (manual, como hoje): ponte com token em arquivo
 apps\desktop\dev.cmd
+
+# Opção B (sidecar, contrato P9.8b já implementado em Python):
+python -m apps.desktop.sidecar --workspace "$env:LOCALAPPDATA\mauxSI\dev\workspace" `
+  --handshake-file "$env:LOCALAPPDATA\mauxSI\dev\handshake.json" --print-handshake
 ```
+
+Com a opção B, use `url` e o conteúdo de `token_file` do handshake nas variáveis
+`MAUXSI_BRIDGE_URL`/`MAUXSI_BRIDGE_TOKEN` (o token nunca aparece no argv).
 
 Na janela do Tauri, clique em **Verificar conexão**, **Listar ferramentas** e
 **Consultar capacidades**. Depois:
@@ -85,11 +91,13 @@ Na janela do Tauri, clique em **Verificar conexão**, **Listar ferramentas** e
 npm run tauri build
 ```
 
-**Saída esperada:** `apps\desktop\ui\src-tauri\target\release\mauxSI.exe`.
-Instalador **ainda não**: `bundle.active` está `false` (entra na COM-PC-05).
+**Saída esperada:** `apps\desktop\ui\src-tauri\target\release\mauxSI.exe` e, como
+`bundle.active` já está `true`, um instalador em
+`src-tauri\target\release\bundle\`. A validação de instalação limpa continua na
+COM-PC-05.
 
-**Pronto quando:** a janela abre, os três botões funcionam e o `.exe` de release
-inicia sem erro.
+**Pronto quando:** a janela abre, os controles de status/sessões/explorador
+funcionam e o `.exe` de release inicia sem erro.
 
 **Registrar:** erros de console, versão do WebView2 e tempo de build.
 
@@ -97,10 +105,11 @@ inicia sem erro.
 
 ### COM-PC-03 🟡 Aprovar o modo de inicialização do núcleo (P9.8b)
 
-Hoje a ponte é manual. A P9.8b fará o shell Tauri:
+A parte Python já existe (`apps/desktop/sidecar.py`): token por sessão em arquivo,
+handshake JSON e encerramento que apaga token/handshake. Falta o shell Tauri:
 
 - iniciar o Python como **sidecar**;
-- gerar token **por sessão**;
+- ler a URL e o arquivo de token do handshake;
 - injetar URL/token na UI;
 - encerrar o sidecar ao fechar o app;
 - nunca deixar token em `argv` nem no bundle.
@@ -227,8 +236,10 @@ enquanto.
 
 ### COM-PC-12 🟢 Rodar o roteiro de teste da UI
 
-Seguir [`TESTE_NO_PC.md`](TESTE_NO_PC.md): self-test, três botões e leitura na
-aba Operar (permitida + negada). Enviar saída se algo divergir.
+Seguir [`TESTE_NO_PC.md`](TESTE_NO_PC.md): self-test, status/ferramentas/
+capacidades, sessão com mensagem na aba Chat, explorador e leitura na aba Operar
+(permitida + negada). O Chat ainda **não** responde com modelo. Enviar saída se
+algo divergir.
 
 ---
 
@@ -251,8 +262,9 @@ Com o Tauri compilado:
 
 - ler arquivo dentro do workspace (permitido);
 - tentar `C:\Windows\...`, `..\..`, link/junction e caminho relativo (negados);
-- conferir eventos na auditoria e exportar/verificar a cadeia;
-- confirmar que o token **não** aparece em log.
+- conferir eventos na auditoria e exportar/verificar a cadeia:
+  `python -m apps.desktop.audit --verify --json` e `--export --out auditoria.jsonl`;
+- confirmar que o token **não** aparece em log nem no handshake.
 
 ---
 

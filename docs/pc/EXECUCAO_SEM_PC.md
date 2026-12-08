@@ -12,7 +12,7 @@ O resumo oficial do projeto continua em [`EXECUCAO_PC.md`](EXECUCAO_PC.md).
 
 ## Resultado geral
 
-- Suíte: **core 8/8**, **PC 403/403** (1 skip de symlink sem privilégio).
+- Suíte: **core 8/8**, **PC 408/408** (1 skip de symlink sem privilégio).
 - `compileall` OK.
 - UI: `tsc && vite build` OK; fluxo real validado no navegador (sessão,
   mensagem, explorador e leitura).
@@ -23,12 +23,16 @@ O resumo oficial do projeto continua em [`EXECUCAO_PC.md`](EXECUCAO_PC.md).
 
 ## SEM-PC-01 — Sidecar e handshake (P9.8b)
 
-- **Arquivos:** `apps/desktop/sidecar.py`, `tests/pc/test_desktop_sidecar.py`.
+- **Arquivos:** `apps/desktop/sidecar.py`, `apps/desktop/handshake.schema.json`,
+  `tests/pc/test_desktop_sidecar.py`,
+  `tests/pc/test_desktop_handshake_contract.py`.
 - **O que faz:** gera token por sessão em arquivo, sobe app + ponte em porta
   efêmera, emite handshake JSON (`url`, `pid`, `started_at`, `token_file`),
-  encerra e apaga token/handshake.
+  encerra e apaga token/handshake. O schema versionado fixa o contrato que o
+  Rust deve consumir (campos exatos, loopback e ausência do token).
 - **Testes:** handshake, token por sessão, porta efêmera, parada, arquivo curto,
-  CLI `--stop-after`/`--print-handshake`, ausência do token no handshake.
+  CLI `--stop-after`/`--print-handshake`, ausência do token no handshake e
+  validação do JSON contra `handshake.schema.json` (5 testes de contrato).
 - **Pendência:** consumo no Rust só compila com a toolchain (COM-PC-01).
 
 ## SEM-PC-02 — Store de sessões (P9.5)
@@ -112,8 +116,12 @@ O resumo oficial do projeto continua em [`EXECUCAO_PC.md`](EXECUCAO_PC.md).
 
 - **Arquivo:** `.github/workflows/pc.yml` (Python 3.13 + Node 22 no
   `windows-latest`, core + PC + compileall + build da UI).
+- **Validação local:** YAML analisado com PyYAML em venv temporário — jobs
+  `python` e `ui`, gatilhos `push`, `pull_request` e `workflow_dispatch`.
+  Scripts PowerShell (`dev.ps1`, `build-desktop.ps1`) passaram por parse de
+  `ScriptBlock`.
 - **Limite:** altera o repositório compartilhado; precisa de revisão antes de
-  `main`. Não executado neste ambiente (sem runner local).
+  `main`. O workflow **não** foi executado em runner (sem CI local).
 
 ## SEM-PC-12 — Modelo local (P5)
 

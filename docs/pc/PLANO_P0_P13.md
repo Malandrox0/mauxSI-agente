@@ -32,7 +32,7 @@ A fila operacional está separada por dependência do usuário:
 | P2 — Descoberta de capacidades | **Parcial** | `runtimes/desktop/discovery.py`; 13 capacidades no smoke real | Processos, aplicações instaladas, navegadores, hardware, tela, mouse/teclado |
 | P3 — Arquivos e terminal | **Parcial** | `read_file`, `list_dir`, `search_text` (READ) com workspace/política; escrita/execução ausentes | `write_file`, `copy`, `move`, `make_dir`, `delete`, `run_powershell`, `run_command`; checkpoint/reversão |
 | P4 — Automação de aplicações | **Não iniciada** | — | Tudo |
-| P5 — Modelos locais | **Não iniciada** | — | GGUF, hardware, streaming, offline |
+| P5 — Modelos locais | **Parcial (estudo)** | `docs/pc/MODELO_LOCAL_FEASIBILITY.md` com hardware real e estimativas | Download, benchmark, runtime GGUF, streaming, offline |
 | P6 — Provedores externos / router | **Não iniciada** | — | Adaptadores, credenciais, fallback, custo |
 | P7 — Agent Core e tarefas | **Parcial** | `AgentCore` com política, auditoria, revalidação; composition root A-02 | Planejador, limites de passos, pausa/cancelamento/retomada, ciclo completo |
 | P8 — MCP e Skills | **Não iniciada** | — | Client/Server MCP e carregador de Skills |
@@ -113,8 +113,8 @@ antes de existir aprovação, auditoria e isolamento mínimos.
   futuras precisam manter essa propriedade.
 - **Hardware modesto** (4 núcleos, ~8 GB): P5 exigirá modelos quantizados e
   avaliação de recursos.
-- **Sem relatório formal P1 PC/Cell** e sem propostas em `docs/contract-changes/`;
-  mudanças compartilhadas continuam proibidas unilateralmente.
+- **Relatório P1 existe, mas propostas seguem sem aprovação** PC/Cell; mudanças
+  compartilhadas continuam proibidas unilateralmente.
 
 ## 5. Critério para declarar o `mauxSI.exe` pronto
 

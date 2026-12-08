@@ -32,7 +32,7 @@ em `main`.
 
 | ID | Missão | Fase | Status | Entrega | Destrava |
 |---|---|---|---|---|---|
-| SEM-PC-01 | Handshake do sidecar em Python | P9.8b | ✅ Python / ⏳ Rust | sidecar com token/sessão + testes | shell Tauri |
+| SEM-PC-01 | Handshake do sidecar em Python | P9.8b | ✅ Python + schema / ⏳ Rust | sidecar com token/sessão + testes | shell Tauri |
 | SEM-PC-02 | Store de sessões/histórico | P9.5 | ✅ | JSONL atômico + testes | Chat com histórico |
 | SEM-PC-03 | Endpoints de sessões + hardening da ponte | P9.8/P9.5 | ✅ | `/sessions`, `/info`, timeouts + testes | UI de histórico |
 | SEM-PC-04 | Ferramentas READ `list_dir` e `search_text` | P3/P10.4 | ✅ | explorador read-only + testes | aba Operar útil |
@@ -42,7 +42,7 @@ em `main`.
 | SEM-PC-08 | Matriz de segurança ampliada | P11.2/11.4 | ✅ | testes de borda | confiança |
 | SEM-PC-09 | Docs P1/ADR/threat model | P1/P11 | ✅ | propostas e decisões | coordenação |
 | SEM-PC-10 | Preparação do P13 (bundle, ícones, script) | P13.1/13.2 | ✅ (não validado) | config pronta | build/instalador |
-| SEM-PC-11 | Workflow de CI Windows | P0/P11 | ✅ (revisar) | `.github/workflows` | qualidade contínua |
+| SEM-PC-11 | Workflow de CI Windows | P0/P11 | ✅ YAML válido / ⏳ não executado | `.github/workflows` | qualidade contínua |
 | SEM-PC-12 | Estudo de modelo local (sem baixar) | P5 | ✅ | relatório de viabilidade | sua decisão |
 
 > A ordem acima respeita dependências: 01 → 02 → 03 → 05 e 04 → 05. As demais

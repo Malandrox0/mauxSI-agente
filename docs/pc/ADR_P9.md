@@ -52,7 +52,9 @@ mesmo conteúdo em `--handshake-file` quando pedido. O shell inicia, lê o
 handshake, lê o token e injeta na UI.
 
 **Consequência:** o Rust pode ser implementado sem repassar segredo por
-argumento. O contrato do handshake é versionado (`version: 1`).
+argumento. O contrato do handshake é versionado (`version: 1`) e fixado em
+`apps/desktop/handshake.schema.json`, com teste de contrato em
+`tests/pc/test_desktop_handshake_contract.py`.
 
 ## ADR-005 — Ferramentas READ específicas do desktop
 

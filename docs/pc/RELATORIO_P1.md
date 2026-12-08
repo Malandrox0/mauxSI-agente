@@ -23,7 +23,8 @@ Nenhum campo foi adicionado, removido ou renomeado nesta branch.
 - `apps/desktop/read_tools.py`: `list_dir` e `search_text` com `ToolSpec` e
   `ToolManifest` locais, usando `WorkspacePolicy` pública.
 - `apps/desktop/sessions.py`: formato JSONL de sessão (header versionado).
-- `apps/desktop/sidecar.py`: handshake JSON `version: 1`.
+- `apps/desktop/sidecar.py`: handshake JSON `version: 1`, com schema em
+  `apps/desktop/handshake.schema.json`.
 - Rotas REST `/info`, `/sessions`, `/sessions/{id}` e
   `/sessions/{id}/messages`.
 

@@ -326,7 +326,7 @@ Convenção de entrada:
   - ADRs, threat model, relatório P1, viabilidade de modelo local;
   - preparação do P13 (ícones, `bundle.active`, script de build, checklist) e
     workflow de CI Windows.
-- **Resultados:** core **8/8**, PC **403/403** (1 skip de symlink), `compileall`
+- **Resultados:** core **8/8**, PC **408/408** (1 skip de symlink), `compileall`
   OK, `npm run build` OK e fluxo de sessão/explorador validado no navegador.
 - **Limitações:** lado Rust do sidecar não compilado (sem toolchain); instalador
   não gerado; CI não executado; nenhuma ferramenta WRITE/EXECUTE habilitada.

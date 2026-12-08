@@ -142,7 +142,7 @@ por sessão.
   leitura de arquivo.
 - `apps/desktop/dev.cmd --self-test` validou ponte, `/tools`, `/run` e
   `read_file` de ponta a ponta no Windows real (saída `SELFTEST OK`).
-- Suíte PC: **403/403** (1 skip de symlink sem privilégio no Windows).
+- Suíte PC: **408/408** (1 skip de symlink sem privilégio no Windows).
 - Sidecar, sessões, auditoria/exportação, evals e ferramentas READ têm testes
   próprios em `tests/pc/`.
 - `npm run tauri dev` / build do `.exe` **não** foram validados porque

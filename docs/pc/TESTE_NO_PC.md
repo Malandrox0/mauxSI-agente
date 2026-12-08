@@ -130,7 +130,7 @@ python -m unittest discover -s tests/pc -v
 python -m compileall -q packages runtimes apps tests
 ```
 
-Esperado: **core 8/8**, **PC 403/403** (1 skip de symlink sem privilégio),
+Esperado: **core 8/8**, **PC 408/408** (1 skip de symlink sem privilégio),
 `compileall` sem erro.
 
 ## 6. Se algo falhar
