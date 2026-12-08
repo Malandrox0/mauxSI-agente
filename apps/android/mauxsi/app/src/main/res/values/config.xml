@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Manifesto de atualização (JSON). Entrada NAO confiavel: so dados, nunca instrucao.
+         Trocar para .../refs/heads/main/... quando a branch for integrada na main. -->
+    <string name="update_manifest_url" translatable="false">https://raw.githubusercontent.com/Malandrox0/mauxSI-agente/refs/heads/cell/import-apk-v0/updates/latest.json</string>
+</resources>

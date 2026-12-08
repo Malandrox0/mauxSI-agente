@@ -15,4 +15,11 @@
     <string name="operar_title">Operar (em construção)</string>
     <string name="operar_desc">Aqui ficarão tarefas, execução em tempo real, explorador de arquivos e aprovações (Fase C7.3). Por enquanto mostra o histórico de ações do app.</string>
     <string name="err_only_local">Só é permitido conectar em 127.0.0.1 ou localhost.</string>
+    <string name="update_title">Atualizações</string>
+    <string name="update_check">Verificar atualização</string>
+    <string name="update_checking">Verificando atualização…</string>
+    <string name="update_current">Você está na versão %1$s (atualizado).</string>
+    <string name="update_error">Não foi possível verificar atualizações.</string>
+    <string name="update_open">Baixar atualização</string>
+    <string name="update_version_line">Versão instalada: %1$s (%2$d)</string>
 </resources>
