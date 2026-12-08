@@ -289,8 +289,14 @@ class MainActivity : Activity() {
                     updateSha256 = ""
                     pendingApk = null
                     btnUpdate.visibility = View.GONE
-                    txtUpdate.text = (if (manual) getString(R.string.update_current, remoteName) + "\n" else "") +
+                    txtUpdate.text = if (!manual) {
                         published
+                    } else if (current > remoteCode) {
+                        getString(R.string.update_ahead, versionName(), current, remoteName, remoteCode) +
+                            "\n" + published
+                    } else {
+                        getString(R.string.update_current, versionName()) + "\n" + published
+                    }
                     logAction("atualização: já está na mais nova (" + current + ")")
                 }
             } catch (e: Exception) {

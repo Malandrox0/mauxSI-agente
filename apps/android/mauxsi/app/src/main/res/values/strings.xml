@@ -23,6 +23,7 @@
     <string name="update_open">Baixar atualização</string>
     <string name="update_version_line">Versão instalada: %1$s (%2$d)</string>
     <string name="update_published">Publicado no GitHub: %1$s (%2$d) · verificado às %3$s</string>
+    <string name="update_ahead">Você está na versão %1$s (%2$d), mais nova que a publicada (%3$s, %4$d). Build local de teste.</string>
     <string name="update_available">Nova versão %1$s disponível</string>
     <string name="update_download">Baixar e instalar</string>
     <string name="update_cancel">Cancelar download</string>
