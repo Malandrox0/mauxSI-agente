@@ -16,21 +16,22 @@ Itens marcados **[A DEFINIR]** não estão decididos: pergunte ao usuário, não
 - Usuário: aprova e testa no aparelho.
 - A equipe PC é outra, cuida de `runtimes/desktop` e `apps/desktop`. Não mexer lá. `packages/contracts` só muda por Pedido de Mudança de Contrato.
 
-## Estado atual (APK v1.2)
+## Estado atual (APK v1.3)
 - Pacote `ravi.maueve.mauxsi`, Kotlin, `android.app.Activity` (sem AppCompat, sem Compose), telas em XML, minSdk 21.
 - `MainActivity` com 3 abas: **Status** (GET /health), **Chat** (POST /echo, só eco), **Operar** (placeholder + histórico de ações do app).
-- Botão **PARAR TUDO** sempre visível: cancela as requisições em andamento.
+- Botão **PARAR TUDO** sempre visível: cancela as requisições (inclusive download de atualização).
 - Só fala com `127.0.0.1`/`localhost` (checagem no código e em `res/xml/network_security_config.xml`). Endereço padrão `http://127.0.0.1:8765`.
 - Servidor de teste: `runtimes/android/server_min.py` (biblioteca padrão; `python3 server_min.py`).
 - Build debug passou (07/12/2026). **Ponte APK ↔ servidor testada no aparelho pelo usuário e conectou** (07/12/2026).
 - Projeto espelhado no monorepo em `apps/android/mauxsi/` (07/12/2026).
-- **Verificador de atualização (v1.2, versionCode 3):** lê `updates/latest.json` do GitHub
-  por HTTPS (`update_manifest_url` em `res/values/config.xml`), compara `versionCode`,
-  **baixa o APK** com progresso, valida (ZIP + `apk_sha256` quando existir) e entrega ao
-  **instalador do Android** por `content://` (`ApkProvider`, sem bibliotecas externas).
-  Se houver mais de um instalador (ex.: MT Manager), o sistema mostra a escolha. O toque
-  final de confirmação é sempre do usuário — app comum não instala em silêncio.
-  Detalhes e checklist de release em `docs/cell/UPDATES.md`.
+- **Atualização automática (v1.3, versionCode 4):** lê `updates/latest.json` do GitHub por HTTPS,
+  compara `versionCode`, **baixa o APK** com progresso, valida (ZIP + `apk_sha256`) e entrega ao
+  **instalador do Android** por `content://` (`ApkProvider`, sem bibliotecas externas). Se houver
+  mais de um instalador (ex.: MT Manager), o sistema mostra a escolha; o toque final é do usuário.
+  **Confere o `versionCode` do próprio APK baixado** e recusa se não for mais novo (evita laço de
+  "atualizar" que nunca atualiza). Ciclo completo testado no aparelho em 07/12/2026:
+  1.2 → aviso → download → instalar → 1.3 "atualizado", sem loop.
+  Publicação: `runtimes/android/publish_release.sh`; detalhes em `docs/cell/UPDATES.md`.
 
 ## Convenções técnicas
 - Sem coroutines nem bibliotecas externas por enquanto: HTTP com `HttpURLConnection` em `Thread`, JSON com `org.json`.
