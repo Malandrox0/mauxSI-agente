@@ -156,16 +156,27 @@ dependência > conforto**. Esforço é estimativa grosseira (P/M/G).
 
 ---
 
-## 4. Próxima versão (1.6) — proposta enxuta
+## 4. Versão 1.6 — o que entrou e o que ficou
 
-Fazer só o que muda o jogo e cabe num ciclo:
+**Entregue na 1.6 (08/12/2026), validado no emulador Android 11:**
 
-1. **P0.1 + P0.2 + P0.3 + P0.4**: Chat real, streaming, histórico salvo, seletor de modelo.
-2. **P0.5 (fatia mínima)**: laço de ferramentas com aprovação para 3 ferramentas
-   (`read_file`, `list_dir`, `run_command`).
-3. **P0.7**: onboarding em 3 passos.
-4. **P1.10**: inspector de APK (útil para o próprio ciclo de release).
-5. **P3.10**: visualizador de log com exportar.
+- **P0.1 Chat real** com provedor (OpenAI-compatível com streaming; Anthropic e Gemini com ferramentas).
+- **P0.2 Streaming** com botão **Parar**.
+- **P0.3 Conversas persistidas** em JSON (`files/conversations`), lista, renomear pelo título da primeira mensagem, apagar.
+- **P0.4 Seletor de provedor/modelo** por conversa e por tarefa.
+- **P0.5 Laço de agente** completo (modelo → ferramenta → aprovação → resultado → modelo), até 8 passos.
+- **P0.7 Onboarding** de 3 passos na aba Início.
+- **P0.9 Ações de mensagem (parcial):** copiar por toque longo e parar geração.
+- **Operar real (pedido do usuário):** sub-aba **Agente** estilo Cowork/Codex com timeline, cartões de ferramenta, aprovação bloqueante, recibos e tarefas salvas; o explorador antigo ficou intacto na sub-aba **Arquivos**.
+- **P2.7 Recibo de tarefa (parcial):** tempo, passos e ferramentas usadas.
+- Extras: **PARAR TUDO** cancela Chat, agente, aprovação e conexões; catálogo de ferramentas com risco; lixeira com desfazer visível no resultado.
+
+**Ainda pendente (próximos ciclos, em ordem sugerida):**
+
+1. P0.6 fallback de provedor/modelo; P0.8 serviço em primeiro plano; P0.9 editar/regenerar.
+2. P1 explorador completo (renomear, info, zip, abrir como, compartilhar, hash, inspector de APK, multi-seleção) — na sub-aba **Arquivos**.
+3. P2.9 habilidades no prompt, P2.10 cliente MCP, P2.12 memória; P2.5 agendamento e P2.6 fila.
+4. P3.1 markdown já iniciado (títulos, negrito, código), P3.10 visualizador de log.
 
 Isso transforma o app de "casca bonita" em **agente utilizável**.
 

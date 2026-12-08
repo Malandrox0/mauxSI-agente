@@ -16,15 +16,16 @@ Itens marcados **[A DEFINIR]** não estão decididos: pergunte ao usuário, não
 - Usuário: aprova e testa no aparelho.
 - A equipe PC é outra, cuida de `runtimes/desktop` e `apps/desktop`. Não mexer lá. `packages/contracts` só muda por Pedido de Mudança de Contrato.
 
-## Estado atual (APK v1.5)
+## Estado atual (APK v1.6)
 - Pacote `ravi.maueve.mauxsi`, Kotlin, `android.app.Activity` (sem AppCompat, sem Compose), telas e componentes programáticos + XML/vetores, minSdk 21.
-- `MainActivity` com 5 abas: **Início** (`/health`, `/tools`, perfil do aparelho, atualização), **Chat** (`/echo`, TTS/STT), **Operar** (ferramentas reais com aprovação), **Modelos** (catálogo GGUF + importação) e **Mais** (temas, provedores, conectores, habilidades/plugins, voz, segurança).
-- Botão **PARAR** sempre visível: cancela as requisições (inclusive download de atualização).
+- `MainActivity` com 5 abas: **Início** (`/health`, `/tools`, onboarding, perfil do aparelho, atualização), **Chat** (provedores reais com streaming, histórico persistido, TTS/STT), **Operar** (sub-abas **Agente** — laço de ferramentas com aprovação — e **Arquivos** — explorador), **Modelos** (catálogo GGUF + importação) e **Mais** (temas, provedores, conectores, habilidades/plugins, voz, segurança).
+- Botão **PARAR** sempre visível: cancela Chat, agente, aprovação pendente, conexões e download de atualização.
 - Só fala com `127.0.0.1`/`localhost` (checagem no código e em `res/xml/network_security_config.xml`). Endereço padrão `http://127.0.0.1:8765`.
 - Servidor de teste: `runtimes/android/server_min.py` (biblioteca padrão; `python3 server_min.py`).
 - **Ponte APK ↔ servidor testada no aparelho pelo usuário e conectou** (07/12/2026).
 - Projeto espelhado no monorepo em `apps/android/mauxsi/` (07/12/2026).
 - **App 1.5 (08/12/2026):** temas embutidos + JSON da comunidade, fundo aurora animado, onda de voz, perfil real do aparelho, catálogo Q4_K_M com tamanhos reais, importação de GGUF por SAF (nunca bloqueada por RAM), download via `DownloadManager`, provedores com chave cifrada no Keystore, conectores, habilidades/plugins declarativos. APK compilado/assinado no PC (SDK 36 + Kotlin 1.9.24) e validado no emulador; falta testar no aparelho e publicar.
+- **App 1.6 (08/12/2026):** Chat real (OpenAI-compatível com streaming; Anthropic/Gemini com ferramentas), histórico em JSON, seletor de provedor/modelo, markdown, botão Parar; **Operar com área de trabalho do agente** (sub-abas Agente/Arquivos), laço modelo→ferramenta→aprovação→resultado, cartões com risco e OK/FALHOU/RECUSADO, recibos e tarefas salvas (`files/tasks`); onboarding em Início. Validado no emulador com provedor falso (streaming, listagem real, aprovação de exclusão, recusa e restauração após reiniciar). `versionCode` 7, mesma assinatura da 1.5. `apps/android/mauxsi/AGENTS.md` atualizado.
 - **Atualização automática (v1.3+):** lê `updates/latest.json` do GitHub por HTTPS,
   compara `versionCode`, **baixa o APK** com progresso, valida (ZIP + `apk_sha256`) e entrega ao
   **instalador do Android** por `content://` (`ApkProvider`). O toque final é sempre do usuário.
