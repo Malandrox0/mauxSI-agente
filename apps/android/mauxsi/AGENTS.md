@@ -16,26 +16,26 @@ Itens marcados **[A DEFINIR]** não estão decididos: pergunte ao usuário, não
 - Usuário: aprova e testa no aparelho.
 - A equipe PC é outra, cuida de `runtimes/desktop` e `apps/desktop`. Não mexer lá. `packages/contracts` só muda por Pedido de Mudança de Contrato.
 
-## Estado atual (APK v1.3)
-- Pacote `ravi.maueve.mauxsi`, Kotlin, `android.app.Activity` (sem AppCompat, sem Compose), telas em XML, minSdk 21.
-- `MainActivity` com 3 abas: **Status** (GET /health), **Chat** (POST /echo, só eco), **Operar** (placeholder + histórico de ações do app).
-- Botão **PARAR TUDO** sempre visível: cancela as requisições (inclusive download de atualização).
+## Estado atual (APK v1.5)
+- Pacote `ravi.maueve.mauxsi`, Kotlin, `android.app.Activity` (sem AppCompat, sem Compose), telas e componentes programáticos + XML/vetores, minSdk 21.
+- `MainActivity` com 5 abas: **Início** (`/health`, `/tools`, perfil do aparelho, atualização), **Chat** (`/echo`, TTS/STT), **Operar** (ferramentas reais com aprovação), **Modelos** (catálogo GGUF + importação) e **Mais** (temas, provedores, conectores, habilidades/plugins, voz, segurança).
+- Botão **PARAR** sempre visível: cancela as requisições (inclusive download de atualização).
 - Só fala com `127.0.0.1`/`localhost` (checagem no código e em `res/xml/network_security_config.xml`). Endereço padrão `http://127.0.0.1:8765`.
 - Servidor de teste: `runtimes/android/server_min.py` (biblioteca padrão; `python3 server_min.py`).
-- Build debug passou (07/12/2026). **Ponte APK ↔ servidor testada no aparelho pelo usuário e conectou** (07/12/2026).
+- **Ponte APK ↔ servidor testada no aparelho pelo usuário e conectou** (07/12/2026).
 - Projeto espelhado no monorepo em `apps/android/mauxsi/` (07/12/2026).
-- **Atualização automática (v1.3, versionCode 4):** lê `updates/latest.json` do GitHub por HTTPS,
+- **App 1.5 (08/12/2026):** temas embutidos + JSON da comunidade, fundo aurora animado, onda de voz, perfil real do aparelho, catálogo Q4_K_M com tamanhos reais, importação de GGUF por SAF (nunca bloqueada por RAM), download via `DownloadManager`, provedores com chave cifrada no Keystore, conectores, habilidades/plugins declarativos. APK compilado/assinado no PC (SDK 36 + Kotlin 1.9.24) e validado no emulador; falta testar no aparelho e publicar.
+- **Atualização automática (v1.3+):** lê `updates/latest.json` do GitHub por HTTPS,
   compara `versionCode`, **baixa o APK** com progresso, valida (ZIP + `apk_sha256`) e entrega ao
-  **instalador do Android** por `content://` (`ApkProvider`, sem bibliotecas externas). Se houver
-  mais de um instalador (ex.: MT Manager), o sistema mostra a escolha; o toque final é do usuário.
-  **Confere o `versionCode` do próprio APK baixado** e recusa se não for mais novo (evita laço de
-  "atualizar" que nunca atualiza). Ciclo completo testado no aparelho em 07/12/2026:
-  1.2 → aviso → download → instalar → 1.3 "atualizado", sem loop.
-  Publicação: `runtimes/android/publish_release.sh`; detalhes em `docs/cell/UPDATES.md`.
+  **instalador do Android** por `content://` (`ApkProvider`). O toque final é sempre do usuário.
+  **Ciclo completo testado no aparelho:** 1.2 → aviso → download → instalar → 1.3 "atualizado", sem laço. O app recusa
+  APK que não seja mais novo que o instalado. Publicação por `runtimes/android/publish_release.sh`
+  (API do GitHub, sem token no repo). Roteiro: `docs/cell/UPDATES.md`; armadilhas do ambiente:
+  `docs/cell/AMBIENTE_TERMUX.md`.
 
 ## Convenções técnicas
 - Sem coroutines nem bibliotecas externas por enquanto: HTTP com `HttpURLConnection` em `Thread`, JSON com `org.json`.
-- O CodeAssist compila sem Gradle e não tem shell. Build: tarefa `assemble:app:debug`. Depois de editar, rode diagnósticos e o build antes de dizer que funciona.
+- O CodeAssist compila sem Gradle e não tem shell. Build no CodeAssist: tarefa `assemble:app:debug`. No PC (quando o CodeAssist não está disponível): SDK 36 + `aapt2` + `kotlinc` 1.9.24 + `d8` + `zipalign` + `apksigner`, em `C:\Users\<user>\AppData\Local\Temp\opencode`. Depois de editar, compile e rode o app antes de dizer que funciona.
 - Textos de interface em `res/values/strings.xml`.
 - Contrato atual com o núcleo: `GET /health` -> `{"status","name","version"}`; `POST /echo` com `{"text"}` -> `{"echo"}`. Mudança nisso exige atualizar app e servidor juntos.
 
@@ -50,7 +50,7 @@ Itens marcados **[A DEFINIR]** não estão decididos: pergunte ao usuário, não
 1. ~~Usuário testa a ponte~~ **Feito (07/12/2026): conectou.**
 2. ~~Levar este projeto ao repositório~~ **Feito: `apps/android/mauxsi/` e `runtimes/android/`.**
 3. Verificar se o CodeAssist reimporta o projeto sem a pasta `.platform`.
-4. **Atualização:** gerar o APK no CodeAssist e publicar com
+4. **Atualização:** testar o APK 1.5 no aparelho, publicar com
    `runtimes/android/publish_release.sh` (cria a Release, calcula o SHA-256 e atualiza
    o manifesto); depois confirmar no aparelho o ciclo baixar → instalar.
 5. Seguir o roadmap: C0 (preparação), C1 (capacidades), C2 (ferramentas de arquivos) e adiante.
