@@ -30,23 +30,28 @@ em `main`.
 
 ## Fila recomendada
 
-| ID | Missão | Fase | Esforço | Entrega | Destrava |
+| ID | Missão | Fase | Status | Entrega | Destrava |
 |---|---|---|---|---|---|
-| SEM-PC-01 | Handshake do sidecar em Python | P9.8b | médio | sidecar com token/sessão + testes | shell Tauri |
-| SEM-PC-02 | Store de sessões/histórico | P9.5 | médio | JSONL atômico + testes | Chat com histórico |
-| SEM-PC-03 | Endpoints de sessões + hardening da ponte | P9.8/P9.5 | médio | `/sessions`, `/info`, timeouts + testes | UI de histórico |
-| SEM-PC-04 | Ferramentas READ `list_dir` e `search_text` | P3/P10.4 | alto | explorador read-only + testes | aba Operar útil |
-| SEM-PC-05 | UI de sessões/explorador e estados | P9.3/P9.4 | médio | telas reais + build | teste visual seu |
-| SEM-PC-06 | Exportação/verificação de auditoria | P11.6 | baixo | CLI + testes | diagnóstico |
-| SEM-PC-07 | Harness de evals sem modelo | P11.7 | médio | cenários + relatório | qualidade |
-| SEM-PC-08 | Matriz de segurança ampliada | P11.2/11.4 | baixo | testes de borda | confiança |
-| SEM-PC-09 | Docs P1/ADR/threat model | P1/P11 | baixo | propostas e decisões | coordenação |
-| SEM-PC-10 | Preparação do P13 (bundle, ícones, script) | P13.1/13.2 | médio | config pronta, não validada | build/instalador |
-| SEM-PC-11 | Workflow de CI Windows | P0/P11 | baixo | `.github/workflows` | qualidade contínua |
-| SEM-PC-12 | Estudo de modelo local (sem baixar) | P5 | baixo | relatório de viabilidade | sua decisão |
+| SEM-PC-01 | Handshake do sidecar em Python | P9.8b | ✅ Python / ⏳ Rust | sidecar com token/sessão + testes | shell Tauri |
+| SEM-PC-02 | Store de sessões/histórico | P9.5 | ✅ | JSONL atômico + testes | Chat com histórico |
+| SEM-PC-03 | Endpoints de sessões + hardening da ponte | P9.8/P9.5 | ✅ | `/sessions`, `/info`, timeouts + testes | UI de histórico |
+| SEM-PC-04 | Ferramentas READ `list_dir` e `search_text` | P3/P10.4 | ✅ | explorador read-only + testes | aba Operar útil |
+| SEM-PC-05 | UI de sessões/explorador e estados | P9.3/P9.4 | ✅ (DOM/build) | telas reais + build | teste visual seu |
+| SEM-PC-06 | Exportação/verificação de auditoria | P11.6 | ✅ | CLI + testes | diagnóstico |
+| SEM-PC-07 | Harness de evals sem modelo | P11.7 | ✅ | cenários + relatório | qualidade |
+| SEM-PC-08 | Matriz de segurança ampliada | P11.2/11.4 | ✅ | testes de borda | confiança |
+| SEM-PC-09 | Docs P1/ADR/threat model | P1/P11 | ✅ | propostas e decisões | coordenação |
+| SEM-PC-10 | Preparação do P13 (bundle, ícones, script) | P13.1/13.2 | ✅ (não validado) | config pronta | build/instalador |
+| SEM-PC-11 | Workflow de CI Windows | P0/P11 | ✅ (revisar) | `.github/workflows` | qualidade contínua |
+| SEM-PC-12 | Estudo de modelo local (sem baixar) | P5 | ✅ | relatório de viabilidade | sua decisão |
 
 > A ordem acima respeita dependências: 01 → 02 → 03 → 05 e 04 → 05. As demais
 > podem entrar em paralelo.
+
+> **Execução em 2026-12-07:** as 12 missões foram feitas até o limite sem admin.
+> Detalhes, arquivos e testes em [`EXECUCAO_SEM_PC.md`](EXECUCAO_SEM_PC.md).
+> A única pendência intencional é o **lado Rust do sidecar**, que só pode ser
+> compilado depois da COM-PC-01; o contrato do handshake está documentado.
 
 ---
 

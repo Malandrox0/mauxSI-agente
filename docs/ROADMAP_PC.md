@@ -1092,6 +1092,17 @@ Documentos de apoio:
   você no PC (admin, decisões, validação visual).
 - [`docs/pc/MISSOES_SEM_PC.md`](pc/MISSOES_SEM_PC.md) — missões que eu adianto
   sozinho com o PC ligado e sem você.
+- [`docs/pc/EXECUCAO_SEM_PC.md`](pc/EXECUCAO_SEM_PC.md) — log da execução
+  autônoma das missões SEM-PC.
+- [`docs/pc/ADR_P9.md`](pc/ADR_P9.md) — decisões de arquitetura do desktop.
+- [`docs/pc/THREAT_MODEL.md`](pc/THREAT_MODEL.md) — ativos, ameaças e riscos
+  residuais.
+- [`docs/pc/RELATORIO_P1.md`](pc/RELATORIO_P1.md) — contratos usados e propostas
+  PC/Cell.
+- [`docs/pc/RELEASE_CHECKLIST.md`](pc/RELEASE_CHECKLIST.md) — checklist de
+  build/instalação/atualização/desinstalação.
+- [`docs/pc/MODELO_LOCAL_FEASIBILITY.md`](pc/MODELO_LOCAL_FEASIBILITY.md) —
+  viabilidade de modelo local no hardware real.
 - [`docs/pc/WINDOWS_RUNTIME_SECURITY_REVIEW.md`](pc/WINDOWS_RUNTIME_SECURITY_REVIEW.md)
   — hardening, achados e limitações do runtime.
 - [`docs/pc/WINDOWS_RUNTIME_DISCOVERY.md`](pc/WINDOWS_RUNTIME_DISCOVERY.md) e
@@ -1103,18 +1114,18 @@ Status resumido em **2026-12-07** (branch `pc/app-desktop-composition`, base
 
 | Fase | Status |
 |---|---|
-| P0 — ambiente | parcial: perfil feito; **Rust/cargo ausentes** |
-| P1 — contratos | parcial: contratos v0.1; falta relatório formal PC/Cell |
+| P0 — ambiente | parcial: perfil feito; **Rust/cargo ausentes**; CI Windows preparado |
+| P1 — contratos | parcial: contratos v0.1 + relatório PC/Cell; propostas sem aprovação |
 | P2 — descoberta | parcial: runtime passivo e 13 capacidades; faltam processos/apps/hardware/tela |
-| P3 — arquivos/terminal | parcial: `read_file`; escrita/execução e checkpoint ausentes |
-| P4–P6 | não iniciadas |
+| P3 — arquivos/terminal | parcial: `read_file`, `list_dir`, `search_text` (READ); escrita/execução e checkpoint ausentes |
+| P4–P6 | não iniciadas (P5 com estudo de viabilidade) |
 | P7 — Agent Core | parcial: `AgentCore` + composition root; falta planejador/pausa/cancelamento |
 | P8 — MCP/Skills | não iniciada |
-| P9 — app desktop | parcial: **P9.1** (esqueleto Tauri) e **P9.8a** (ponte REST local validada); P9.2–P9.7 e P9.8b pendentes |
-| P10 — Operar | não iniciada |
-| P11 — segurança/qualidade | parcial: hardening PC-004.3.1; faltam evals/emergência |
+| P9 — app desktop | parcial: **P9.1** (Tauri), **P9.5 parcial** (sessões/histórico), **P9.8a** (ponte), **P9.8b Python** (sidecar/handshake); Chat com modelo, P9.2–P9.4/P9.6–P9.7 e P9.8b Rust pendentes |
+| P10 — Operar | parcial: explorador READ (`list_dir`/`read_file`); terminal/tarefas/aprovações pendentes |
+| P11 — segurança/qualidade | parcial: hardening + matriz de segurança + evals/auditoria exportável; faltam emergência/recuperação/prompt injection |
 | P12 — Android | não iniciada |
-| P13 — empacotamento | não iniciada |
+| P13 — empacotamento | parcial: ícones/bundle/script/checklist prontos; build/instalador **não validados** |
 
 Entregas recentes:
 
@@ -1132,9 +1143,16 @@ Entregas recentes:
   `%LOCALAPPDATA%\mauxSI\dev`.
 - **P9.8a.3:** aba **Operar** executa `read_file` real (permitido dentro do
   workspace, negado fora), com auditoria; validada no navegador.
+- **SEM-PC-01..12:** sidecar/handshake, sessões JSONL, rotas `/sessions`/`/info`,
+  `list_dir`/`search_text` READ, UI de sessões/explorador, auditoria
+  exportável, evals, matriz de segurança, ADRs/threat model, preparação do P13,
+  CI Windows e estudo de modelo local. Detalhes em
+  [`EXECUCAO_SEM_PC.md`](pc/EXECUCAO_SEM_PC.md).
 - **P0.6:** perfil do dispositivo e comandos de build/teste registrados.
 
-O `mauxSI.exe` **não** é considerado pronto. Ele depende de P9 (P9.2–P9.7 e
-P9.8b), P13 e das validações de P11. A ausência de Rust/cargo e do MSVC bloqueia
-o build Tauri até a toolchain ser instalada com admin no PC.
+O `mauxSI.exe` **não** é considerado pronto. Ele depende de P9 (Chat com modelo,
+P9.2–P9.4/P9.6–P9.7 e a parte Rust da P9.8b), P13 (build/instalação reais) e das
+validações de P11. A ausência de Rust/cargo e do MSVC bloqueia o build Tauri até
+a toolchain ser instalada com admin no PC (COM-PC-01). A preparação do P13
+(ícones, `bundle.active`, script e checklist) está pronta, mas **não validada**.
 

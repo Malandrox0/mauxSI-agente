@@ -311,6 +311,30 @@ Convenção de entrada:
 
 ---
 
+## 2026-12-07 — Fila SEM-PC-01..12 (execução autônoma)
+
+- **Objetivo:** adiantar tudo que não exige admin/decisão, com o PC ligado e o
+  usuário ausente.
+- **O que foi feito (resumo):**
+  - sidecar com token por sessão e handshake JSON (Python);
+  - store de sessões JSONL + rotas `/sessions`, `/info` e hardening da ponte;
+  - ferramentas READ `list_dir`/`search_text` no desktop, sem alterar
+    `packages/tools`;
+  - UI com sessões, histórico local e explorador/leitura;
+  - CLI de auditoria (`--verify`, `--export`), evals de política e matriz de
+    segurança;
+  - ADRs, threat model, relatório P1, viabilidade de modelo local;
+  - preparação do P13 (ícones, `bundle.active`, script de build, checklist) e
+    workflow de CI Windows.
+- **Resultados:** core **8/8**, PC **403/403** (1 skip de symlink), `compileall`
+  OK, `npm run build` OK e fluxo de sessão/explorador validado no navegador.
+- **Limitações:** lado Rust do sidecar não compilado (sem toolchain); instalador
+  não gerado; CI não executado; nenhuma ferramenta WRITE/EXECUTE habilitada.
+- **Detalhes por missão:** [`EXECUCAO_SEM_PC.md`](EXECUCAO_SEM_PC.md).
+- **Próximo:** COM-PC-01/02 (toolchain + build Tauri) e COM-PC-06 (modelo).
+
+---
+
 ## Próximas atualizações obrigatórias
 
 Ao concluir qualquer missão, acrescentar uma entrada com:

@@ -50,8 +50,8 @@ O que ele faz:
    `%LOCALAPPDATA%\mauxSI\dev\bridge-token.txt`;
 3. sobe a ponte Python em `http://127.0.0.1:8765`;
 4. sobe a UI Vite em `http://127.0.0.1:1420`;
-5. valida `/health`, `/tools`, executa `describe_capabilities` e testa
-   `read_file` dentro e fora do workspace;
+5. valida `/health`, `/tools`, `/info`, executa `describe_capabilities`, testa
+   `read_file` dentro/fora e cria/anexa/apaga uma sessão;
 6. encerra os dois processos sozinho.
 
 **Saída esperada (resumo):**
@@ -65,7 +65,8 @@ Self-test: /health
 Self-test: /tools
 Self-test: /run describe_capabilities
 Self-test: read_file permitido e negado
-SELFTEST OK: ponte, tools, capacidades e read_file validados.
+Self-test: /info e sessoes
+SELFTEST OK: ponte, tools, capacidades, read_file e sessoes validados.
 Ponte e UI encerradas.
 ```
 
@@ -81,27 +82,32 @@ O navegador abre em `http://127.0.0.1:1420`. Faça, nesta ordem:
 
 1. **Verificar conexão** → deve mostrar
    `Conectado ✓ — mauxsi-desktop-bridge`.
-2. **Listar ferramentas** → deve mostrar
-   `describe_capabilities — READ (diagnostico)` e
-   `read_file — READ (arquivos)`.
+2. **Listar ferramentas** → deve mostrar as quatro ferramentas READ:
+   `describe_capabilities`, `read_file`, `list_dir` e `search_text`.
 3. **Consultar capacidades** → deve preencher a saída com um JSON contendo
    `permission_notice` e `report` (sistema, Python, workspace, 13 capacidades).
-4. **Operar → Ler arquivo** → crie um arquivo de teste e leia pelo núcleo:
+4. **Chat → sessão nova** → crie um arquivo de teste primeiro:
 
    ```powershell
    [IO.File]::WriteAllText("$env:LOCALAPPDATA\mauxSI\dev\workspace\teste.txt", "teste do mauxSI")
    ```
 
-   Cole o caminho abaixo no campo e clique em **Ler**:
+   Clique em **Nova**, dê um título e escreva uma mensagem no campo inferior.
+   Esperado: a sessão aparece na lista com `1 msg` e a mensagem fica visível.
+   Renomear e apagar também devem funcionar.
 
-   ```text
-   C:\Users\Xavier\AppData\Local\mauxSI\dev\workspace\teste.txt
-   ```
+5. **Operar → Explorador** → clique em **Listar** no caminho do workspace.
+   Esperado: `teste.txt` aparece. Clique nele para ler o conteúdo
+   `teste do mauxSI`.
+   Um caminho fora do workspace (por exemplo `C:\Windows\win.ini`) deve ser
+   **negado** pela política.
 
-   Esperado: o conteúdo `teste do mauxSI`. Um caminho fora do workspace (por
-   exemplo `C:\Windows\win.ini`) deve ser **negado** pela política.
-5. **Abas Chat/Operar** → alternam visualmente; Chat ainda é estrutura estática
-   (sem conversa com modelo).
+6. **Operar → Ler arquivo** manual → cole
+   `C:\Users\Xavier\AppData\Local\mauxSI\dev\workspace\teste.txt` e clique em
+   **Ler**; repita com um caminho fora do workspace para ver a negação.
+
+7. **Abas Chat/Operar** → alternam; o Chat salva histórico local, mas ainda
+   **não** responde com modelo (P9.4–P9.7).
 
 Para encerrar: `Ctrl+C` no terminal. A ponte e a UI são finalizadas juntas.
 
@@ -124,7 +130,8 @@ python -m unittest discover -s tests/pc -v
 python -m compileall -q packages runtimes apps tests
 ```
 
-Esperado: **core 8/8**, **PC 355/355**, `compileall` sem erro.
+Esperado: **core 8/8**, **PC 403/403** (1 skip de symlink sem privilégio),
+`compileall` sem erro.
 
 ## 6. Se algo falhar
 

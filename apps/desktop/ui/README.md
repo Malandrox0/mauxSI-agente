@@ -7,26 +7,32 @@ Roteiro completo de teste no PC: [`docs/pc/TESTE_NO_PC.md`](../../../docs/pc/TES
 
 ## O que existe
 
-- `index.html` com os ambientes **Chat** e **Operar** (abas estáticas).
-- **Operar:** leitura de arquivo via `read_file` (caminho absoluto dentro do
-  workspace), exibindo conteúdo ou negação da política.
+- `index.html` com os ambientes **Chat** e **Operar**.
+- **Chat (histórico local):** criar, selecionar, renomear e apagar sessões;
+  carregar mensagens e adicionar mensagem do usuário. Sem resposta de modelo
+  nesta fase (P9.4–P9.7).
+- **Operar:** explorador com `list_dir` (clique em pasta navega, em arquivo lê) e
+  leitura de arquivo via `read_file`, exibindo conteúdo ou negação da política.
 - Painel de **Status** com:
   - “Verificar conexão” (health da ponte);
   - “Listar ferramentas” (metadados READ do registry);
-  - “Consultar capacidades” (executa `describe_capabilities` pelo AgentCore).
-- `src/lib/bridge.ts` com o cliente HTTP tipado e a resolução da ponte.
-- `src-tauri/` com o esqueleto Rust/Tauri 2, capability mínima `core:default`
-  e o comando `bridge_config` (lê `MAUXSI_BRIDGE_URL`/`MAUXSI_BRIDGE_TOKEN`).
-- Ponte Python em `apps/desktop/bridge.py` (loopback, token, corpo limitado).
+  - “Consultar capacidades” (executa `describe_capabilities` pelo AgentCore);
+  - caminho do workspace retornado por `/info`.
+- `src/lib/bridge.ts` com o cliente HTTP tipado (health/info/tools/run/sessões) e
+  a resolução da ponte.
+- `src-tauri/` com o esqueleto Rust/Tauri 2, capability mínima `core:default`,
+  comando `bridge_config` e ícones placeholder.
+- Ponte Python em `apps/desktop/bridge.py` (loopback, token, corpo limitado,
+  `/sessions` e `/info`).
+- Sidecar em `apps/desktop/sidecar.py` (token por sessão + handshake JSON).
 
 ## O que NÃO existe nesta fase
 
-- Conversa real com modelo, histórico, memória, seleção de modelos
-  (P9.4–P9.7).
-- Início automático da ponte como sidecar e injeção de token pelo shell
-  (P9.8b).
-- Workspace autônomo, terminal, aprovações (P10).
-- Ícones, instalador e assinatura (P13).
+- Resposta real de modelo, memória e seleção de modelos/provedores (P9.4–P9.7).
+- Consumo do handshake do sidecar pelo shell Tauri (código Rust) — depende da
+  toolchain (COM-PC-01).
+- Workspace autônomo, terminal, escrita e aprovações (P10).
+- Instalador validado/assinatura (P13) — preparação feita, build não executado.
 - CSP definitiva e hardening de produção (P11/P13).
 
 ## Atalho de desenvolvimento (um comando)
@@ -83,8 +89,25 @@ $env:VITE_MAUXSI_BRIDGE_TOKEN="dev-token-com-16-ou-mais-caracteres"
 npm run dev
 ```
 
-Abra `http://localhost:1420`. Os três botões do painel chamam a ponte real; toda
-execução passa por `AgentCore`/`PolicyEngine` e grava auditoria.
+Abra `http://localhost:1420`. Os botões, sessões e o explorador chamam a ponte
+real; toda execução passa por `AgentCore`/`PolicyEngine` e grava auditoria.
+
+## Utilitários do núcleo
+
+```powershell
+# Sidecar com handshake (token por sessão)
+python -m apps.desktop.sidecar --workspace <ws> --audit <audit> --print-handshake --stop-after 5
+
+# Auditoria: verificar e exportar
+python -m apps.desktop.audit --audit <audit> --verify --json
+python -m apps.desktop.audit --audit <audit> --export --out auditoria.jsonl
+
+# Evals de política (sem modelo)
+python -m apps.desktop.evals --json
+
+# Build de release (quando Rust/MSVC existirem)
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pc\build-desktop.ps1
+```
 
 ## Como rodar (Tauri, quando Rust/MSVC estiverem instalados)
 
@@ -115,10 +138,13 @@ por sessão.
   reconstruído).
 - `npm run build` executado com sucesso (`tsc` + `vite build`).
 - Fluxo real validado no navegador (Vite + ponte Python): “Conectado ✓”,
-  “Listar ferramentas” e “Consultar capacidades” com dados reais do runtime.
-- `apps/desktop/dev.cmd --self-test` validou ponte, `/tools` e `/run` de ponta a
-  ponta no Windows real (saída `SELFTEST OK`).
-- A ponte Python foi testada no Windows real (18 testes).
+  “Listar ferramentas”, “Consultar capacidades”, sessão/mensagem, explorador e
+  leitura de arquivo.
+- `apps/desktop/dev.cmd --self-test` validou ponte, `/tools`, `/run` e
+  `read_file` de ponta a ponta no Windows real (saída `SELFTEST OK`).
+- Suíte PC: **403/403** (1 skip de symlink sem privilégio no Windows).
+- Sidecar, sessões, auditoria/exportação, evals e ferramentas READ têm testes
+  próprios em `tests/pc/`.
 - `npm run tauri dev` / build do `.exe` **não** foram validados porque
   Rust/cargo e MSVC não estão instalados e não há admin para instalar a
   toolchain.

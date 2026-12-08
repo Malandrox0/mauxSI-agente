@@ -27,20 +27,20 @@ A fila operacional está separada por dependência do usuário:
 
 | Fase | Situação | Evidência | Lacuna principal |
 |---|---|---|---|
-| P0 — Preparação do ambiente | **Parcial** | `docs/pc/DEVICE_PROFILE.md`; Python/Git/Node/WebView2/Tauri CLI verificados | Rust/cargo ausentes; build Tauri não validado |
-| P1 — Auditoria e contratos | **Parcial** | `packages/contracts` v0.1; ToolSpec/ToolCall/ToolResult/Event; integração via `AgentCore` | Sem relatório formal PC/Cell; sem proposta em `docs/contract-changes/` |
+| P0 — Preparação do ambiente | **Parcial** | `docs/pc/DEVICE_PROFILE.md`; Python/Git/Node/WebView2/Tauri CLI verificados; CI Windows preparado | Rust/cargo ausentes; build Tauri não validado |
+| P1 — Auditoria e contratos | **Parcial** | `packages/contracts` v0.1; `docs/pc/RELATORIO_P1.md` com contratos e propostas | Aprovação formal PC/Cell das propostas; `docs/contract-changes/` |
 | P2 — Descoberta de capacidades | **Parcial** | `runtimes/desktop/discovery.py`; 13 capacidades no smoke real | Processos, aplicações instaladas, navegadores, hardware, tela, mouse/teclado |
-| P3 — Arquivos e terminal | **Parcial** | `read_file` com workspace, handle e bloqueio de hard link | `write_file`, `list_dir`, `search_text`, `copy`, `move`, `make_dir`, `delete`, `run_powershell`, `run_command`; checkpoint/reversão |
+| P3 — Arquivos e terminal | **Parcial** | `read_file`, `list_dir`, `search_text` (READ) com workspace/política; escrita/execução ausentes | `write_file`, `copy`, `move`, `make_dir`, `delete`, `run_powershell`, `run_command`; checkpoint/reversão |
 | P4 — Automação de aplicações | **Não iniciada** | — | Tudo |
 | P5 — Modelos locais | **Não iniciada** | — | GGUF, hardware, streaming, offline |
 | P6 — Provedores externos / router | **Não iniciada** | — | Adaptadores, credenciais, fallback, custo |
 | P7 — Agent Core e tarefas | **Parcial** | `AgentCore` com política, auditoria, revalidação; composition root A-02 | Planejador, limites de passos, pausa/cancelamento/retomada, ciclo completo |
 | P8 — MCP e Skills | **Não iniciada** | — | Client/Server MCP e carregador de Skills |
-| P9 — Aplicativo desktop | **Parcial** | P9.1: `apps/desktop/ui` (Tauri 2 + TS); P9.8a: ponte REST local com token sobre `DesktopApplication.run_tool` | P9.2–P9.7, P9.8b (sidecar/token por sessão) e build Tauri |
-| P10 — Operar/Workspace | **Não iniciada** | — | Tudo |
-| P11 — Segurança/autonomia/qualidade | **Parcial** | PC-004.3/PC-004.3.1: policy, paths, hard links, auditoria encadeada, 321 testes | Prompt injection, evals, recuperação, recursos, parada de emergência |
+| P9 — Aplicativo desktop | **Parcial** | P9.1 UI Tauri/TS; P9.5 parcial (sessões/histórico local); P9.8a ponte REST; P9.8b Python (sidecar/handshake) | P9.2–P9.4/P9.6–P9.7 (Chat/modelo), P9.8b Rust e build Tauri |
+| P10 — Operar/Workspace | **Parcial** | Explorador READ (`list_dir`/`read_file`) na aba Operar | Tarefas, terminal, escrita, aprovações, pausa/cancelamento |
+| P11 — Segurança/autonomia/qualidade | **Parcial** | Hardening + matriz de segurança + evals + auditoria exportável + threat model | Prompt injection, recuperação, recursos, parada de emergência |
 | P12 — Sincronização Android | **Não iniciada** | — | Pareamento, canal seguro, sync |
-| P13 — Empacotamento/distribuição | **Não iniciada** | — | Build reproduzível, instalador, atualização, desinstalação |
+| P13 — Empacotamento/distribuição | **Parcial** | Ícones, `bundle.active`, script de build e checklist prontos | Build/instalador/atualização/desinstalação **não validados** |
 
 ## 2. Transversais já entregues
 
@@ -57,24 +57,31 @@ A fila operacional está separada por dependência do usuário:
 - **Ponte UI ↔ núcleo (P9.8a)** em `apps/desktop/bridge.py`, loopback com token
   obrigatório, CORS allowlist, corpo limitado e execução sempre via
   `DesktopApplication.run_tool`. Validada com Vite + navegador real.
+- **Sidecar/handshake (P9.8b Python)** com token por sessão e handshake JSON.
+- **Sessões/histórico local (P9.5 parcial)** em JSONL, rotas `/sessions` e UI.
+- **Ferramentas READ extras** `list_dir`/`search_text` sem alterar contratos
+  compartilhados.
+- **Diagnóstico/qualidade:** auditoria exportável, evals de política, matriz de
+  segurança, ADRs, threat model e relatório P1.
+- **Preparação do P13:** ícones, bundle, script de build e checklist.
 
 ## 3. Próximas missões recomendadas
 
 A ordem abaixo respeita dependências técnicas e evita expor operações de risco
 antes de existir aprovação, auditoria e isolamento mínimos.
 
-1. **P0.2/P0.3 — instalar e validar a toolchain Tauri**
+1. **P0.2/P0.3 — instalar e validar a toolchain Tauri (COM-PC-01/02)**
    - Instalar Rust/cargo e o MSVC Build Tools (exige admin/UAC no PC).
-   - `npm install` e `npm run build` já foram validados; falta
-     `npm run tauri dev` e `npm run tauri build`.
+   - `npm install`, `npm run build` e a preparação do bundle já foram feitos;
+     falta `npm run tauri dev` e `npm run tauri build`.
    - Sem essa missão, o `mauxSI.exe` não pode ser gerado.
 
-2. **P9.8b — produção da ponte (sidecar + token por sessão)**
-   - P9.8a já entrega a ponte REST em loopback com token, CORS, limite de corpo
-     e execução via `DesktopApplication.run_tool`, validada no navegador real;
-     `apps/desktop/dev.ps1` sobe tudo com um comando e valida via `-SelfTest`.
-   - Falta o shell Tauri iniciar a ponte como sidecar, gerar o token por sessão e
-     injetá-lo na UI; depois CSP/hardening de produção (P11/P13).
+2. **P9.8b — ligar o sidecar no shell Tauri**
+   - A parte Python já existe (`apps/desktop/sidecar.py`) com token por sessão e
+     handshake JSON; a ponte, sessões e UI estão validadas no navegador.
+   - Falta o Rust consumir o handshake, iniciar/encerrar o sidecar e injetar o
+     token na UI; depois CSP/hardening de produção (P11/P13).
+   - Depende da COM-PC-01 (toolchain).
 
 3. **P9.2–P9.7 — Chat funcional**
    - Inicialização/encerramento controlados, interface principal, Chat,
