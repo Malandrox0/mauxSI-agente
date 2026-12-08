@@ -4,8 +4,8 @@
 **Arquivos:** `runtimes/android/file_tools.py`, `runtimes/android/command_tool.py`,
 `runtimes/android/runtime_tools.py`
 **Testes:** 22 (arquivos) + 17 (terminal) em `tests/cell/`
-**Status:** C2 completa no PC. O smoke de arquivos já passou no Termux; falta
-rodar o smoke atualizado (com `run_command`) no aparelho.
+**Status:** C2 completa no PC e **validada no Termux em 08/12/2026** (39 testes +
+ensaio real, incluindo `run_command`).
 **Escopo:** só `runtimes/android`, `tests/cell` e `docs/cell`. Nenhuma alteração
 em `packages/*` — o contrato e o Policy Engine continuam os da equipe PC.
 
@@ -197,9 +197,10 @@ para a lixeira, `undo` restaurando, caminho de outro app negado, `delete` da
 própria HOME recusado, `run_command` executando e `cwd="/"` recusado. Termina
 com `SMOKE C2: OK`.
 
-**Resultado de 08/12/2026 (aparelho do usuário):** a versão do smoke só com
-arquivos passou — 22 testes OK e todos os checks reais OK, incluindo
-`protegido /data/data/com.outro.app: True` e a recusa de apagar a HOME.
+**Resultado de 08/12/2026 (aparelho do usuário):** 22 testes de arquivo + 17 de
+terminal OK no Termux; ensaio real OK em tudo, incluindo
+`protegido /data/data/com.outro.app: True`, a recusa de apagar a HOME,
+`run_command executa` e `run_command recusa cwd /`.
 
 ## 8. Depois da C2
 

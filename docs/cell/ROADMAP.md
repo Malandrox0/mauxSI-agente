@@ -50,7 +50,7 @@ Verificar na Fase C0 (não presumir): se o OpenCode instala e roda no Termux do 
 - C2.2 Ferramenta `run_command` (shell do Termux) com timeout, limite de saída e diretório de trabalho restrito. **Feito (08/12/2026):** `runtimes/android/command_tool.py`, 17 testes em `tests/cell/test_command_tool.py`; risco EXECUTE, ambiente sem tokens, `runtime_tools.py` junta arquivos + terminal.
 - C2.3 **Checkpoint/desfazer:** antes de escrever/apagar, guardar cópia para reverter (lixeira do agente). **Feito:** lixeira em `~/.mauxsi/trash`, ferramentas `undo` e `trash_list`.
 - C2.4 Cada ferramenta declara risco (READ/WRITE/EXECUTE/DESTRUCTIVE) e passa pelo Policy Engine. **Feito:** leitura READ, escrita WRITE, execução EXECUTE, `delete`/`undo` DESTRUCTIVE; guarda própria cobre `src`/`dst` e `cwd`.
-**Aceitação:** testes unitários por ferramenta; apagar sem aprovação é negado no nível Assistido; desfazer restaura o arquivo. **C2 completa nos testes de PC (52 no total) e smoke de arquivos validado no aparelho; falta rodar o smoke atualizado com `run_command`.** Detalhes: `docs/cell/FERRAMENTAS.md`.
+**Aceitação:** testes unitários por ferramenta; apagar sem aprovação é negado no nível Assistido; desfazer restaura o arquivo. **C2 concluída e validada no aparelho em 08/12/2026 (39 testes + ensaio real no Termux; 52 verdes no PC).** Detalhes: `docs/cell/FERRAMENTAS.md`.
 
 ### FASE C3 — Modelos locais no celular (GGUF)
 - C3.1 Compilar llama.cpp no Termux (ou usar binário compatível); registrar versão e flags.
