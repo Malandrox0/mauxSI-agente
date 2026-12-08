@@ -128,8 +128,7 @@ O que não depende de código nativo/interno já pode ser preparado no repositó
 (UI, modelos de dados, validação, temas, textos). O que depende de build/teste
 no aparelho fica marcado para quando o CodeAssist voltar.
 
-## 7. Ícone e imagens
-
+## 7. Modelos GGUF (C3 no app)
 - Botão **Importar GGUF** com seletor de arquivo; **sem bloqueio por RAM**.
 - O app lê o cabeçalho GGUF (nome, arquitetura, quantização, contexto, tensores,
   parâmetros quando existirem).
@@ -147,7 +146,7 @@ no aparelho fica marcado para quando o CodeAssist voltar.
 - Limites honestos: download em segundo plano é do sistema; a execução local
   ainda não está nesta versão. Espaço em disco é checado antes.
 
-## 6. Operar (C2 no app)
+## 8. Operar (C2 no app)
 
 - Formulário de caminho + ações: listar, ler, buscar, apagar (com confirmação).
 - Executar comando no Termux com confirmação e aviso de risco.
@@ -155,7 +154,7 @@ no aparelho fica marcado para quando o CodeAssist voltar.
 - Toda ação passa por `POST /tool`; o servidor aplica o Policy Engine e só
   aprova quando o app envia `approve: true` depois da confirmação.
 
-## 7. Ícone e imagens
+## 9. Ícone e imagens
 
 - Ícone adaptativo: fundo em degradê A→B, marca geométrica simples (M/onda) em
   vetor; sem bitmap pesado.
@@ -165,20 +164,38 @@ no aparelho fica marcado para quando o CodeAssist voltar.
   formado e sem dependências externas.
 - Nada de SVG bruto no APK: converter para vetor Android (paths).
 
-## 8. Ordem de execução
+## 10. Ordem de execução
 
-1. **PC, agora:** GGUF + perfil do aparelho + catálogo em Python, com testes.
+1. **PC, agora:** GGUF + perfil do aparelho + catálogo em Python, com testes. **Feito.**
 2. **PC, agora:** servidor `/tool` (feito) e testes.
 3. **Código Android no repositório:** base visual (tema, fundo animado, ícones),
-   Operar, modelos, voz, provedores (UI + armazenamento cifrado).
-4. **Quando o CodeAssist voltar:** compilar, corrigir diagnósticos, gerar APK,
-   testar no aparelho e publicar.
+   Operar, modelos, voz, provedores (UI + armazenamento cifrado). **Feito (app 1.5).**
+4. **Build no PC sem Gradle:** compilar Kotlin, gerar recursos com aapt2, DEX com
+   d8, assinar com apksigner. **Feito.** Falta instalar/testar no aparelho e publicar.
 5. **Depois:** execução local (llama.cpp), STT/TTS locais, MCP completo.
 
-## 9. O que NÃO fazer
+## 11. O que NÃO fazer
 
 - Não colocar chave, token ou keystore no repositório/APK.
 - Não liberar HTTP externo; só HTTPS.
 - Não executar tema/conector/modelo como código.
 - Não bloquear importação por RAM; avisar, não impedir.
 - Não prometer execução de GGUF antes de o llama.cpp estar integrado.
+
+## 12. Estado da implementação (app 1.5, 08/12/2026)
+
+| Área | Estado |
+|---|---|
+| Base visual | 5 abas, fundo aurora animado, logo pulsante, onda de voz, transições |
+| Temas | Aurora, Noite azul, Papel suave, Alto contraste + importar/colar/remover JSON |
+| Início | núcleo local (`/health`, `/tools`), perfil do aparelho, recomendação, atualização |
+| Chat | histórico em memória, envio ao `/echo`, ditado por voz, TTS, parar voz |
+| Operar | listar, ler, buscar, apagar com lixeira, nova pasta, desfazer, `run_command` com aprovação, histórico, PARAR TUDO |
+| Modelos | diagnóstico real, catálogo Q4_K_M, veredito honesto, download via `DownloadManager`, importar/analisar GGUF |
+| Mais | provedores (chave cifrada, teste), conectores (auth, teste), habilidades/plugins (prévia, ativar/remover), voz, segurança |
+| Segurança | HTTP só local, externo só HTTPS, parada de emergência, log de ações, chave fora de log |
+| Build | Kotlin 1.9.24 + SDK 36 no PC; APK `versionCode` 6 / 1.5 assinado |
+
+**Pendente para a próxima missão:** instalar no aparelho e corrigir o que aparecer;
+serviço em primeiro plano; execução local (llama.cpp); STT/TTS locais; MCP completo;
+nível de autonomia/regras na UI; publicar 1.5 e validar o ciclo de atualização.

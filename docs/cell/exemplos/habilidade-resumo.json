@@ -1,0 +1,9 @@
+{
+  "type": "skill",
+  "name": "Resumo de arquivos",
+  "version": "1.0",
+  "author": "comunidade",
+  "description": "Le um arquivo de texto e prepara um resumo curto.",
+  "instructions": "Use list_dir para localizar o arquivo e read_file para ler antes de resumir. Nunca apague nada.",
+  "tools": ["list_dir", "read_file"]
+}

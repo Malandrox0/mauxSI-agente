@@ -54,8 +54,8 @@ Verificar na Fase C0 (não presumir): se o OpenCode instala e roda no Termux do 
 
 ### FASE C3 — Modelos locais no celular (GGUF)
 - C3.1 Compilar llama.cpp no Termux (ou usar binário compatível); registrar versão e flags.
-- C3.2 Importar modelo GGUF de uma pasta; ler metadados (nome, quantização, contexto).
-- C3.3 Verificador de hardware: sugere modelos que cabem na RAM (ex.: classes 1B–4B quantizados); avisa quando não cabe.
+- C3.2 Importar modelo GGUF de uma pasta; ler metadados (nome, quantização, contexto). **Feito no app e no PC (08/12/2026):** `runtimes/android/gguf.py` (cabeçalho v2/v3, metadados escalares, para no tokenizer, 16 testes) e `GgufInfo.kt` (mesma leitura no APK) com importação por SAF; a importação **nunca** é bloqueada por RAM.
+- C3.3 Verificador de hardware: sugere modelos que cabem na RAM (ex.: classes 1B–4B quantizados); avisa quando não cabe. **Feito (08/12/2026):** `runtimes/android/model_catalog.py` + `ModelCatalog.kt` usam RAM total/livre, armazenamento, ABI, núcleos e SDK reais; veredito `fits`/`tight`/`no_ram`/`no_storage`; 15 testes Python. Catálogo Q4_K_M com tamanhos reais do Hugging Face e download via `DownloadManager` para `Download/mauxsi/models`.
 - C3.4 Carregar/descarregar, geração com streaming, parâmetros (temperatura, contexto, threads).
 - C3.5 **Benchmark no aparelho:** tokens/s, RAM usada, temperatura/bateria. Salvar em `docs/cell/BENCHMARKS.md`.
 - C3.6 Modo offline completo: conversa funcionando sem internet.
@@ -71,33 +71,33 @@ Modelos locais pequenos erram formato. Esta fase é o que separa "chat" de "agen
 
 ### FASE C5 — APIs externas e Model Router (versão Android)
 - C5.1 Adaptadores de provedores (OpenAI-compatível primeiro, depois outros) usando o mesmo contrato do PC.
-- C5.2 Chaves guardadas com segurança (no Termux: arquivo com permissão restrita; no app: Android Keystore). Nunca em texto aberto no Git.
+- C5.2 Chaves guardadas com segurança (no Termux: arquivo com permissão restrita; no app: Android Keystore). Nunca em texto aberto no Git. **Feito no app (08/12/2026):** `SecureStore.kt` + `KeystoreCipher.kt` (AES-GCM, Keystore API 23+; fallback privado em API 21/22), chave nunca logada, UI mostra só os últimos 4 caracteres. Falta o lado Termux.
 - C5.3 Router: local vs. nuvem por tarefa, privacidade, bateria, conectividade; fallback automático.
 - C5.4 Contagem de tokens e custo estimado, com orçamento máximo por sessão.
 **Aceitação:** mesma tarefa roda local e via API; queda de internet aciona o modelo local.
 
 ### FASE C6 — Servidor local do runtime e MCP
-- C6.1 Servidor HTTP/WebSocket local (somente 127.0.0.1 por padrão) que expõe o núcleo e o fluxo de eventos.
-- C6.2 MCP Client: conectar servidores MCP, descobrir e chamar ferramentas com permissão.
+- C6.1 Servidor HTTP/WebSocket local (somente 127.0.0.1 por padrão) que expõe o núcleo e o fluxo de eventos. **Feito no mínimo (08/12/2026):** `server_min.py` expõe `GET /health`, `GET /tools` e `POST /tool` com Policy Engine e aprovação explícita; app consome os três.
+- C6.2 MCP Client: conectar servidores MCP, descobrir e chamar ferramentas com permissão. **Parcial (08/12/2026):** área de conectores no app (nome, URL, auth, teste de conexão) e manifesto de plugin; o protocolo MCP completo (descoberta/chamada) ainda não.
 - C6.3 MCP Server: expor as ferramentas do celular, com autenticação e auditoria.
 **Aceitação:** um cliente MCP externo lista e chama `read_file` no celular; chamada negada fica registrada.
 
 ### FASE C7 — Estágio B: App Kotlin (casca)
-- C7.1 Projeto Android (Kotlin + Jetpack Compose), serviço em primeiro plano com notificação, que inicia/para o núcleo.
-- C7.2 Tela **Chat**: conversas, histórico, seleção de modelo, anexos.
-- C7.3 Tela **Operar**: painel de tarefas, execução em tempo real, explorador de arquivos, histórico de ações, botões de aprovar/negar/cancelar/retomar.
+- C7.1 Projeto Android (Kotlin + Jetpack Compose), serviço em primeiro plano com notificação, que inicia/para o núcleo. **Parcial (08/12/2026):** projeto Kotlin sem AppCompat/Compose (Activity + XML/vetores + painéis programáticos), 5 abas, atualização in-app; serviço em primeiro plano que inicia/para o núcleo ainda não.
+- C7.2 Tela **Chat**: conversas, histórico, seleção de modelo, anexos. **Parcial (08/12/2026):** chat com histórico em memória, TTS/STT, onda de voz; seleção de modelo e anexos ainda não.
+- C7.3 Tela **Operar**: painel de tarefas, execução em tempo real, explorador de arquivos, histórico de ações, botões de aprovar/negar/cancelar/retomar. **Parcial (08/12/2026):** listar/ler/buscar/apagar/nova pasta/desfazer/`run_command` com diálogo de aprovação, histórico local e parada de emergência; explorador visual e cancelar/retomar por tarefa ainda não.
 - C7.4 Continuidade configurável: sessões compartilhadas ou separadas, importar conversa para Operar, enviar relatório para o Chat (contrato `Session`).
-- C7.5 Telas de Configurações: provedores, modelos, nível de autonomia, regras.
+- C7.5 Telas de Configurações: provedores, modelos, nível de autonomia, regras. **Parcial (08/12/2026):** aba **Mais** com temas (4 embutidos + JSON da comunidade), provedores de IA (chave cifrada), conectores, habilidades/plugins, voz e segurança; nível de autonomia e regras ainda não.
 **Aceitação:** APK instalável; fluxo Chat → Operar → relatório de volta ao Chat funciona no aparelho.
 
 ### FASE C8 — Estágio C: poderes do sistema
 Ordem do mais seguro ao mais arriscado; cada item só liga com permissão explícita.
-- C8.1 Storage Access Framework / MediaStore (arquivos fora do Termux, com consentimento).
+- C8.1 Storage Access Framework / MediaStore (arquivos fora do Termux, com consentimento). **Parcial (08/12/2026):** SAF para importar GGUF, tema e manifesto de habilidade/plugin, com permissão persistente e leitura limitada; MediaStore ainda não.
 - C8.2 Serviço de Acessibilidade: ler a árvore da tela, tocar, rolar, digitar. Aviso claro ao usuário.
 - C8.3 Captura de tela e leitura visual (modelo com visão ou OCR).
 - C8.4 Shizuku: comandos de nível ADB (listar/gerenciar apps, configurações) com permissão do usuário.
 - C8.5 Root (opcional): somente se existir e estiver autorizado; política separada e mais restritiva.
-- C8.6 Voz: entrada (STT) e saída (TTS), local quando possível.
+- C8.6 Voz: entrada (STT) e saída (TTS), local quando possível. **Parcial (08/12/2026):** TTS e ditado do próprio Android no app, com botão de parar e onda visual; STT/TTS locais (whisper.cpp/Piper) ainda não.
 **Aceitação:** agente abre um app e executa uma sequência simples por Acessibilidade, com cada passo visível no painel.
 Nota: distribuição via APK/GitHub/F-Droid. Acessibilidade para automação pode ter restrições na Google Play.
 
@@ -184,3 +184,4 @@ C0 → C1 → C2 → C3 → C4 (marco: **agente funcionando offline no celular v
   (API do GitHub, sem token no repo). Roteiro: `docs/cell/UPDATES.md`; armadilhas do ambiente:
   `docs/cell/AMBIENTE_TERMUX.md`. Isso adianta parte da C10.4.
 - **Acesso remoto em desenvolvimento:** o CodeAssist expõe um servidor MCP (porta 8765, Streamable HTTP) usado pelo OpenCode do PC via relay; o MT Manager expõe outro MCP na porta 8787 (LAN `192.168.0.101` em casa; `127.0.0.1` com `adb forward`).
+- **App 1.5 (08/12/2026):** reescrita completa em Kotlin: 5 abas (Início, Chat, Operar, Modelos, Mais), fundo aurora animado, logo pulsante, onda de voz, 4 temas embutidos + temas da comunidade em JSON, perfil do aparelho e recomendações, importação e catálogo GGUF, ferramentas com aprovação, Chat com TTS/STT, provedores com chave cifrada, conectores, habilidades/plugins, voz e segurança. APK `versionCode` 6/1.5 compilado e assinado no PC (SDK 36 + Kotlin 1.9.24, sem Gradle); falta instalar/testar no aparelho e publicar. Formatos: `docs/cell/TEMAS.md` e `docs/cell/EXTENSOES.md`; plano: `docs/cell/PLANO_APP.md`.

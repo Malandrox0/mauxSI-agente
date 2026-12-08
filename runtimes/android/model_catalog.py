@@ -236,6 +236,10 @@ def recommend(profile, catalog=CATALOG):
     if best is not None:
         message = "Recomendado: %s (%s, pede ~%s de RAM)." % (
             best["name"], best["quant"], format_size(best["min_ram_bytes"]))
+        if best["verdict"] == "tight":
+            message += (
+                " A RAM livre agora (%s) e menor que o minimo; feche outros "
+                "apps antes de carregar." % format_size(available))
     else:
         smallest = min(catalog, key=lambda m: m["min_ram_bytes"])
         message = (

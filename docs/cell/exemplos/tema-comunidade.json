@@ -1,0 +1,14 @@
+{
+  "name": "Comunidade - Oceano",
+  "background": "#03111A",
+  "surface": "#0A2030",
+  "text": "#E6F7FF",
+  "muted": "#8FB8CC",
+  "colorA": "#00B4D8",
+  "colorB": "#7B61FF",
+  "danger": "#FF5C7A",
+  "warning": "#FFC24B",
+  "corner": 22,
+  "gradient": 0.85,
+  "speed": 0.9
+}

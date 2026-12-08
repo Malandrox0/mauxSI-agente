@@ -11,7 +11,7 @@
     <string name="status_unknown">Ainda não verificado.</string>
     <string name="chat_hint">Digite uma mensagem</string>
     <string name="chat_send">Enviar</string>
-    <string name="chat_intro">Chat v0: por enquanto o núcleo só devolve um eco da sua mensagem.\n</string>
+    <string name="chat_intro">A conversa passa pelo núcleo local. Escreva, dite ou toque no alto-falante para ouvir a última resposta.</string>
     <string name="operar_title">Operar (em construção)</string>
     <string name="operar_desc">Aqui ficarão tarefas, execução em tempo real, explorador de arquivos e aprovações (Fase C7.3). Por enquanto mostra o histórico de ações do app.</string>
     <string name="err_only_local">Só é permitido conectar em 127.0.0.1 ou localhost.</string>

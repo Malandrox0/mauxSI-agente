@@ -1,0 +1,9 @@
+{
+  "type": "plugin",
+  "name": "Exemplo MCP",
+  "version": "0.1",
+  "author": "comunidade",
+  "description": "Servidor externo de exemplo. O app so cadastra e testa; o protocolo MCP completo entra na fase C6.2.",
+  "endpoint": "https://exemplo.invalid/mcp",
+  "tools": ["read_file", "list_dir"]
+}
