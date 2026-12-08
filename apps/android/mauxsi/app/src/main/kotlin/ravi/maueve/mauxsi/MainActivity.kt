@@ -377,7 +377,7 @@ class MainActivity : Activity() {
         )
         // Evita que o primeiro campo de texto roube o foco e role a tela ao abrir.
         panel.isFocusableInTouchMode = true
-        panel.requestFocus()
+        panel.post { panel.requestFocus() }
 
         if (animate) {
             panel.alpha = 0f
@@ -523,7 +523,13 @@ class MainActivity : Activity() {
         return value.trimEnd('/')
     }
 
-    private fun call(method: String, path: String, body: String?, onResult: (Boolean, String) -> Unit) {
+    private fun call(
+        method: String,
+        path: String,
+        body: String?,
+        readTimeoutMs: Int = 8000,
+        onResult: (Boolean, String) -> Unit
+    ) {
         val base = baseUrl()
         Thread {
             var conn: HttpURLConnection? = null
@@ -537,7 +543,7 @@ class MainActivity : Activity() {
                 connections.add(c)
                 c.requestMethod = method
                 c.connectTimeout = 3000
-                c.readTimeout = 8000
+                c.readTimeout = readTimeoutMs
                 c.setRequestProperty("Accept", "application/json")
                 if (body != null) {
                     c.doOutput = true
@@ -1301,6 +1307,14 @@ class MainActivity : Activity() {
             ),
             8f
         )
+        actions.addFull(
+            ui.buttonRow(
+                ui.ghostButton("Escrever") { toolWrite() },
+                ui.ghostButton("Copiar") { toolCopy() }
+            ),
+            8f
+        )
+        actions.addFull(ui.ghostButton("Mover") { toolMove() }, 8f)
         actions.addFull(ui.divider(), 4f)
         actions.addFull(ui.section("Comando (Termux)"), 2f)
         editCommand = ui.editText("ex.: ls -la", mono = true)
@@ -1338,7 +1352,10 @@ class MainActivity : Activity() {
         column.addView(output)
         renderOperateOutput()
         editPath?.clearFocus()
-        scroll.post { scroll.scrollTo(0, 0) }
+        scroll.postDelayed({
+            editPath?.clearFocus()
+            scroll.scrollTo(0, 0)
+        }, 400)
         return scroll
     }
 
@@ -1378,7 +1395,7 @@ class MainActivity : Activity() {
         }
         payload.put("args", argsJson)
         payload.put("approve", approve)
-        call("POST", "/tool", payload.toString()) { ok, text ->
+        call("POST", "/tool", payload.toString(), 45000) { ok, text ->
             if (!ok) {
                 logAction("HTTP FALHOU: " + text)
                 return@call
@@ -1448,13 +1465,69 @@ class MainActivity : Activity() {
     private fun toolMakeDir() {
         askText("Nova pasta", "Nome ou caminho completo", "") { name ->
             val path = if (name.startsWith("/")) name else operatePath().trimEnd('/') + "/" + name
-            callTool("make_dir", mapOf("path" to path), true, "make_dir " + path)
+            confirm("Nova pasta", path + "\n\nCriar esta pasta?", "Criar") {
+                callTool("make_dir", mapOf("path" to path), true, "make_dir " + path)
+            }
         }
     }
 
     private fun toolUndo() {
         askText("Desfazer exclusao", "id da lixeira", lastUndoId) { entry ->
             callTool("undo", mapOf("entry" to entry), true, "undo " + entry)
+        }
+    }
+
+    private fun toolWrite() {
+        askText("Escrever arquivo", "Caminho completo do arquivo", "") { path ->
+            askMultiline("Conteudo do arquivo", "Texto que sera gravado", "") { content ->
+                confirm(
+                    "Gravar arquivo",
+                    path + "\n\n" + content.length + " caracteres serao gravados. Confirmar?",
+                    "Gravar"
+                ) {
+                    callTool(
+                        "write_file",
+                        mapOf("path" to path, "content" to content),
+                        true,
+                        "write_file " + path
+                    )
+                }
+            }
+        }
+    }
+
+    private fun toolCopy() {
+        askText("Copiar", "Caminho de origem", "") { src ->
+            askText("Copiar", "Caminho de destino", "") { dst ->
+                confirm("Copiar", src + "\npara\n" + dst + "\n\nConfirmar?", "Copiar") {
+                    callTool(
+                        "copy",
+                        mapOf("src" to src, "dst" to dst),
+                        true,
+                        "copy " + src + " -> " + dst
+                    )
+                }
+            }
+        }
+    }
+
+    private fun toolMove() {
+        askText("Mover", "Caminho de origem", "") { src ->
+            askText("Mover", "Caminho de destino", "") { dst ->
+                confirm(
+                    "Mover arquivo",
+                    src + "\npara\n" + dst + "\n\nConfirmar?",
+                    "Mover",
+                    danger = true
+                ) {
+                    callTool(
+                        "move",
+                        mapOf("src" to src, "dst" to dst),
+                        true,
+                        "move " + src + " -> " + dst
+                    )
+                }
+            }
         }
     }
 

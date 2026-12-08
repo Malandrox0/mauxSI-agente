@@ -190,7 +190,7 @@ no aparelho fica marcado para quando o CodeAssist voltar.
 | Temas | Aurora, Noite azul, Papel suave, Alto contraste + importar/colar/remover JSON |
 | Início | núcleo local (`/health`, `/tools`), perfil do aparelho, recomendação, atualização |
 | Chat | histórico em memória, envio ao `/echo`, ditado por voz, TTS, parar voz |
-| Operar | listar, ler, buscar, apagar com lixeira, nova pasta, desfazer, `run_command` com aprovação, histórico, PARAR TUDO |
+| Operar | listar, ler, buscar, apagar com lixeira, nova pasta, desfazer, escrever, copiar, mover, `run_command` com aprovação, histórico, PARAR TUDO |
 | Modelos | diagnóstico real, catálogo Q4_K_M, veredito honesto, download via `DownloadManager`, importar/analisar GGUF |
 | Mais | provedores (chave cifrada, teste), conectores (auth, teste), habilidades/plugins (prévia, ativar/remover), voz, segurança |
 | Segurança | HTTP só local, externo só HTTPS, parada de emergência, log de ações, chave fora de log |

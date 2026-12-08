@@ -6,6 +6,7 @@ import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.os.SystemClock
 import android.text.InputType
 import android.view.Gravity
 import android.view.View
@@ -27,6 +28,22 @@ class MaxHeightScrollView(context: Context) : ScrollView(context) {
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val capped = MeasureSpec.makeMeasureSpec(maxHeight, MeasureSpec.AT_MOST)
         super.onMeasure(widthMeasureSpec, capped)
+    }
+}
+
+/**
+ * ScrollView que segura o topo por um instante ao abrir o painel.
+ * Sem isso, o Android as vezes foca o primeiro EditText e rola a tela
+ * para ele no primeiro layout, escondendo o titulo da aba.
+ */
+class TopPinnedScrollView(context: Context) : ScrollView(context) {
+    private val createdAt = SystemClock.uptimeMillis()
+
+    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+        super.onLayout(changed, l, t, r, b)
+        if (SystemClock.uptimeMillis() - createdAt < 1200 && scrollY != 0) {
+            scrollTo(0, 0)
+        }
     }
 }
 
@@ -301,7 +318,7 @@ class Ui(private val activity: Activity, val theme: ThemeSpec) {
 
     // --- paineis ---------------------------------------------------------
     fun scrollPanel(): Pair<ScrollView, LinearLayout> {
-        val scroll = ScrollView(activity)
+        val scroll = TopPinnedScrollView(activity)
         scroll.isFillViewport = false
         scroll.clipToPadding = false
         scroll.overScrollMode = View.OVER_SCROLL_NEVER
