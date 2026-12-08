@@ -17,6 +17,7 @@
 #                        (padrão: cell/import-apk-v0)
 #   --repo O/R           repositório (padrão: Malandrox0/mauxSI-agente)
 #   --no-manifest        só publica a Release, não mexe no manifesto
+#   --force              publica mesmo se o versionCode for menor que o publicado
 #   --dry-run            mostra o que faria, sem chamar a API
 #   -h, --help           esta ajuda
 #
@@ -40,6 +41,7 @@ CODE=""
 NOTES=""
 DRY_RUN=0
 UPDATE_MANIFEST=1
+FORCE=0
 
 die() { printf 'erro: %s\n' "$*" >&2; exit 1; }
 info() { printf '• %s\n' "$*"; }
@@ -58,6 +60,7 @@ while [ $# -gt 0 ]; do
     --branch)  BRANCH="${2:-}";  shift 2 ;;
     --repo)    REPO="${2:-}";    shift 2 ;;
     --no-manifest) UPDATE_MANIFEST=0; shift ;;
+    --force)   FORCE=1; shift ;;
     --dry-run) DRY_RUN=1; shift ;;
     -h|--help) usage; exit 0 ;;
     -*) die "opção desconhecida: $1 (use --help)" ;;
@@ -89,11 +92,19 @@ toml_value() {
   ' "$MODULE_TOML"
 }
 
+if [ -n "$CODE" ] && [ -n "$VERSION" ]; then
+  VERSION_SOURCE="argumentos (--code/--version)"
+else
+  VERSION_SOURCE="$MODULE_TOML"
+fi
+
 [ -n "$CODE" ]    || CODE="$(toml_value versionCode || true)"
 [ -n "$VERSION" ] || VERSION="$(toml_value versionName || true)"
 [ -n "$CODE" ]    || die "não achei versionCode em $MODULE_TOML (use --code)"
 [ -n "$VERSION" ] || die "não achei versionName em $MODULE_TOML (use --version)"
 [[ "$CODE" =~ ^[0-9]+$ ]] || die "versionCode precisa ser inteiro: $CODE"
+
+info "versão lida de: ${VERSION_SOURCE}"
 
 TAG="v$VERSION"
 ASSET="mauxsi-$VERSION.apk"
@@ -188,6 +199,28 @@ api() {
 }
 
 jget() { python3 -c 'import json,sys; d=json.load(sys.stdin); v=d.get(sys.argv[1], ""); print(v if v is not None else "")' "$1"; }
+
+# -------------------------------------- trava: versão publicada não retrocede
+PUBLISHED_CODE=""
+api GET "/repos/$REPO/contents/$MANIFEST_PATH?ref=$BRANCH"
+if [ "$HTTP_CODE" = "200" ]; then
+  PUBLISHED_CODE="$(python3 -c '
+import base64, json, sys
+d = json.load(sys.stdin)
+try:
+    print(json.loads(base64.b64decode(d["content"])).get("versionCode", 0))
+except Exception:
+    print(0)
+' < "$TMP_BODY")"
+fi
+if [ -n "$PUBLISHED_CODE" ] && [ "$PUBLISHED_CODE" != "0" ]; then
+  info "manifesto publicado: versionCode $PUBLISHED_CODE"
+  if [ "$CODE" -lt "$PUBLISHED_CODE" ] && [ "$FORCE" -ne 1 ]; then
+    die "versionCode $CODE é MENOR que o publicado ($PUBLISHED_CODE).
+     Provável clone desatualizado: $MODULE_TOML está velho.
+     Ajuste a versão ou use --force se for intencional."
+  fi
+fi
 
 # ------------------------------------------------------------ achar a release
 api GET "/repos/$REPO/releases/tags/$TAG"
