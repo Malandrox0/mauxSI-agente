@@ -264,6 +264,8 @@ class MainActivity : Activity() {
                 val apkUrl = manifest.optString("apk_url", "")
                 val pageUrl = manifest.optString("page_url", "")
                 val current = versionCode()
+                val stamp = timeFormat.format(Date())
+                val published = getString(R.string.update_published, remoteName, remoteCode, stamp)
                 if (remoteCode > current) {
                     updateApkUrl = apkUrl
                     updatePageUrl = pageUrl
@@ -271,7 +273,8 @@ class MainActivity : Activity() {
                     pendingApk = null
                     txtUpdate.text = getString(R.string.update_available, remoteName) +
                         (if (notes.isNotEmpty()) "\n" + notes else "") +
-                        (if (apkUrl.isEmpty()) "\n" + getString(R.string.update_no_apk) else "")
+                        (if (apkUrl.isEmpty()) "\n" + getString(R.string.update_no_apk) else "") +
+                        "\n" + published
                     btnUpdate.text = if (apkUrl.isNotEmpty()) {
                         getString(R.string.update_download)
                     } else {
@@ -286,7 +289,8 @@ class MainActivity : Activity() {
                     updateSha256 = ""
                     pendingApk = null
                     btnUpdate.visibility = View.GONE
-                    txtUpdate.text = if (manual) getString(R.string.update_current, remoteName) else ""
+                    txtUpdate.text = (if (manual) getString(R.string.update_current, remoteName) + "\n" else "") +
+                        published
                     logAction("atualização: já está na mais nova (" + current + ")")
                 }
             } catch (e: Exception) {
