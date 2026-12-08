@@ -123,6 +123,14 @@ bash runtimes/android/publish_release.sh ~/storage/downloads/mauxsi-1.2.apk \
 
 Se o token estiver com permissão de leitura para outros apps, o script avisa.
 
+**Depois de publicar**, o manifesto já foi comitado direto no GitHub. Para o
+repositório local não ficar com diferença pendente:
+
+```bash
+git checkout -- updates/latest.json && git pull --ff-only
+```
+
+
 ### Teste sem publicar versão nova
 
 Dá para provar o fluxo inteiro com um único APK:
