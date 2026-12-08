@@ -195,6 +195,7 @@ no aparelho fica marcado para quando o CodeAssist voltar.
 | Mais | provedores (chave cifrada, teste), conectores (auth, teste), habilidades/plugins (prévia, ativar/remover), voz, segurança |
 | Segurança | HTTP só local, externo só HTTPS, parada de emergência, log de ações, chave fora de log |
 | Build | Kotlin 1.9.24 + SDK 36 no PC; APK `versionCode` 6 / 1.5 assinado |
+| Validação | Emulador Android 11: 5 abas sem crash; `/health`, `/tools` (11) e `/tool list_dir` OK |
 
 **Pendente para a próxima missão:** instalar no aparelho e corrigir o que aparecer;
 serviço em primeiro plano; execução local (llama.cpp); STT/TTS locais; MCP completo;

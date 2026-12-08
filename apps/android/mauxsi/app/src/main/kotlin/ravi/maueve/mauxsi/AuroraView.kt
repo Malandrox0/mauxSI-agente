@@ -80,7 +80,7 @@ class AuroraView(context: Context) : View(context) {
     private fun rebuild() {
         if (width <= 0 || height <= 0) return
         val radius = max(width, height).toFloat() * 1.05f
-        val baseAlpha = (if (theme.isLight()) 92f else 148f) * theme.gradient
+        val baseAlpha = (if (theme.isLight()) 82f else 124f) * theme.gradient
         val alpha = (baseAlpha.toInt().coerceIn(0, 255)) shl 24
         val a = (theme.colorA and 0x00FFFFFF) or alpha
         val b = (theme.colorB and 0x00FFFFFF) or alpha

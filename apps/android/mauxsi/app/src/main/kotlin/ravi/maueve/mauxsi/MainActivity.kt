@@ -375,6 +375,9 @@ class MainActivity : Activity() {
                 ViewGroup.LayoutParams.MATCH_PARENT
             )
         )
+        // Evita que o primeiro campo de texto roube o foco e role a tela ao abrir.
+        panel.isFocusableInTouchMode = true
+        panel.requestFocus()
 
         if (animate) {
             panel.alpha = 0f
