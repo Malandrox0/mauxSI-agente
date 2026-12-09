@@ -29,6 +29,7 @@ data class ThemeSpec(
     val speed: Float,
     val builtIn: Boolean
 ) {
+
     fun isLight(): Boolean {
         val r = Color.red(background)
         val g = Color.green(background)
@@ -100,6 +101,9 @@ data class ThemeSpec(
             )
         }
 
+        // Tema padrao do app, no estilo da esfera de nanotecnologia:
+        // verde com azul se fundindo. Antes era violeta + verde-agua,
+        // que nao era o que o Mauricio pediu. Ajuste Coiso, 09/12/2026.
         val NANO = ThemeSpec(
             id = "nano",
             name = "Nano",
@@ -107,8 +111,8 @@ data class ThemeSpec(
             surface = Color.parseColor("#0A1024"),
             text = Color.parseColor("#EEF3FF"),
             muted = Color.parseColor("#8D9BC2"),
-            colorA = Color.parseColor("#7C5CFF"),
-            colorB = Color.parseColor("#20F2D2"),
+            colorA = Color.parseColor("#00E676"),
+            colorB = Color.parseColor("#2196FF"),
             danger = Color.parseColor("#FF4D6D"),
             warning = Color.parseColor("#FFC24B"),
             corner = 22f,
