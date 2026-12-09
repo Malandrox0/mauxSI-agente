@@ -1,8 +1,8 @@
 {
-  "versionCode": 8,
-  "versionName": "1.7",
-  "notes": "Workspace do agente: 6 abas, modos, envio durante a tarefa, terminal e compactacao de contexto.",
-  "apk_url": "https://github.com/Malandrox0/mauxSI-agente/releases/download/v1.7/mauxsi-1.7.apk",
-  "apk_sha256": "be2725d85b572ffdabdb3fa995ba6ed0d5fb7b344f52fe34187558879dedc7a8",
+  "versionCode": 9,
+  "versionName": "1.8",
+  "notes": "Liga o nucleo com um toque: botao no Inicio, RUN_COMMAND do Termux, erro exato e status online pelo /health.",
+  "apk_url": "https://github.com/Malandrox0/mauxSI-agente/releases/download/v1.8/mauxsi-1.8.apk",
+  "apk_sha256": "e3093145f75e474cc682397d7c2e5e001c723b5ba93e32b98c9a888c34c6ac51",
   "page_url": "https://github.com/Malandrox0/mauxSI-agente/releases"
 }

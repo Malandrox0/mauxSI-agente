@@ -8,9 +8,14 @@
     <!-- Voz: reconhecimento/ditado. O microfone so e usado quando o usuario pede. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
     <uses-feature android:name="android.hardware.microphone" android:required="false"/>
+    <!-- Ligar o nucleo no Termux com um toque. O usuario concede em
+         App Info > Permissoes > Permissoes adicionais. Sem isso, o app explica
+         o que fazer e nao tenta executar nada. -->
+    <uses-permission android:name="com.termux.permission.RUN_COMMAND"/>
 
-    <!-- Visibilidade de apps no Android 11+ (reconhecedor de voz, TTS e links). -->
+    <!-- Visibilidade de apps no Android 11+ (reconhecedor de voz, TTS, links e Termux). -->
     <queries>
+        <package android:name="com.termux"/>
         <intent>
             <action android:name="android.speech.RecognitionService"/>
         </intent>
@@ -41,6 +46,11 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <!-- Recebe o resultado do comando que liga o nucleo (PendingIntent do Termux).
+             Nao e exportado: so o proprio app entrega o resultado. -->
+        <service
+            android:name=".CoreResultService"
+            android:exported="false"/>
         <!-- So entrega o APK baixado por ele mesmo; nao exposto a outros apps. -->
         <provider
             android:name=".ApkProvider"

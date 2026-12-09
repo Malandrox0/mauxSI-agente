@@ -91,6 +91,24 @@ com status. Nada aqui substitui o `ROADMAP.md`; complementa as fases C4–C10.
 - **Criterio de aceite:** tarefa longa continua de onde parou mesmo depois de varias
   compactacoes, e o usuario ve um aviso curto "contexto compactado".
 
+### 2.9 Núcleo local com um toque (missão `cell/nucleo-um-toque`) ⭐
+- Com o núcleo **offline** em `127.0.0.1:8765`, o Início mostra o botão
+  **“Iniciar núcleo”** com passo a passo curto (Termux + Python, `allow-external-apps`,
+  permissão de execução) e a pasta do `server_min.py` (editável, padrão
+  `~/mauxSI-agente/runtimes/android`).
+- O toque dispara o **RUN_COMMAND Intent** do Termux (`com.termux.RUN_COMMAND`,
+  `RunCommandService`), em background, com `PendingIntent` para receber
+  `stdout`/`stderr`/`exitCode`/`errmsg`. Nada do modelo é executado: é um comando fixo.
+- O app acompanha o `/health` por ~30 s. Quando responde, o status vira **online**
+  (some o botão). Quando falha, mostra o **erro exato** do Termux/shell e o caminho do
+  log (`~/.mauxsi/core.log`), não só “desconectado”.
+- **Permissão nova, avisada:** `com.termux.permission.RUN_COMMAND` (o Android mostra em
+  App Info > Permissões > **Permissões adicionais**). Sem ela, o app explica e não executa.
+- Pré-requisitos do Termux: Python (`pkg install python`) e `allow-external-apps=true`
+  em `~/.termux/termux.properties` (ou Ajustes > Allow external apps).
+- **Critério de aceite:** com o núcleo parado, tocar no botão e ver o `/health` responder
+  e o status virar online, sem abrir o Termux na mão.
+
 ---
 
 ## 3. Status (atualizar sempre)
@@ -107,6 +125,7 @@ com status. Nada aqui substitui o `ROADMAP.md`; complementa as fases C4–C10.
 | Modos (Assistido/Plano/Direto) | **feito (09/12)** |
 | Skills ativas no prompt | **feito (09/12)** |
 | Compactacao de contexto (checkpoint) | **feito (09/12)** |
+| Núcleo com um toque (RUN_COMMAND) | **feito (09/12)** |
 | Cliente MCP real | **planejado (próximo ciclo)** |
 | Fallback de provedor | **planejado** |
 | Sub-agentes / plan checklist | **planejado (C8)** |
@@ -117,8 +136,10 @@ com status. Nada aqui substitui o `ROADMAP.md`; complementa as fases C4–C10.
 - Teste no aparelho é do **usuário**, atualizando **pelo próprio app**.
 - **Não instalar APK no PC/emulador como rotina** (só quando o usuário pedir).
 - Publicação do release (APK + `updates/latest.json`) usa token fine-grained com
-  **Contents: Read and write**, guardado fora do repositório. **Release `v1.7` publicada
-  em 09/12/2026** (`versionCode` 8); o usuário atualiza pelo próprio app.
+  **Contents: Read and write**, guardado fora do repositório. **Releases publicadas:
+  `v1.7` (`versionCode` 8) e `v1.8` (`versionCode` 9, núcleo com um toque, APK
+  784.136 bytes, SHA-256 `e3093145...c6ac51`), em 09/12/2026**; o usuário atualiza
+  pelo próprio app.
 - Atualização de APK no aparelho continua sempre pelo instalador do Android, com confirmação.
 
 ---
