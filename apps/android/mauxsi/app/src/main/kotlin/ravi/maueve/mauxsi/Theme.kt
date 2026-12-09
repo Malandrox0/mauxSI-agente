@@ -100,6 +100,23 @@ data class ThemeSpec(
             )
         }
 
+        val NANO = ThemeSpec(
+            id = "nano",
+            name = "Nano",
+            background = Color.parseColor("#04050E"),
+            surface = Color.parseColor("#0A1024"),
+            text = Color.parseColor("#EEF3FF"),
+            muted = Color.parseColor("#8D9BC2"),
+            colorA = Color.parseColor("#7C5CFF"),
+            colorB = Color.parseColor("#20F2D2"),
+            danger = Color.parseColor("#FF4D6D"),
+            warning = Color.parseColor("#FFC24B"),
+            corner = 22f,
+            gradient = 1f,
+            speed = 1.15f,
+            builtIn = true
+        )
+
         val AURORA = ThemeSpec(
             id = "aurora",
             name = "Aurora",
@@ -168,7 +185,7 @@ data class ThemeSpec(
             builtIn = true
         )
 
-        val BUILT_INS: List<ThemeSpec> = listOf(AURORA, NOITE, PAPEL, CONTRASTE)
+        val BUILT_INS: List<ThemeSpec> = listOf(NANO, AURORA, NOITE, PAPEL, CONTRASTE)
 
         fun slugify(name: String): String {
             val base = name.lowercase(Locale.ROOT)
@@ -215,8 +232,8 @@ class ThemeStore(private val context: Context) {
     fun all(): List<ThemeSpec> = ThemeSpec.BUILT_INS + imported()
 
     fun current(): ThemeSpec {
-        val id = prefs.getString(KEY_THEME, null) ?: return ThemeSpec.AURORA
-        return all().firstOrNull { it.id == id } ?: ThemeSpec.AURORA
+        val id = prefs.getString(KEY_THEME, null) ?: return ThemeSpec.NANO
+        return all().firstOrNull { it.id == id } ?: ThemeSpec.NANO
     }
 
     fun setCurrent(theme: ThemeSpec) {

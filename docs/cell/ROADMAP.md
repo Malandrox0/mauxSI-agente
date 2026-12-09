@@ -196,3 +196,15 @@ C0 → C1 → C2 → C3 → C4 (marco: **agente funcionando offline no celular v
   - **Onboarding** na aba Início (núcleo, provedor, modelo) e **PARAR TUDO** que cancela Chat, agente, aprovação pendente e conexões dos provedores.
   - **Validado no emulador Android 11** com provedor falso: Chat streamou e persistiu após reiniciar; agente listou a pasta real via núcleo; tarefa de exclusão abriu aprovação DESTRUCTIVE, moveu o arquivo para a lixeira e mostrou recibo; recusa devolveu “Recusado pelo usuario” ao modelo; tarefa restaurada após reiniciar. APK 1.6 (`versionCode` 7, 759.404 bytes) assinado com a mesma chave da 1.5 — atualiza por cima sem desinstalar.
   - **Pendente:** instalar no aparelho e publicar. O PC não tem token do GitHub (`gh` ausente, `~/.mauxsi/token` ausente): publicar pelo Termux/aparelho com `runtimes/android/publish_release.sh`.
+- **Workspace do agente (09/12/2026):** decisões e backlog vivo em `docs/cell/AGENTE_WORKSPACE.md`: Operar como Codex/Cowork (sem sub-abas), **Terminal** e **Arquivos** em abas próprias, ícone do Operar sem `>_`, tema padrão **Nano** + orbe de nanotecnologia reativo no Chat, envio de mensagem durante a execução com classificação **ordem nova × sugestão**, modos de trabalho e skills ativas no prompt; cliente MCP real fica para o próximo ciclo. Detalhes operacionais na versão 1.7 abaixo.
+- **App 1.7 — workspace do agente (09/12/2026):**
+  - **Seis abas:** Início · Chat · Operar · Terminal · Arquivos · Mais. **Modelos** saiu da barra e virou cartão dentro de Mais (com “Abrir catálogo”).
+  - **Operar só agente:** sem sub-abas; modos **Assistido / Plano / Direto** no topo, gravados nas preferências e injetados no system prompt.
+  - **Terminal próprio:** shell do núcleo (`run_command`) com log mono, comandos rápidos (`ls`, `pwd`, `df -h`, `whoami`) e aprovação por comando; saída mostra `exit`, stdout, stderr e truncamento.
+  - **Arquivos próprios:** explorador preservado, sem o antigo comando embutido.
+  - **Enviar durante a execução:** o app classifica a mensagem como **sugestão** (fila injetada no próximo passo) ou **ordem nova** (para e recomeça), sempre com confirmação e recomendação; a conversa continua depois que a tarefa termina e “Limpar” reinicia.
+  - **Compactação de contexto:** acima de ~40 mil caracteres o histórico vira resumo local, preservando objetivo, últimas mensagens e pares `tool_call`→resultado; aviso “Contexto compactado”.
+  - **Orbe reativo** no Chat e no Operar, pulsando no streaming, nas ferramentas e no TTS; tema padrão **Nano**.
+  - **Cartões de ferramenta** no estilo Cowork: nome amigável, resumo do que foi feito e detalhes técnicos recolhidos.
+  - **Skills/plugins ativos** entram no prompt como dados de estilo, com instruções e endpoint (HTTPS), sem furar segurança.
+  - **Fluxo de entrega:** a IA modifica e envia ao GitHub; o usuário testa atualizando **pelo app** (sem instalação no PC como rotina). Publicação do release ainda depende de token do GitHub.
