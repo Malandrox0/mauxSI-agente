@@ -116,9 +116,9 @@ com status. Nada aqui substitui o `ROADMAP.md`; complementa as fases C4–C10.
 - A IA **modifica o código, compila para conferir erros e envia para o GitHub**.
 - Teste no aparelho é do **usuário**, atualizando **pelo próprio app**.
 - **Não instalar APK no PC/emulador como rotina** (só quando o usuário pedir).
-- Publicação do release (APK + `updates/latest.json`) precisa de token do GitHub.
-  Sem token no PC, o usuário publica pelo celular (`runtimes/android/publish_release.sh`)
-  ou fornece o token para a publicação.
+- Publicação do release (APK + `updates/latest.json`) usa token fine-grained com
+  **Contents: Read and write**, guardado fora do repositório. **Release `v1.7` publicada
+  em 09/12/2026** (`versionCode` 8); o usuário atualiza pelo próprio app.
 - Atualização de APK no aparelho continua sempre pelo instalador do Android, com confirmação.
 
 ---

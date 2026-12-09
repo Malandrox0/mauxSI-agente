@@ -207,4 +207,4 @@ C0 → C1 → C2 → C3 → C4 (marco: **agente funcionando offline no celular v
   - **Orbe reativo** no Chat e no Operar, pulsando no streaming, nas ferramentas e no TTS; tema padrão **Nano**.
   - **Cartões de ferramenta** no estilo Cowork: nome amigável, resumo do que foi feito e detalhes técnicos recolhidos.
   - **Skills/plugins ativos** entram no prompt como dados de estilo, com instruções e endpoint (HTTPS), sem furar segurança.
-  - **Fluxo de entrega:** a IA modifica e envia ao GitHub; o usuário testa atualizando **pelo app** (sem instalação no PC como rotina). Publicação do release ainda depende de token do GitHub.
+  - **Fluxo de entrega:** a IA modifica e envia ao GitHub; o usuário testa atualizando **pelo app** (sem instalação no PC como rotina). **Publicado em 09/12/2026:** release `v1.7` com `mauxsi-1.7.apk` (775.945 bytes, SHA-256 `be2725d8...dedc7a8`) e `updates/latest.json` em `versionCode` 8.
