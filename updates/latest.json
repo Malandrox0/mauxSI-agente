@@ -1,8 +1,8 @@
 {
-  "versionCode": 9,
-  "versionName": "1.8",
-  "notes": "Liga o nucleo com um toque: botao no Inicio, RUN_COMMAND do Termux, erro exato e status online pelo /health.",
-  "apk_url": "https://github.com/Malandrox0/mauxSI-agente/releases/download/v1.8/mauxsi-1.8.apk",
-  "apk_sha256": "e3093145f75e474cc682397d7c2e5e001c723b5ba93e32b98c9a888c34c6ac51",
+  "versionCode": 10,
+  "versionName": "1.9",
+  "notes": "Orbe Nano mais visivel e cintilante, tema Nano verde+azul e onda de voz no tema Nano. Inclui o nucleo com um toque da 1.8.",
+  "apk_url": "https://github.com/Malandrox0/mauxSI-agente/releases/download/v1.9/mauxsi-1.9.apk",
+  "apk_sha256": "9a0ed6a5243aa69063947c44da7c826add6c7c8892ac998082bd61ab30d24df1",
   "page_url": "https://github.com/Malandrox0/mauxSI-agente/releases"
 }
