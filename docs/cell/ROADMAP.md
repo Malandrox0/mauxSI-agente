@@ -215,3 +215,4 @@ C0 → C1 → C2 → C3 → C4 (marco: **agente funcionando offline no celular v
   - **Permissão nova, avisada:** `com.termux.permission.RUN_COMMAND` (App Info > Permissões > Permissões adicionais). O app tem atalhos para abrir o Termux, os ajustes do Termux e a tela de permissões.
   - **Pré-requisitos:** Termux com Python (`pkg install python`) e `allow-external-apps=true` em `~/.termux/termux.properties`.
   - **Teste:** com o núcleo parado, tocar no botão e conferir o `/health`; com o núcleo rodando, o status fica online. Teste real é do usuário no aparelho.
+  - **Publicado em 09/12/2026:** release `v1.8` com `mauxsi-1.8.apk` (784.136 bytes, SHA-256 `e3093145...c6ac51`) e `updates/latest.json` em `versionCode` 9.

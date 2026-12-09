@@ -136,8 +136,10 @@ com status. Nada aqui substitui o `ROADMAP.md`; complementa as fases C4–C10.
 - Teste no aparelho é do **usuário**, atualizando **pelo próprio app**.
 - **Não instalar APK no PC/emulador como rotina** (só quando o usuário pedir).
 - Publicação do release (APK + `updates/latest.json`) usa token fine-grained com
-  **Contents: Read and write**, guardado fora do repositório. **Release `v1.7` publicada
-  em 09/12/2026** (`versionCode` 8); o usuário atualiza pelo próprio app.
+  **Contents: Read and write**, guardado fora do repositório. **Releases publicadas:
+  `v1.7` (`versionCode` 8) e `v1.8` (`versionCode` 9, núcleo com um toque, APK
+  784.136 bytes, SHA-256 `e3093145...c6ac51`), em 09/12/2026**; o usuário atualiza
+  pelo próprio app.
 - Atualização de APK no aparelho continua sempre pelo instalador do Android, com confirmação.
 
 ---
