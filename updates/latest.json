@@ -1,8 +1,8 @@
 {
-  "versionCode": 5,
-  "versionName": "1.4",
-  "notes": "Mostra a versão publicada, a hora da verificação e corrige o texto de versão.",
-  "apk_url": "https://github.com/Malandrox0/mauxSI-agente/releases/download/v1.4/mauxsi-1.4.apk",
-  "apk_sha256": "6949208c2456203e9d377ac950045479495adac4bf801ec15281265c99be9aa1",
+  "versionCode": 8,
+  "versionName": "1.7",
+  "notes": "Workspace do agente: 6 abas, modos, envio durante a tarefa, terminal e compactacao de contexto.",
+  "apk_url": "https://github.com/Malandrox0/mauxSI-agente/releases/download/v1.7/mauxsi-1.7.apk",
+  "apk_sha256": "be2725d85b572ffdabdb3fa995ba6ed0d5fb7b344f52fe34187558879dedc7a8",
   "page_url": "https://github.com/Malandrox0/mauxSI-agente/releases"
 }
