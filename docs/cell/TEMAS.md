@@ -1,4 +1,4 @@
-# TEMAS DO mauxSI CELL (app 1.7)
+# TEMAS DO mauxSI CELL (app 1.9)
 
 Um tema e um **JSON de dados**, nunca codigo. O app valida, mostra uma previa e
 so entao aplica. Tema invalido e recusado.
@@ -18,7 +18,7 @@ so entao aplica. Tema invalido e recusado.
 
 O tema padrao e o **Nano**, no estilo da esfera de nanotecnologia:
 **verde com azul se fundindo**. Atualizado em 09/12/2026 pelo Coiso
-(branch `coiso/orbe-nano`, PR #2, ainda nao buildado/testado):
+(branch `coiso/orbe-nano`, PR #2) e **publicado na versao 1.9**.
 
 - `colorA`: `#00E676` (verde)
 - `colorB`: `#2196FF` (azul)
