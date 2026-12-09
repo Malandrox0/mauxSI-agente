@@ -105,25 +105,28 @@ python -m apps.desktop.audit --audit <audit> --export --out auditoria.jsonl
 # Evals de política (sem modelo)
 python -m apps.desktop.evals --json
 
-# Build de release (quando Rust/MSVC existirem)
+# Build de release + instalador (Rust/MSVC instalados)
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pc\build-desktop.ps1
+
+# Validação automática do app compilado/instalado
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pc\validate-app.ps1
 ```
 
-## Como rodar (Tauri, quando Rust/MSVC estiverem instalados)
+## Como rodar (Tauri)
 
 ```powershell
-$env:MAUXSI_BRIDGE_URL="http://127.0.0.1:8765"
-$env:MAUXSI_BRIDGE_TOKEN="dev-token-com-16-ou-mais-caracteres"
+# Prepara o Python embutido e abre em modo dev (o shell sobe o sidecar sozinho)
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pc\prepare-sidecar.ps1
 cd apps/desktop/ui
 npm install
 npm run tauri dev
 ```
 
 A UI chama o comando `bridge_config` e obtém URL/token sem embuti-los no bundle.
-Em produção (P9.8b), o shell deve iniciar a ponte como sidecar e gerar o token
-por sessão.
+O shell Rust inicia o sidecar, lê o handshake, entrega o token por sessão e
+encerra/apaga token+handshake ao fechar.
 
-## Estado verificado no Windows real (2026-12-07)
+## Estado verificado no Windows real (2026-12-09)
 
 | Ferramenta | Versão / estado |
 |---|---|
@@ -131,8 +134,9 @@ por sessão.
 | npm | 11.19.0 |
 | Tauri CLI | 2.13.0 (via `npx`) |
 | WebView2 | 158.0.4370.61 |
-| Rust / cargo | **ausente** |
-| Python | 3.14.7 |
+| Rust / cargo | 1.100.1 (MSVC) |
+| MSVC Build Tools | 14.44.35207 + SDK 10.0.26100.0 |
+| Python | 3.14.7 (embutido no app) |
 
 - `npm install` executado com sucesso (18 pacotes; `esbuild` aprovado e
   reconstruído).
@@ -142,12 +146,11 @@ por sessão.
   leitura de arquivo.
 - `apps/desktop/dev.cmd --self-test` validou ponte, `/tools`, `/run` e
   `read_file` de ponta a ponta no Windows real (saída `SELFTEST OK`).
-- Suíte PC: **408/408** (1 skip de symlink sem privilégio no Windows).
+- Suíte PC: **409/409** (1 skip de symlink sem privilégio no Windows).
 - Sidecar, sessões, auditoria/exportação, evals e ferramentas READ têm testes
   próprios em `tests/pc/`.
-- `npm run tauri dev` / build do `.exe` **não** foram validados porque
-  Rust/cargo e MSVC não estão instalados e não há admin para instalar a
-  toolchain.
+- Build release, `mauxSI.exe`, sidecar Python embutido e instalador NSIS gerados;
+  `scripts/pc/validate-app.ps1` passou no release e no app instalado.
 - Os JSONs de configuração foram validados por parser.
 
 ## Segurança

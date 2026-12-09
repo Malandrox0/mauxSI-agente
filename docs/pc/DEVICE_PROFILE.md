@@ -21,7 +21,7 @@ foram medidos na máquina real; nada foi presumido.
 | Núcleos físicos | 4 |
 | Processadores lógicos | 4 |
 | RAM total | 7,9 GB |
-| Disco `C:` | 930,2 GB no total, 284,9 GB livres |
+| Disco `C:` | 930,2 GB no total, ~256 GB livres (após a toolchain) |
 
 ## 2. Ferramentas de desenvolvimento
 
@@ -31,9 +31,9 @@ foram medidos na máquina real; nada foi presumido.
 | Git | 2.56.1.windows.2 | `git --version` |
 | Node.js | 24.21.0 | `node --version` |
 | npm | 11.19.0 | `npm --version` |
-| Rust (`rustc`) | **ausente** | `rustc --version` falhou |
-| Cargo (`cargo`) | **ausente** | `cargo --version` falhou |
-| MSVC Build Tools | **ausente** | `vswhere`/`cl.exe`/`link.exe` não encontrados |
+| Rust (`rustc`) | 1.100.1 (host `x86_64-pc-windows-msvc`) | instalado em 2026-12-09 |
+| Cargo (`cargo`) | 1.100.1 | instalado em 2026-12-09 |
+| MSVC Build Tools | 14.44.35207 + Windows SDK 10.0.26100.0 | `%ProgramFiles(x86)%\Microsoft Visual Studio\2022\BuildTools` |
 | Tauri CLI | 2.13.0 | `npx @tauri-apps/cli --version` |
 | WebView2 Runtime | 158.0.4370.61 | registro `EdgeUpdate\Clients` |
 
@@ -42,8 +42,8 @@ foram medidos na máquina real; nada foi presumido.
 | Missão | Situação | Evidência |
 |---|---|---|
 | P0.1 Versão/arquitetura/CPU/RAM/armazenamento | concluída | seções 1 e 2 |
-| P0.2 Verificar Python/Git/Node/Rust/ferramentas | parcial | Rust/cargo ausentes |
-| P0.3 Verificar Tauri/WebView2 | parcial | WebView2 e Tauri CLI presentes; Rust ausente |
+| P0.2 Verificar Python/Git/Node/Rust/ferramentas | concluída | Rust/cargo/MSVC instalados em 2026-12-09 |
+| P0.3 Verificar Tauri/WebView2 | concluída | WebView2, Tauri CLI, Rust e MSVC presentes |
 | P0.4 Clonar e validar repositório | concluída | worktree e branch ativos |
 | P0.5 Inspecionar contratos e estrutura | concluída | `packages/contracts`, `packages/*`, `runtimes/desktop` |
 | P0.6 Criar `docs/pc/DEVICE_PROFILE.md` | concluída | este arquivo |
@@ -51,14 +51,13 @@ foram medidos na máquina real; nada foi presumido.
 
 ## 4. Bloqueio conhecido
 
-O esqueleto Tauri 2 (P9.1) e a UI já **compilam** com `npm install` e
-`npm run build` (Vite/TypeScript). O que ainda **não** foi validado é o lado
-Rust/Tauri (`npm run tauri dev` e `npm run tauri build`), porque `rustc`/`cargo`
-e o MSVC Build Tools não estão instalados e não há admin nesta sessão para
-aprovar o UAC da instalação.
+~~O lado Rust/Tauri não estava validado porque `rustc`/`cargo` e o MSVC Build
+Tools não estavam instalados.~~ **Resolvido em 2026-12-09 (COM-PC-01/02):** a
+toolchain foi instalada com UAC e o build release, o sidecar embutido e o
+instalador NSIS foram gerados e validados.
 
 O núcleo Python, o composition root (A-02) e a ponte REST local (P9.8a) **foram**
-validados no Windows real, independentemente do Tauri:
+validados no Windows real, com e sem o Tauri:
 
 ```bash
 python -m unittest tests.pc.test_composition_root -v
@@ -92,13 +91,17 @@ npm run dev -- --host 127.0.0.1
 - Fluxo Vite + ponte Python validado no navegador: health, `/tools` e
   `describe_capabilities` com dados reais.
 
-### Interface Tauri (não validada — Rust/MSVC ausentes)
+### Interface Tauri (validada em 2026-12-09)
 
-```bash
-cd apps/desktop/ui
-npm run tauri dev
-npm run tauri build
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pc\build-desktop.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pc\validate-app.ps1
 ```
+
+- `mauxSI.exe` release: 9.224.704 bytes.
+- Instalador NSIS: 11,89 MiB, instalado por usuário em `%LOCALAPPDATA%\mauxSI`.
+- `validate-app.ps1` OK no release e no app instalado (sidecar, token, `/health`,
+  `/info`, `/tools`, limpeza ao fechar).
 
 ## 6. Observações
 

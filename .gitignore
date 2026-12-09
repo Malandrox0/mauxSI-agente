@@ -16,3 +16,5 @@ dist/
 local.properties
 *.apk
 .DS_Store
+apps/desktop/ui/src-tauri/resources/sidecar/
+apps/desktop/ui/src-tauri/target/

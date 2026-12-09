@@ -33,7 +33,7 @@ Roteiro detalhado da UI: [`TESTE_NO_PC.md`](TESTE_NO_PC.md).
 
 ## Trilha A — destravar o `.exe`
 
-### COM-PC-01 🔴 Instalar a toolchain Rust + MSVC
+### ✅ COM-PC-01 Instalar a toolchain Rust + MSVC
 
 **Por que só você:** o instalador do Visual Studio Build Tools pede elevação
 (UAC). Sem admin, o Tauri não compila no Windows.
@@ -61,40 +61,28 @@ instalação e o Windows SDK aparece no Build Tools.
 
 ---
 
-### COM-PC-02 🔴 Validar build Tauri (dev e release)
+### ✅ COM-PC-02 Validar build Tauri (dev e release)
 
 ```powershell
 cd apps\desktop\ui
 npm install
+powershell -NoProfile -ExecutionPolicy Bypass -File ..\..\..\scripts\pc\prepare-sidecar.ps1
 npm run tauri dev
 ```
 
-Em outro terminal, suba o núcleo. Há duas opções:
+O sidecar Python embutido é iniciado pelo Rust automaticamente. Para o build de
+release + instalador:
 
 ```powershell
-cd ..\..\..
-# Opção A (manual, como hoje): ponte com token em arquivo
-apps\desktop\dev.cmd
-
-# Opção B (sidecar, contrato P9.8b já implementado em Python):
-python -m apps.desktop.sidecar --workspace "$env:LOCALAPPDATA\mauxSI\dev\workspace" `
-  --handshake-file "$env:LOCALAPPDATA\mauxSI\dev\handshake.json" --print-handshake
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pc\build-desktop.ps1
 ```
 
-Com a opção B, use `url` e o conteúdo de `token_file` do handshake nas variáveis
-`MAUXSI_BRIDGE_URL`/`MAUXSI_BRIDGE_TOKEN` (o token nunca aparece no argv).
+Na janela do Tauri, clique em **Verificar conexão**, **Listar ferramentas**,
+**Consultar capacidades**, crie uma sessão e use o explorador. Depois:
 
-Na janela do Tauri, clique em **Verificar conexão**, **Listar ferramentas** e
-**Consultar capacidades**. Depois:
-
-```powershell
-npm run tauri build
-```
-
-**Saída esperada:** `apps\desktop\ui\src-tauri\target\release\mauxSI.exe` e, como
-`bundle.active` já está `true`, um instalador em
-`src-tauri\target\release\bundle\`. A validação de instalação limpa continua na
-COM-PC-05.
+**Saída esperada:** `apps\desktop\ui\src-tauri\target\release\mauxSI.exe` e um
+instalador NSIS em `src-tauri\target\release\bundle\nsis\`. A validação de
+instalação limpa continua na COM-PC-05.
 
 **Pronto quando:** a janela abre, os controles de status/sessões/explorador
 funcionam e o `.exe` de release inicia sem erro.
@@ -105,19 +93,19 @@ funcionam e o `.exe` de release inicia sem erro.
 
 ### COM-PC-03 🟡 Aprovar o modo de inicialização do núcleo (P9.8b)
 
-A parte Python já existe (`apps/desktop/sidecar.py`): token por sessão em arquivo,
-handshake JSON e encerramento que apaga token/handshake. Falta o shell Tauri:
+**Decisão tomada nesta fase:** Python **embeddable** oficial dentro dos recursos
+do app (não depende de Python instalado). O shell Tauri inicia e encerra o
+sidecar automaticamente.
 
-- iniciar o Python como **sidecar**;
-- ler a URL e o arquivo de token do handshake;
-- injetar URL/token na UI;
-- encerrar o sidecar ao fechar o app;
-- nunca deixar token em `argv` nem no bundle.
+- `scripts/pc/prepare-sidecar.ps1` baixa o runtime e copia o código.
+- `apps/desktop/ui/src-tauri/src/lib.rs` inicia o sidecar, lê o handshake e
+  entrega URL/token pela command `bridge_config`.
+- `tauri.conf.json` empacota `resources/sidecar/` no instalador.
+- Token por sessão em arquivo; nunca em `argv`; removido ao fechar.
 
-**Decisão sua:** aceitar que o app empacotado dependa de um runtime Python
-embutido (maior) ou de um Python instalado (menor, mas exige pré-requisito).
-
-**Pronto quando:** você escolher e validar que fechar a janela encerra o Python.
+**Sua confirmação:** abrir o app instalado e conferir visualmente; o
+`scripts/pc/validate-app.ps1` já automatiza sidecar, token, diretórios e limpeza
+(executado com sucesso em 2026-12-09).
 
 ---
 
@@ -131,7 +119,7 @@ embutido (maior) ou de um Python instalado (menor, mas exige pré-requisito).
 
 ---
 
-### COM-PC-05 🔴 Gerar e testar o instalador (P13.2/P13.6/P13.7)
+### COM-PC-05 🟡 Gerar e testar o instalador (P13.2/P13.6/P13.7)
 
 Depois da P13 de preparação (feita sem você):
 
@@ -140,13 +128,29 @@ cd apps\desktop\ui
 npm run tauri build
 ```
 
+**Já validado em 2026-12-09 (silencioso, sem clique):**
+
+- instalador gerado: `target\release\bundle\nsis\mauxSI_0.1.0_x64-setup.exe`
+  (11,89 MiB);
+- instalação em `%LOCALAPPDATA%\mauxSI` sem elevação;
+- `mauxSI.exe` instalado + `sidecar\python.exe` presentes;
+- `validate-app.ps1` no app instalado: tudo OK;
+- desinstalação removeu binários e entrada do registro, preservou
+  `%LOCALAPPDATA%\com.mauxsi.desktop`;
+- reinstalação reutilizou os dados.
+
+**Falta você:** abrir pelo menu Iniciar, usar Chat/Operar e confirmar
+visualmente (itens 2 e 4, atualização por cima, ainda não têm versão nova).
+
 **Testar:**
 
 1. instalação limpa em uma pasta padrão;
 2. primeiro início e criação de sessão;
-3. atualização por cima (dados preservados conforme decisão);
-4. desinstalação;
-5. reinstalação.
+3. `powershell -File scripts\pc\validate-app.ps1 -ExePath "C:\caminho\mauxSI.exe"`
+   (sidecar, token, diretórios e limpeza automática);
+4. atualização por cima (dados preservados conforme decisão);
+5. desinstalação;
+6. reinstalação.
 
 **Pronto quando:** instalar, abrir, usar, atualizar e desinstalar sem resíduo
 inesperado — com evidência registrada.
@@ -236,10 +240,10 @@ enquanto.
 
 ### COM-PC-12 🟢 Rodar o roteiro de teste da UI
 
-Seguir [`TESTE_NO_PC.md`](TESTE_NO_PC.md): self-test, status/ferramentas/
-capacidades, sessão com mensagem na aba Chat, explorador e leitura na aba Operar
-(permitida + negada). O Chat ainda **não** responde com modelo. Enviar saída se
-algo divergir.
+Seguir [`TESTE_NO_PC.md`](TESTE_NO_PC.md): status/ferramentas/capacidades, sessão
+com mensagem na aba Chat, explorador e leitura na aba Operar (permitida +
+negada). O app instalado já está em `%LOCALAPPDATA%\mauxSI\mauxSI.exe`. O Chat
+ainda **não** responde com modelo. Enviar saída se algo divergir.
 
 ---
 

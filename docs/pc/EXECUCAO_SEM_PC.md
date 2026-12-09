@@ -133,7 +133,9 @@ O resumo oficial do projeto continua em [`EXECUCAO_PC.md`](EXECUCAO_PC.md).
 
 ## Próximo passo
 
-1. Você: COM-PC-01 (toolchain) e COM-PC-02 (build Tauri).
-2. Eu: assim que a toolchain existir, ligar o sidecar no Rust (SEM-PC-01),
-   validar `npm run tauri dev/build` e corrigir o que aparecer.
+1. ~~Você: COM-PC-01 (toolchain) e COM-PC-02 (build Tauri).~~ **Concluído em
+   2026-12-09.**
+2. ~~Eu: assim que a toolchain existir, ligar o sidecar no Rust (SEM-PC-01),
+   validar `npm run tauri dev/build` e corrigir o que aparecer.~~ **Concluído em
+   2026-12-09** (ver [`EXECUCAO_PC.md`](EXECUCAO_PC.md)).
 3. Depois: COM-PC-06 (modelo) para o Chat real.

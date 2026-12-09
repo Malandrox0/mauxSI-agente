@@ -86,6 +86,20 @@ export const BRIDGE_PENDING =
   "VITE_MAUXSI_BRIDGE_URL/VITE_MAUXSI_BRIDGE_TOKEN (ou use o app Tauri com " +
   "MAUXSI_BRIDGE_URL/MAUXSI_BRIDGE_TOKEN). Nenhuma ferramenta é executada sem ponte.";
 
+let resolveError: string | null = null;
+
+export function getBridgeResolveError(): string | null {
+  return resolveError;
+}
+
+function isTauriRuntime(): boolean {
+  const alvo = window as unknown as {
+    __TAURI_INTERNALS__?: unknown;
+    __TAURI__?: unknown;
+  };
+  return Boolean(alvo.__TAURI_INTERNALS__ || alvo.__TAURI__);
+}
+
 function parseJson(texto: string): unknown {
   if (!texto) {
     return null;
@@ -233,8 +247,12 @@ export async function resolveBridge(): Promise<DesktopCoreBridge | null> {
     if (config?.url && config?.token) {
       return createHttpBridge(config.url, config.token);
     }
-  } catch {
+  } catch (erro) {
     // Fora do Tauri ou comando ainda não configurado.
+    if (isTauriRuntime()) {
+      resolveError =
+        erro instanceof Error ? erro.message : String(erro);
+    }
   }
   return null;
 }

@@ -20,9 +20,12 @@ build e a instalação reais.
 - [ ] `python -m unittest discover -s tests/pc -v` → tudo verde.
 - [ ] `python -m compileall -q packages runtimes apps tests` → sem erro.
 - [ ] `cd apps\desktop\ui && npm run build` → `tsc` + Vite OK.
+- [ ] `powershell -File scripts\pc\prepare-sidecar.ps1` → `SIDECAR PRONTO`.
+- [ ] `apps\desktop\ui\src-tauri\resources\sidecar\python.exe` existe.
 - [ ] Versão em `package.json`, `Cargo.toml` e `tauri.conf.json` coerente.
 - [ ] Ícones em `src-tauri/icons/` (placeholder atual; trocar por arte final).
-- [ ] `bundle.active=true`, `targets="all"`, `icon` configurado.
+- [ ] `bundle.active=true`, `targets=["nsis"]`, `icon` e `resources/sidecar/`
+      configurados.
 
 ## 3. Build
 
@@ -38,16 +41,30 @@ npm run tauri build
 ```
 
 - [ ] `src-tauri\target\release\mauxSI.exe` gerado.
-- [ ] Instalador em `src-tauri\target\release\bundle\`.
+- [ ] Instalador NSIS em `src-tauri\target\release\bundle\nsis\`.
+- [ ] `sidecar\python.exe` e `sidecar\app\` presentes nos recursos do bundle.
 - [ ] Build repetido gera o mesmo conjunto de artefatos (sem lixo manual).
 - [ ] Log de build arquivado em `docs/pc/`.
+
+## 3.1 Sidecar empacotado
+
+- [ ] `powershell -File scripts\pc\validate-app.ps1` → `VALIDACAO OK`.
+- [ ] O app abre **sem** console Python visível.
+- [ ] A UI mostra “Conectado ✓” e lista as quatro ferramentas READ.
+- [ ] Fechar a janela encerra o processo `python.exe` do sidecar.
+- [ ] Os arquivos `runtime\handshake-*.json` e `runtime\token-*.txt` são
+      apagados ao fechar.
+- [ ] `workspace\`, `audit\` e `sessions\` são criados em
+      `%LOCALAPPDATA%\<identifier>`.
+- [ ] Testar em uma máquina sem Python instalado (ou com PATH sem Python).
 
 ## 4. Instalação limpa
 
 - [ ] Instalar em máquina/pasta limpa.
 - [ ] Abrir pelo menu Iniciar.
 - [ ] Verificar janela, título, ícone e versão.
-- [ ] Verificar criação de `%LOCALAPPDATA%\mauxSI`.
+- [ ] Verificar criação de `%LOCALAPPDATA%\com.mauxsi.desktop`
+      (`workspace`, `audit`, `sessions`, `runtime`).
 - [ ] Verificar que o token é por sessão e não fica em `argv`.
 - [ ] Fechar o app e confirmar que o sidecar Python encerrou.
 - [ ] Reabrir e confirmar novo token.

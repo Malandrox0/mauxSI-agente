@@ -36,11 +36,11 @@ A fila operacional está separada por dependência do usuário:
 | P6 — Provedores externos / router | **Não iniciada** | — | Adaptadores, credenciais, fallback, custo |
 | P7 — Agent Core e tarefas | **Parcial** | `AgentCore` com política, auditoria, revalidação; composition root A-02 | Planejador, limites de passos, pausa/cancelamento/retomada, ciclo completo |
 | P8 — MCP e Skills | **Não iniciada** | — | Client/Server MCP e carregador de Skills |
-| P9 — Aplicativo desktop | **Parcial** | P9.1 UI Tauri/TS; P9.5 parcial (sessões/histórico local); P9.8a ponte REST; P9.8b Python (sidecar/handshake) | P9.2–P9.4/P9.6–P9.7 (Chat/modelo), P9.8b Rust e build Tauri |
+| P9 — Aplicativo desktop | **Parcial** | P9.1 UI Tauri/TS; P9.5 parcial (sessões/histórico local); P9.8a ponte REST; P9.8b completo (sidecar Rust + Python embutido + build Tauri) | P9.2–P9.4/P9.6–P9.7 (Chat/modelo) |
 | P10 — Operar/Workspace | **Parcial** | Explorador READ (`list_dir`/`read_file`) na aba Operar | Tarefas, terminal, escrita, aprovações, pausa/cancelamento |
 | P11 — Segurança/autonomia/qualidade | **Parcial** | Hardening + matriz de segurança + evals + auditoria exportável + threat model | Prompt injection, recuperação, recursos, parada de emergência |
 | P12 — Sincronização Android | **Não iniciada** | — | Pareamento, canal seguro, sync |
-| P13 — Empacotamento/distribuição | **Parcial** | Ícones, `bundle.active`, script de build e checklist prontos | Build/instalador/atualização/desinstalação **não validados** |
+| P13 — Empacotamento/distribuição | **Parcial** | Build release, instalador NSIS, sidecar embutido e ciclo instalar/desinstalar/reinstalar validados | Atualização por cima, assinatura, máquina limpa e UAT |
 
 ## 2. Transversais já entregues
 
@@ -58,6 +58,11 @@ A fila operacional está separada por dependência do usuário:
   obrigatório, CORS allowlist, corpo limitado e execução sempre via
   `DesktopApplication.run_tool`. Validada com Vite + navegador real.
 - **Sidecar/handshake (P9.8b Python)** com token por sessão e handshake JSON.
+- **Shell Tauri (P9.8b Rust)** inicia/encerra o sidecar, entrega URL/token por
+  `bridge_config` e apaga token/handshake ao fechar.
+- **Empacotamento (P13 parcial):** Python embeddable 3.14.7 em
+  `resources/sidecar`, binário `mauxSI.exe`, instalador NSIS e script de
+  validação (`validate-app.ps1`).
 - **Sessões/histórico local (P9.5 parcial)** em JSONL, rotas `/sessions` e UI.
 - **Ferramentas READ extras** `list_dir`/`search_text` sem alterar contratos
   compartilhados.
@@ -70,18 +75,13 @@ A fila operacional está separada por dependência do usuário:
 A ordem abaixo respeita dependências técnicas e evita expor operações de risco
 antes de existir aprovação, auditoria e isolamento mínimos.
 
-1. **P0.2/P0.3 — instalar e validar a toolchain Tauri (COM-PC-01/02)**
-   - Instalar Rust/cargo e o MSVC Build Tools (exige admin/UAC no PC).
-   - `npm install`, `npm run build` e a preparação do bundle já foram feitos;
-     falta `npm run tauri dev` e `npm run tauri build`.
-   - Sem essa missão, o `mauxSI.exe` não pode ser gerado.
+1. ~~P0.2/P0.3 — instalar e validar a toolchain Tauri (COM-PC-01/02)~~
+   **Concluído em 2026-12-09:** Rust 1.100.1 + MSVC 14.44, build release,
+   `mauxSI.exe` e instalador NSIS validados.
 
-2. **P9.8b — ligar o sidecar no shell Tauri**
-   - A parte Python já existe (`apps/desktop/sidecar.py`) com token por sessão e
-     handshake JSON; a ponte, sessões e UI estão validadas no navegador.
-   - Falta o Rust consumir o handshake, iniciar/encerrar o sidecar e injetar o
-     token na UI; depois CSP/hardening de produção (P11/P13).
-   - Depende da COM-PC-01 (toolchain).
+2. ~~P9.8b — ligar o sidecar no shell Tauri~~
+   **Concluído em 2026-12-09:** Rust inicia/encerra o Python embutido, lê o
+   handshake e injeta URL/token na UI; `validate-app.ps1` cobre o ciclo.
 
 3. **P9.2–P9.7 — Chat funcional**
    - Inicialização/encerramento controlados, interface principal, Chat,
@@ -104,7 +104,8 @@ antes de existir aprovação, auditoria e isolamento mínimos.
 
 ## 4. Bloqueios e riscos
 
-- **Rust ausente** bloqueia build Tauri e a geração do `.exe`.
+- ~~**Rust ausente** bloqueia build Tauri e a geração do `.exe`.~~
+  **Resolvido em 2026-12-09** (COM-PC-01/02).
 - **Sem sandbox/isolamento de processo**: código Python no mesmo processo não é
   isolado; a auditoria é local e detectável, não inviolável.
 - **Sem composition root de produção para escrita**: a A-02 monta apenas READ;

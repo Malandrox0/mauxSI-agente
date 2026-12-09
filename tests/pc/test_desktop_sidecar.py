@@ -95,6 +95,19 @@ class TestDesktopSidecar(unittest.TestCase):
         self.assertFalse(os.path.exists(self.handshake_file))
         self.assertFalse(handle.is_running)
 
+    def test_sessions_root_customizado(self):
+        sessions_root = os.path.join(self.base, "sessoes")
+        handle = self._start(sessions_root=sessions_root)
+        self.assertEqual(
+            handle.bridge.sessions.root, os.path.abspath(sessions_root)
+        )
+        info = handle.bridge.sessions.create("sidecar")
+        self.assertTrue(os.path.exists(info.path))
+        self.assertEqual(
+            [item.session_id for item in handle.bridge.sessions.list()],
+            [info.session_id],
+        )
+
     def test_token_curto_rejeitado(self):
         with self.assertRaises(ValueError):
             write_token_file(self.token_file, "curto")

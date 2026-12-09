@@ -1,6 +1,6 @@
 # Execução PC — registro vivo
 
-**Última atualização:** 2026-12-07
+**Última atualização:** 2026-12-09
 **Branch atual:** `pc/app-desktop-composition`
 **Base:** `36e1496`
 
@@ -332,6 +332,103 @@ Convenção de entrada:
   não gerado; CI não executado; nenhuma ferramenta WRITE/EXECUTE habilitada.
 - **Detalhes por missão:** [`EXECUCAO_SEM_PC.md`](EXECUCAO_SEM_PC.md).
 - **Próximo:** COM-PC-01/02 (toolchain + build Tauri) e COM-PC-06 (modelo).
+
+---
+
+## 2026-12-09 — COM-PC-01: toolchain Rust + MSVC instalada
+
+- **Objetivo:** destravar o build Tauri no PC real.
+- **Branch:** `pc/app-desktop-composition`.
+- **O que foi feito:**
+  - `scripts/pc/install-toolchain.ps1`: elevação via UAC, `winget` para Rustup e
+    Visual Studio 2022 Build Tools (workload `VCTools` + recomendados), ajuste
+    `stable-msvc` e verificação final.
+  - Log em `%LOCALAPPDATA%\mauxSI\dev\logs\toolchain-install.log`.
+- **Como:** PowerShell 7.6.5, winget 1.29.380, UAC aceito pelo usuário.
+- **Resultados/evidências:**
+  - `rustc 1.100.1` (host `x86_64-pc-windows-msvc`), `cargo 1.100.1`.
+  - MSVC em `C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools`
+    (`14.44.35207`), Windows SDK `10.0.26100.0`.
+  - `vcvars64.bat`, `link.exe` e `kernel32.lib` presentes; compile de teste OK.
+  - Log termina com `TOOLCHAIN OK`.
+- **Limitações:** a instalação baixou vários GB e levou ~48 min; não houve
+  reboot.
+- **Próximo:** COM-PC-02 (build Tauri) e ligação do sidecar no shell.
+
+---
+
+## 2026-12-09 — COM-PC-02: build Tauri, sidecar embutido e instalador
+
+- **Objetivo:** gerar o `mauxSI.exe` real, com o núcleo Python embutido, e
+  validar o instalador NSIS.
+- **Branch:** `pc/app-desktop-composition` (worktree
+  `mauxSI-app-desktop-work`); `main` intocada.
+- **O que foi feito:**
+  - **Python embeddable** (`3.14.7`, x64) em
+    `apps/desktop/ui/src-tauri/resources/sidecar/` via
+    `scripts/pc/prepare-sidecar.ps1` (sem PyInstaller; sidecar usa só stdlib).
+    `python314._pth` reescrito para incluir `app/`.
+  - **Shell Rust** (`src-tauri/src/lib.rs`): inicia o sidecar no `setup`, espera
+    o handshake (20 s), lê o token do arquivo, entrega `{url, token}` por
+    `bridge_config`, cria `workspace`/`audit`/`sessions`/`runtime` em
+    `app_local_data_dir` e encerra o Python + apaga token/handshake em
+    `RunEvent::Exit`. `CREATE_NO_WINDOW` evita console Python.
+  - **`--sessions-root`** no sidecar e teste novo de sessões customizadas.
+  - **Binário renomeado** para `mauxSI.exe` (`mainBinaryName` no
+    `tauri.conf.json`).
+  - **Bundle**: `targets=["nsis"]`, `resources/sidecar/` empacotado.
+  - **Scripts novos**: `prepare-sidecar.ps1`, `validate-app.ps1`,
+    `capture-window.ps1`, `install-toolchain.ps1`; `build-desktop.ps1` carrega
+    `vcvars64.bat` quando `link.exe` não está no PATH e limpa proxy.
+  - **UI**: quando o shell falha, a mensagem do sidecar aparece no status/Chat
+    em vez de “ponte não configurada”.
+  - **Docs**: `SIDECAR_PACKAGING.md`, ADR-008/009, checklist e roteiro
+    atualizados.
+- **Como (ferramentas/comandos):**
+  - `powershell -File scripts\pc\build-desktop.ps1 -SkipInstall -SkipTests`.
+  - `powershell -File scripts\pc\validate-app.ps1` (release e instalação).
+  - Instalador silencioso: `mauxSI_0.1.0_x64-setup.exe /S`; desinstalação:
+    `uninstall.exe /S`.
+  - Rust `1.100.1`, cargo `1.100.1`, MSVC `14.44.35207`, Windows SDK
+    `10.0.26100.0`, Node `24.21.0`, npm `11.19.0`, Python `3.14.7`,
+    WebView2 `158.0.4370.61`, NSIS `3.13`.
+- **Arquivos criados/alterados:**
+  - `apps/desktop/ui/src-tauri/src/lib.rs`
+  - `apps/desktop/ui/src-tauri/tauri.conf.json`
+  - `apps/desktop/ui/src-tauri/Cargo.lock` (novo)
+  - `apps/desktop/sidecar.py`, `tests/pc/test_desktop_sidecar.py`
+  - `apps/desktop/ui/src/lib/bridge.ts`, `apps/desktop/ui/src/main.ts`
+  - `scripts/pc/prepare-sidecar.ps1`, `validate-app.ps1`, `capture-window.ps1`,
+    `install-toolchain.ps1`, `build-desktop.ps1`
+  - `.gitignore`, `docs/pc/SIDECAR_PACKAGING.md`, `docs/pc/ADR_P9.md`,
+    `docs/pc/EXECUCAO_PC.md`, `docs/pc/TESTE_NO_PC.md`,
+    `docs/pc/MISSOES_COM_PC.md`, `docs/pc/RELEASE_CHECKLIST.md`
+- **Resultados/evidências:**
+  - Build release em `2m 07s` (após cache): `target\release\mauxSI.exe`
+    (9.224.704 bytes).
+  - Instalador NSIS: `bundle\nsis\mauxSI_0.1.0_x64-setup.exe`
+    (12.468.983 bytes / 11,89 MiB).
+  - SHA-256:
+    - `mauxSI.exe`: `C6E7B7EB8044FF961DA4884A6548298B76F107BF5A6939E237295827D3D9EA7D`
+    - instalador: `D8F2FB302C0DFE345A60928CDF1830FA539202763074AAD82A94B01E88014E30`
+  - `validate-app.ps1` no release: todos os checks OK (handshake, token, sidecar,
+    `/health`, `/info`, `/tools`, limpeza).
+  - `validate-app.ps1` no app **instalado** em `%LOCALAPPDATA%\mauxSI`:
+    `VALIDACAO OK`.
+  - Instalação silenciosa sem elevação em `%LOCALAPPDATA%\mauxSI`; desinstalação
+    removeu binários e registro e preservou `%LOCALAPPDATA%\com.mauxsi.desktop`;
+    reinstalação reutilizou os dados.
+  - Screenshot da janela: `%TEMP%\mauxsi-ui.png` (1115×737, título `mauxSI`).
+  - Testes: core **8/8**, PC **409/409** (1 skip), `compileall` OK; `npm run
+    build` OK.
+- **Limitações:**
+  - Validação visual/acessibilidade e uso manual do Chat/Operar ficam para você.
+  - Atualização por cima não testada (só existe a 0.1.0).
+  - Instalação em máquina sem Python e UAT pendentes.
+  - Assinatura de código não configurada.
+  - CI Windows não executado em runner.
+- **Próximo:** você abrir o app instalado e testar Chat/Operar; decidir o modelo
+  (COM-PC-06) e a rubrica de assinatura (COM-PC-04).
 
 ---
 

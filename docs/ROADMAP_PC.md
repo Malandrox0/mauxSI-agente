@@ -1109,23 +1109,23 @@ Documentos de apoio:
   [`docs/pc/WINDOWS_RUNTIME_INTEGRATION.md`](pc/WINDOWS_RUNTIME_INTEGRATION.md)
   — descoberta, integração e CLI passiva.
 
-Status resumido em **2026-12-07** (branch `pc/app-desktop-composition`, base
+Status resumido em **2026-12-09** (branch `pc/app-desktop-composition`, base
 `36e1496`):
 
 | Fase | Status |
 |---|---|
-| P0 — ambiente | parcial: perfil feito; **Rust/cargo ausentes**; CI Windows preparado |
+| P0 — ambiente | parcial: perfil feito; **Rust 1.100.1 + MSVC 14.44 + SDK 10.0.26100 instalados**; CI Windows preparado |
 | P1 — contratos | parcial: contratos v0.1 + relatório PC/Cell; propostas sem aprovação |
 | P2 — descoberta | parcial: runtime passivo e 13 capacidades; faltam processos/apps/hardware/tela |
 | P3 — arquivos/terminal | parcial: `read_file`, `list_dir`, `search_text` (READ); escrita/execução e checkpoint ausentes |
 | P4–P6 | não iniciadas (P5 com estudo de viabilidade) |
 | P7 — Agent Core | parcial: `AgentCore` + composition root; falta planejador/pausa/cancelamento |
 | P8 — MCP/Skills | não iniciada |
-| P9 — app desktop | parcial: **P9.1** (Tauri), **P9.5 parcial** (sessões/histórico), **P9.8a** (ponte), **P9.8b Python** (sidecar/handshake); Chat com modelo, P9.2–P9.4/P9.6–P9.7 e P9.8b Rust pendentes |
+| P9 — app desktop | parcial: **P9.1** (Tauri), **P9.5 parcial** (sessões/histórico), **P9.8a** (ponte) e **P9.8b completo** (sidecar Rust + Python embutido + build); Chat com modelo, P9.2–P9.4/P9.6–P9.7 pendentes |
 | P10 — Operar | parcial: explorador READ (`list_dir`/`read_file`); terminal/tarefas/aprovações pendentes |
 | P11 — segurança/qualidade | parcial: hardening + matriz de segurança + evals/auditoria exportável; faltam emergência/recuperação/prompt injection |
 | P12 — Android | não iniciada |
-| P13 — empacotamento | parcial: ícones/bundle/script/checklist prontos; build/instalador **não validados** |
+| P13 — empacotamento | parcial: **`mauxSI.exe` + instalador NSIS gerados e ciclo instalar/desinstalar/reinstalar validado**; faltam atualização, assinatura, máquina limpa e UAT |
 
 Entregas recentes:
 
@@ -1149,10 +1149,15 @@ Entregas recentes:
   CI Windows e estudo de modelo local. Detalhes em
   [`EXECUCAO_SEM_PC.md`](pc/EXECUCAO_SEM_PC.md).
 - **P0.6:** perfil do dispositivo e comandos de build/teste registrados.
+- **COM-PC-01/02 + P13 parcial (2026-12-09):** toolchain instalada, Python
+  embeddable empacotado, shell Tauri inicia/encerra o sidecar, `mauxSI.exe` e
+  instalador NSIS gerados e validados (`validate-app.ps1`), com ciclo
+  instalar/desinstalar/reinstalar. Detalhes em
+  [`EXECUCAO_PC.md`](pc/EXECUCAO_PC.md).
 
-O `mauxSI.exe` **não** é considerado pronto. Ele depende de P9 (Chat com modelo,
-P9.2–P9.4/P9.6–P9.7 e a parte Rust da P9.8b), P13 (build/instalação reais) e das
-validações de P11. A ausência de Rust/cargo e do MSVC bloqueia o build Tauri até
-a toolchain ser instalada com admin no PC (COM-PC-01). A preparação do P13
-(ícones, `bundle.active`, script e checklist) está pronta, mas **não validada**.
+O `mauxSI.exe` **não** é considerado pronto para entrega final. O binário e o
+instalador existem e passaram na validação automatizada, mas faltam: Chat com
+modelo (P9.2–P9.4/P9.6–P9.7), validação visual/acessibilidade, atualização por
+cima, assinatura de código, instalação em máquina limpa, UAT e relatório final
+(P13.8).
 

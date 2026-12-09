@@ -1,6 +1,7 @@
 import "./styles.css";
 import {
   BRIDGE_PENDING,
+  getBridgeResolveError,
   resolveBridge,
   type BridgeInfo,
   type DesktopCoreBridge,
@@ -485,8 +486,12 @@ async function init(): Promise<void> {
   selectView("chat");
   bridge = await resolveBridge();
   if (!bridge) {
-    setStatus(BRIDGE_PENDING);
-    setChatNote(BRIDGE_PENDING);
+    const detalhe = getBridgeResolveError();
+    const mensagem = detalhe
+      ? `${BRIDGE_PENDING}\n\nDetalhe do shell: ${detalhe}`
+      : BRIDGE_PENDING;
+    setStatus(mensagem);
+    setChatNote(mensagem);
     return;
   }
   try {

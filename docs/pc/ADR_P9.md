@@ -90,3 +90,30 @@ falha (COM-PC-11).
 
 **Consequência:** o app é útil para inspeção, mas não é um executor autônomo
 ainda. Isso é intencional.
+
+## ADR-008 — Python embeddable dentro do app
+
+**Contexto:** o sidecar usa só a biblioteca padrão, mas o app não pode exigir
+Python instalado na máquina do usuário.
+
+**Decisão:** empacotar o runtime oficial *embeddable* do python.org
+(`3.14.7`, x64) em `resources/sidecar/`, junto com o código de `apps`,
+`packages` e `runtimes`. O `_pth` inclui `app`, e o Rust inicia
+`sidecar/python.exe -m apps.desktop.sidecar`. Não usamos PyInstaller nesta fase.
+
+**Consequência:** o instalador cresce ~13–20 MB, mas o app fica
+auto-suficiente e reprodutível. Se surgirem dependências externas, PyInstaller
+ou outro congelador volta à mesa.
+
+## ADR-009 — Shell Tauri inicia e encerra o sidecar
+
+**Contexto:** a UI precisa da URL/token da ponte sem embutir segredo no bundle.
+
+**Decisão:** no `setup` do Tauri, o Rust cria diretórios em
+`app_local_data_dir`, inicia o sidecar com `--handshake-file` e `--token-file`,
+espera o handshake (até 20 s) e expõe `bridge_config` para a UI. Em
+`RunEvent::Exit`, mata o processo e apaga token/handshake. Em debug, aceita
+`MAUXSI_SIDECAR_DIR` para rodar os recursos direto de `src-tauri`.
+
+**Consequência:** o app instalado não depende de configuração manual de
+ambiente. Se o sidecar falhar, a UI mostra o erro e nenhuma ferramenta executa.

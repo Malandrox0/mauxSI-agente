@@ -28,6 +28,7 @@ from .composition import (
     build_desktop_application,
     default_audit_path,
 )
+from .sessions import SessionStore
 
 
 def default_token_path() -> str:
@@ -142,6 +143,7 @@ def start_sidecar(
     handshake_file: Optional[str] = None,
     token: Optional[str] = None,
     port: int = 0,
+    sessions_root: Optional[str] = None,
 ) -> SidecarHandle:
     """Inicia o sidecar e devolve um handle pronto para o shell."""
     if not isinstance(app, DesktopApplication):
@@ -149,7 +151,8 @@ def start_sidecar(
     destino_token = os.path.abspath(token_file or default_token_path())
     segredo = token or secrets.token_urlsafe(32)
     write_token_file(destino_token, segredo)
-    bridge = start_bridge(app, token=segredo, port=port)
+    sessions = SessionStore(sessions_root) if sessions_root else None
+    bridge = start_bridge(app, token=segredo, port=port, sessions=sessions)
     handshake = SidecarHandshake(
         url=bridge.url,
         pid=os.getpid(),
@@ -197,6 +200,10 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--token-file", help="Arquivo do token por sessao.")
     parser.add_argument("--handshake-file", help="Arquivo do handshake JSON.")
     parser.add_argument(
+        "--sessions-root",
+        help="Diretorio das sessoes (padrao: %%LOCALAPPDATA%%/mauxSI/sessions).",
+    )
+    parser.add_argument(
         "--print-handshake",
         action="store_true",
         help="Imprime o handshake (sem token) em stdout.",
@@ -243,6 +250,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             token_file=args.token_file,
             handshake_file=args.handshake_file,
             port=args.port,
+            sessions_root=args.sessions_root,
         )
     except Exception as exc:
         app.close()
