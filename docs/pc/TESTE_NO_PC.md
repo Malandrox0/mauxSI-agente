@@ -92,10 +92,13 @@ Faça, nesta ordem:
    O Chat **não** responde com modelo ainda (COM-PC-06).
 5. **Operar → Explorador → Listar** no workspace
    `C:\Users\Xavier\AppData\Local\com.mauxsi.desktop\workspace`.
-   Deve existir `teste.txt` (criado no build); clique para ler
-   `teste do mauxSI`.
+   Deve aparecer `N entrada(s)` na linha de status e `teste.txt` na lista.
+   Clique em `teste.txt`: o caminho vai para o card **Ler arquivo** e o conteúdo
+   `teste do mauxSI` aparece no painel de leitura.
+   Crie uma pasta vazia para ver `Pasta vazia.` e use **Acima** para voltar.
 6. **Operar → Ler arquivo** manual → cole o caminho de `teste.txt` e clique em
    **Ler**. Repita com `C:\Windows\win.ini`: deve ser **negado** pela política.
+   A saída do explorador e a da leitura ficam em painéis separados.
 7. **Abas Chat/Operar** → alternam sem perder estado.
 8. **Fechar a janela** → o ícone some e o `python.exe` do sidecar encerra
    (confira no Gerenciador de Tarefas ou com o comando da seção 5).

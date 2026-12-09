@@ -215,13 +215,72 @@ body {
   font-size: 13px;
 }
 
+.card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.card-head h2 {
+  margin: 0;
+}
+
+.chip {
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--muted);
+  font-family: "Cascadia Mono", "Consolas", monospace;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.operar-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+  gap: 16px;
+  align-items: start;
+  margin-top: 18px;
+}
+
+.operar-grid .tool-card {
+  margin-top: 0;
+}
+
+.tool-status {
+  min-height: 18px;
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.read-output {
+  min-height: 180px;
+  max-height: 360px;
+  margin-bottom: 0;
+}
+
+.operar-grid .entries {
+  max-height: 300px;
+}
+
+.entry-empty {
+  color: var(--muted);
+  font-size: 13px;
+  justify-content: center;
+  padding: 14px 8px;
+  border-bottom: 0;
+}
+
 .tool-row {
   display: flex;
+  flex-wrap: wrap;
   gap: 10px;
 }
 
 .tool-row input {
-  flex: 1;
+  flex: 1 1 100%;
   min-width: 0;
   padding: 10px 12px;
   border: 1px solid var(--border);
@@ -344,6 +403,16 @@ body {
   font-size: 11px;
 }
 
+.session-empty {
+  padding: 8px 2px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.status .output {
+  max-height: 160px;
+}
+
 .chat-main {
   display: flex;
   min-height: 380px;
@@ -388,7 +457,7 @@ body {
   border-color: #2f4a7a;
 }
 
-.message .content {
+.message-text {
   white-space: pre-wrap;
   word-break: break-word;
   font-size: 13px;
@@ -472,17 +541,11 @@ body {
   white-space: nowrap;
 }
 
-@media (max-width: 860px) {
+@media (max-width: 1000px) {
   .content {
     grid-template-columns: 1fr;
   }
   .chat-layout {
-    grid-template-columns: 1fr;
-  }
-}
-
-@media (max-width: 860px) {
-  .content {
     grid-template-columns: 1fr;
   }
 }

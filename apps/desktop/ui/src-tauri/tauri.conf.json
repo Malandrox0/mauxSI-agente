@@ -15,8 +15,8 @@
       {
         "label": "main",
         "title": "mauxSI",
-        "width": 1100,
-        "height": 720,
+        "width": 1180,
+        "height": 740,
         "minWidth": 900,
         "minHeight": 600,
         "resizable": true

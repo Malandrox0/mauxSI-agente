@@ -432,6 +432,46 @@ Convenção de entrada:
 
 ---
 
+## 2026-12-09 — UI: corrigir Chat e reorganizar Operar
+
+- **Objetivo:** eliminar a aparência quebrada relatada no Chat e no Operar.
+- **Branch:** `pc/app-desktop-composition`.
+- **Causas encontradas:**
+  - `main` e o texto de cada mensagem usavam a mesma classe `.content`; as
+    mensagens herdavam `display: grid`, `grid-template-columns: 1fr 320px` e
+    `padding: 24px`, gerando balões deformados.
+  - `list_dir` escrevia “N entrada(s)” no `<pre>` do **read_file**, então o
+    resultado do explorador aparecia no card de leitura, e o placeholder
+    “Workspace autônomo…” ocupava 180px vazios.
+  - `dev.ps1` usava `curl` com `$ErrorActionPreference=Stop`; o primeiro erro de
+    conexão virava exceção e derrubava o launcher antes da ponte subir.
+- **O que foi feito:**
+  - `.message-text` separado do layout; balões voltam a ser blocos normais.
+  - Operar em grade responsiva (`Explorador` e `Ler arquivo` lado a lado em
+    janelas largas, empilhados em janelas estreitas), com chip da ferramenta,
+    linha de status própria (`#dir-status`) e saída de leitura separada.
+  - Lista mostra tamanho legível (B/KB/MB), estado `Pasta vazia.`, título/aria
+    por item e nomes truncados com tooltip.
+  - Lista de sessões mostra estado vazio; saída do Status limitada a 160px.
+  - Janela padrão passa a 1180×740.
+  - `dev.ps1` espera a ponte com `Invoke-WebRequest` em `try/catch`.
+- **Arquivos:** `apps/desktop/ui/index.html`, `src/main.ts`, `src/styles.css`,
+  `src-tauri/tauri.conf.json`, `apps/desktop/dev.ps1`.
+- **Validação (dev, navegador real):** sem erros de console; mensagens com
+  `display:block`, sem padding/grid; cards do Operar sem overflow; `Listar`,
+  entrar em pasta, ler arquivo, pasta vazia e `Acima` conferidos via DOM.
+- **Rebuild/reinstalação:** `mauxSI.exe` SHA-256
+  `195E25094F2C601EBC3E7717C0C77163740E444C9A0FC8CDD7B372C94E924867`;
+  instalador `DD3ADA3CB867936F0DE78B31ACA866FEDDC1642B6B0D9506AE52E40ED7001728`;
+  `validate-app.ps1` no app instalado: `VALIDACAO OK`; screenshot em
+  `%TEMP%\mauxsi-ui-v2.png` (janela 1196×779).
+- **Testes após a mudança:** core **8/8**, PC **409/409** (1 skip),
+  `compileall` OK.
+- **Limitações:** screenshot do app empacotado e validação visual humana
+  continuam pendentes; o Chat segue sem modelo.
+
+---
+
 ## Próximas atualizações obrigatórias
 
 Ao concluir qualquer missão, acrescentar uma entrada com:

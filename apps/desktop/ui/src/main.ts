@@ -46,6 +46,13 @@ function setReadOutput(text: string): void {
   }
 }
 
+function setDirStatus(text: string): void {
+  const alvo = document.querySelector<HTMLElement>("#dir-status");
+  if (alvo) {
+    alvo.textContent = text;
+  }
+}
+
 function setChatNote(text: string): void {
   const alvo = document.querySelector<HTMLElement>("#chat-note");
   if (alvo) {
@@ -59,6 +66,19 @@ function pretty(value: unknown): string {
   } catch {
     return String(value);
   }
+}
+
+function formatSize(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes < 0) {
+    return "";
+  }
+  if (bytes < 1024) {
+    return `${bytes} B`;
+  }
+  if (bytes < 1024 * 1024) {
+    return `${(bytes / 1024).toFixed(1)} KB`;
+  }
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
 function selectView(view: ViewName): void {
@@ -85,6 +105,13 @@ function renderSessions(): void {
     return;
   }
   lista.replaceChildren();
+  if (sessions.length === 0) {
+    const vazio = document.createElement("li");
+    vazio.className = "session-empty";
+    vazio.textContent = "Nenhuma sessão ainda. Clique em Nova.";
+    lista.append(vazio);
+    return;
+  }
   for (const sessao of sessions) {
     const item = document.createElement("li");
     const botao = document.createElement("button");
@@ -118,7 +145,7 @@ function renderMessages(detalhe: SessionDetail): void {
     papel.className = "role";
     papel.textContent = mensagem.role;
     const conteudo = document.createElement("div");
-    conteudo.className = "content";
+    conteudo.className = "message-text";
     conteudo.textContent = mensagem.content;
     bloco.append(papel, conteudo);
     alvo.append(bloco);
@@ -250,7 +277,7 @@ async function sendMessage(): Promise<void> {
 
 async function listDirectory(path: string): Promise<void> {
   if (!bridge) {
-    setReadOutput(BRIDGE_PENDING);
+    setDirStatus(BRIDGE_PENDING);
     return;
   }
   try {
@@ -258,12 +285,12 @@ async function listDirectory(path: string): Promise<void> {
       path,
     })) as ToolRunResult;
     if (resultado && resultado.ok === false) {
-      setReadOutput(`Listagem negada: ${resultado.error ?? "motivo desconhecido"}`);
+      setDirStatus(`Listagem negada: ${resultado.error ?? "motivo desconhecido"}`);
       return;
     }
     const listagem = resultado?.output as DirListing | undefined;
     if (!listagem || !Array.isArray(listagem.entries)) {
-      setReadOutput("Resposta de list_dir inesperada.");
+      setDirStatus("Resposta de list_dir inesperada.");
       return;
     }
     currentDir = listagem.path;
@@ -272,11 +299,11 @@ async function listDirectory(path: string): Promise<void> {
       campo.value = currentDir;
     }
     renderEntries(listagem);
-    setReadOutput(
+    setDirStatus(
       `${listagem.entries.length} entrada(s)${listagem.truncated ? " (truncado)" : ""}.`,
     );
   } catch (erro) {
-    setReadOutput(`Falha ao listar: ${String(erro)}`);
+    setDirStatus(`Falha ao listar: ${String(erro)}`);
   }
 }
 
@@ -286,6 +313,13 @@ function renderEntries(listagem: DirListing): void {
     return;
   }
   alvo.replaceChildren();
+  if (listagem.entries.length === 0) {
+    const vazio = document.createElement("li");
+    vazio.className = "entry-empty";
+    vazio.textContent = "Pasta vazia.";
+    alvo.append(vazio);
+    return;
+  }
   for (const entrada of listagem.entries) {
     const item = document.createElement("li");
     const tipo = document.createElement("span");
@@ -295,6 +329,12 @@ function renderEntries(listagem: DirListing): void {
     const botao = document.createElement("button");
     botao.type = "button";
     botao.textContent = entrada.name;
+    botao.title = entrada.path;
+    if (entrada.type === "dir") {
+      botao.setAttribute("aria-label", `Abrir pasta ${entrada.name}`);
+    } else {
+      botao.setAttribute("aria-label", `Ler arquivo ${entrada.name}`);
+    }
     botao.addEventListener("click", () => {
       if (entrada.type === "dir") {
         void listDirectory(entrada.path);
@@ -305,7 +345,7 @@ function renderEntries(listagem: DirListing): void {
     const tamanho = document.createElement("span");
     tamanho.className = "entry-size";
     tamanho.textContent =
-      entrada.type === "file" ? `${Math.ceil(entrada.size / 1024)} KB` : "";
+      entrada.type === "file" ? formatSize(entrada.size) : "";
     item.append(tipo, botao, tamanho);
     alvo.append(item);
   }

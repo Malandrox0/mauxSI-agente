@@ -16,7 +16,7 @@
           <button type="button" data-view="chat" class="tab active">Chat</button>
           <button type="button" data-view="operar" class="tab">Operar</button>
         </nav>
-        <div class="build">P9.8a — ponte local</div>
+        <div class="build">mauxSI 0.1.0 · núcleo local</div>
       </header>
 
       <main class="content">
@@ -61,45 +61,60 @@
             Explorador e leitura de arquivos pelo núcleo. Terminal, tarefas e
             aprovações entram na P10.
           </p>
-          <div class="tool-card">
-            <h2>Explorador (list_dir)</h2>
-            <p class="muted small">
-              Caminho absoluto de um diretório dentro do workspace. Clique em uma
-              pasta para entrar e em um arquivo para ler.
-            </p>
-            <div class="tool-row">
-              <input
-                type="text"
-                id="dir-path"
-                placeholder="C:\caminho\dentro\do\workspace"
-                spellcheck="false"
-                autocomplete="off"
-              />
-              <button type="button" id="list-dir" class="primary">Listar</button>
-              <button type="button" id="dir-up" class="secondary">Acima</button>
+          <div class="operar-grid">
+            <div class="tool-card">
+              <div class="card-head">
+                <h2>Explorador</h2>
+                <span class="chip">list_dir</span>
+              </div>
+              <p class="muted small">
+                Clique em uma pasta para entrar e em um arquivo para abrir a
+                leitura.
+              </p>
+              <div class="tool-row">
+                <input
+                  type="text"
+                  id="dir-path"
+                  placeholder="C:\caminho\dentro\do\workspace"
+                  spellcheck="false"
+                  autocomplete="off"
+                  aria-label="Caminho do diretório"
+                />
+                <button type="button" id="list-dir" class="primary">Listar</button>
+                <button
+                  type="button"
+                  id="dir-up"
+                  class="secondary"
+                  title="Subir um nível"
+                >
+                  Acima
+                </button>
+              </div>
+              <p id="dir-status" class="tool-status" aria-live="polite"></p>
+              <ul id="dir-entries" class="entries" aria-live="polite"></ul>
             </div>
-            <ul id="dir-entries" class="entries" aria-live="polite"></ul>
-          </div>
-          <div class="tool-card">
-            <h2>Ler arquivo (read_file)</h2>
-            <p class="muted small">
-              Caminho absoluto de um arquivo dentro do workspace. A leitura passa
-              pelo Policy Engine, pelo handle verificado e pela auditoria.
-            </p>
-            <div class="tool-row">
-              <input
-                type="text"
-                id="read-path"
-                placeholder="C:\caminho\dentro\do\workspace\arquivo.txt"
-                spellcheck="false"
-                autocomplete="off"
-              />
-              <button type="button" id="read-file" class="primary">Ler</button>
+            <div class="tool-card">
+              <div class="card-head">
+                <h2>Ler arquivo</h2>
+                <span class="chip">read_file</span>
+              </div>
+              <p class="muted small">
+                A leitura passa pelo Policy Engine, pelo handle verificado e pela
+                auditoria.
+              </p>
+              <div class="tool-row">
+                <input
+                  type="text"
+                  id="read-path"
+                  placeholder="C:\caminho\dentro\do\workspace\arquivo.txt"
+                  spellcheck="false"
+                  autocomplete="off"
+                  aria-label="Caminho do arquivo"
+                />
+                <button type="button" id="read-file" class="primary">Ler</button>
+              </div>
+              <pre id="read-output" class="output read-output" aria-live="polite"></pre>
             </div>
-            <pre id="read-output" class="output" aria-live="polite"></pre>
-          </div>
-          <div class="placeholder">
-            <span>Workspace autônomo, terminal e aprovações ainda não habilitados.</span>
           </div>
         </section>
 
@@ -120,7 +135,7 @@
           <pre id="output" class="output" aria-live="polite"></pre>
           <dl class="facts">
             <dt>Interface</dt>
-            <dd>Tauri 2 + TypeScript (P9.1)</dd>
+            <dd>Tauri 2 + TypeScript</dd>
             <dt>Núcleo</dt>
             <dd>Python — composition root (A-02)</dd>
             <dt>Ponte</dt>

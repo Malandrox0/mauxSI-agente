@@ -76,11 +76,15 @@ function Wait-HttpOk {
     param([string]$Url, [int]$TimeoutSec = 30)
     $deadline = (Get-Date).AddSeconds($TimeoutSec)
     while ((Get-Date) -lt $deadline) {
-        $code = & curl.exe -sS --noproxy "*" -o NUL -w "%{http_code}" $Url 2>$null
-        if ($code -eq '200') {
-            return $true
+        try {
+            $resposta = Invoke-WebRequest -Uri $Url -UseBasicParsing -TimeoutSec 3 -ErrorAction Stop
+            if ($resposta.StatusCode -eq 200) {
+                return $true
+            }
         }
-        Start-Sleep -Milliseconds 300
+        catch {
+            Start-Sleep -Milliseconds 300
+        }
     }
     return $false
 }
