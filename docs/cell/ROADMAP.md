@@ -208,3 +208,10 @@ C0 → C1 → C2 → C3 → C4 (marco: **agente funcionando offline no celular v
   - **Cartões de ferramenta** no estilo Cowork: nome amigável, resumo do que foi feito e detalhes técnicos recolhidos.
   - **Skills/plugins ativos** entram no prompt como dados de estilo, com instruções e endpoint (HTTPS), sem furar segurança.
   - **Fluxo de entrega:** a IA modifica e envia ao GitHub; o usuário testa atualizando **pelo app** (sem instalação no PC como rotina). **Publicado em 09/12/2026:** release `v1.7` com `mauxsi-1.7.apk` (775.945 bytes, SHA-256 `be2725d8...dedc7a8`) e `updates/latest.json` em `versionCode` 8.
+- **App 1.8 — núcleo com um toque (09/12/2026):**
+  - **Início offline** mostra **“Iniciar núcleo”** com passo a passo curto e a pasta editável do `server_min.py` (padrão `~/mauxSI-agente/runtimes/android`).
+  - **RUN_COMMAND do Termux:** o toque envia um comando fixo ao `RunCommandService` em background, com `PendingIntent` para receber `stdout`/`stderr`/`exitCode`/`errmsg`; o app acompanha o `/health` por ~30 s e vira **online** sozinho.
+  - **Erro exato:** falha mostra a mensagem real do Termux/shell (permissão, `allow-external-apps`, Python ausente, pasta errada, porta ocupada) e o caminho do log `~/.mauxsi/core.log` — não só “desconectado”.
+  - **Permissão nova, avisada:** `com.termux.permission.RUN_COMMAND` (App Info > Permissões > Permissões adicionais). O app tem atalhos para abrir o Termux, os ajustes do Termux e a tela de permissões.
+  - **Pré-requisitos:** Termux com Python (`pkg install python`) e `allow-external-apps=true` em `~/.termux/termux.properties`.
+  - **Teste:** com o núcleo parado, tocar no botão e conferir o `/health`; com o núcleo rodando, o status fica online. Teste real é do usuário no aparelho.

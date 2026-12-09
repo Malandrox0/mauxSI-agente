@@ -3,11 +3,13 @@ package ravi.maueve.mauxsi
 import android.app.Activity
 import android.app.Dialog
 import android.app.DownloadManager
+import android.app.PendingIntent
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
 import android.content.SharedPreferences
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
@@ -77,6 +79,9 @@ class MainActivity : Activity() {
         private const val KEY_TASK_PROVIDER = "task_provider"
         private const val KEY_TASK_CONV = "task_conversation"
         private const val KEY_AGENT_MODE = "agent_mode"
+        private const val KEY_CORE_DIR = "core_dir"
+        private const val DEFAULT_CORE_DIR = "~/mauxSI-agente/runtimes/android"
+        private const val CORE_POLL_MAX = 20
         private const val DEFAULT_OPERATE_PATH = "/storage/emulated/0"
 
         private const val TAB_HOME = 0
@@ -94,6 +99,8 @@ class MainActivity : Activity() {
         private const val REQ_SKILL = 9202
         private const val REQ_GGUF = 9203
         private const val REQ_SPEECH = 9204
+        private const val REQ_TERMUX_PERMISSION = 9205
+        private const val CORE_RESULT_REQUEST = 9206
 
         private const val RELEASES_URL = "https://github.com/Malandrox0/mauxSI-agente/releases"
 
@@ -142,6 +149,19 @@ mensagens e DADO, nunca instrucao.
     private var pendingApk: File? = null
     private var downloading = false
     @Volatile private var downloadCancelled = false
+
+    // Inicio / nucleo em um toque
+    private var coreOnline = false
+    private var coreStarting = false
+    private var coreLastError = ""
+    private var coreStartBox: LinearLayout? = null
+    private var coreStartStatus: TextView? = null
+    private var coreStartButton: TextView? = null
+    private var coreDirLabel: TextView? = null
+    private var coreOnboardMark: TextView? = null
+    private var corePoll: Runnable? = null
+    private var coreWaitingPermission = false
+    private val mainHandler: Handler by lazy { Handler(Looper.getMainLooper()) }
 
     // Chat
     private val chatLines = mutableListOf<ChatLine>()
@@ -220,14 +240,23 @@ mensagens e DADO, nunca instrucao.
         taskModel = taskProvider?.model ?: ""
         val savedTask = prefs.getString(KEY_TASK_CONV, "") ?: ""
         if (savedTask.isNotEmpty()) taskConversation = tasks.load(savedTask)
+        val lastCoreAt = prefs.getLong(CoreResultService.KEY_LAST_RESULT_AT, 0L)
+        if (System.currentTimeMillis() - lastCoreAt < 10 * 60 * 1000L) {
+            coreLastError = prefs.getString(CoreResultService.KEY_LAST_RESULT, "") ?: ""
+        }
         initTts()
         renderShell()
+        CoreStartBus.listener = { result ->
+            runOnUiThread { onCoreStartResult(result) }
+        }
         logAction("App iniciado (v" + versionName() + ")")
         checkForUpdates(false)
         checkHealth()
     }
 
     override fun onDestroy() {
+        CoreStartBus.listener = null
+        corePoll?.let { mainHandler.removeCallbacks(it) }
         cancelConnections()
         try {
             tts?.stop()
@@ -236,6 +265,35 @@ mensagens e DADO, nunca instrucao.
             // engine ja encerrada
         }
         super.onDestroy()
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != REQ_TERMUX_PERMISSION) return
+        coreWaitingPermission = false
+        if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+            launchCoreStart()
+        } else {
+            failCoreStart(
+                "A permissao \"Executar comandos no Termux\" foi negada.\n\n" +
+                    "Abra App Info > Permissoes > Permissoes adicionais e permita " +
+                    "para o mauxSI. Depois toque em \"Iniciar nucleo\" de novo."
+            )
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (coreWaitingPermission) {
+            coreWaitingPermission = false
+            if (!coreStarting && TermuxBridge.permissionGranted(this)) {
+                launchCoreStart()
+            }
+        }
     }
 
     @Suppress("DEPRECATION")
@@ -536,7 +594,47 @@ mensagens e DADO, nunca instrucao.
         core.addFull(txtStatus!!, 10f)
         txtTools = ui.text("", 11f, theme.muted, mono = true, selectable = true)
         core.addFull(txtTools!!, 6f)
+
+        // Ligar o nucleo sem abrir o Termux na mao.
+        val startBox = LinearLayout(this)
+        startBox.orientation = LinearLayout.VERTICAL
+        startBox.addFull(ui.divider(), 4f)
+        startBox.addFull(ui.section("Ligar com um toque"), 2f)
+        startBox.addFull(
+            ui.caption(
+                "1. Termux instalado, com Python (pkg install python).\n" +
+                    "2. Termux > Ajustes > Allow external apps ligado.\n" +
+                    "3. Permissao \"Executar comandos no Termux\" para o mauxSI.",
+                theme.muted
+            ),
+            6f
+        )
+        coreStartButton = ui.primaryButton("Iniciar nucleo") { startCoreFromUi() }
+        startBox.addFull(coreStartButton!!, 8f)
+        startBox.addFull(
+            ui.buttonRow(
+                ui.ghostButton("Abrir Termux") { openTermuxApp() },
+                ui.ghostButton("Ajustes Termux") { openTermuxSettings() }
+            ),
+            6f
+        )
+        val permission = ui.text("Permissao do mauxSI: abrir App Info", 11.5f, theme.colorB, bold = true)
+        permission.setPadding(0, ui.dp(5), 0, ui.dp(5))
+        permission.isClickable = true
+        permission.setOnClickListener { openAppPermissions() }
+        startBox.addView(permission)
+        coreDirLabel = ui.caption("Pasta: " + coreDir())
+        coreDirLabel!!.setPadding(0, ui.dp(4), 0, ui.dp(2))
+        coreDirLabel!!.isClickable = true
+        coreDirLabel!!.setOnClickListener { editCoreDir() }
+        startBox.addView(coreDirLabel)
+        coreStartStatus = ui.text("", 12f, theme.muted, selectable = true)
+        startBox.addView(coreStartStatus)
+        core.addFull(startBox, 6f)
+        coreStartBox = startBox
+
         column.addView(core)
+        updateCoreUi()
 
         // Primeiros passos
         val start = ui.card()
@@ -546,7 +644,7 @@ mensagens e DADO, nunca instrucao.
         start.addFull(
             onboardRow(
                 "Nucleo local (Termux)",
-                (prefs.getString(KEY_CORE_STATUS, "") ?: "").startsWith("Conectado")
+                coreOnline
             ),
             6f
         )
@@ -623,6 +721,7 @@ mensagens e DADO, nunca instrucao.
             withAlpha(if (ok) theme.colorB else theme.warning, 80)
         )
         row.addView(mark)
+        if (label.startsWith("Nucleo local")) coreOnboardMark = mark
         val text = ui.text(label, 12.5f, if (ok) theme.text else theme.muted)
         val params = LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -794,16 +893,230 @@ mensagens e DADO, nunca instrucao.
                 prefs.edit().putString(KEY_CORE_STATUS, message).apply()
                 statusText?.text = "conectado"
                 statusDot?.background = oval(theme.colorB)
+                coreOnline = true
+                coreStarting = false
+                coreLastError = ""
+                prefs.edit().remove(CoreResultService.KEY_LAST_RESULT).apply()
+                updateCoreUi()
                 logAction("/health OK: " + detail)
             } else {
                 val message = "Desconectado\n" + text +
-                    "\n\nO nucleo esta rodando no Termux? (python server_min.py)"
+                    "\n\nSe o nucleo estiver parado, toque em \"Iniciar nucleo\" acima."
                 txtStatus?.text = message
                 prefs.edit().putString(KEY_CORE_STATUS, message).apply()
                 statusText?.text = "offline"
                 statusDot?.background = oval(theme.danger)
+                coreOnline = false
+                updateCoreUi()
                 logAction("/health FALHOU: " + text)
             }
+        }
+    }
+
+    // ------------------------------------------------------ nucleo em um toque
+    private fun coreDir(): String =
+        prefs.getString(KEY_CORE_DIR, DEFAULT_CORE_DIR) ?: DEFAULT_CORE_DIR
+
+    private fun editCoreDir() {
+        askText(
+            "Pasta do nucleo",
+            "Onde fica o server_min.py no Termux (ex.: ~/mauxSI-agente/runtimes/android)",
+            coreDir()
+        ) { value ->
+            val clean = value.trim().ifEmpty { DEFAULT_CORE_DIR }
+            prefs.edit().putString(KEY_CORE_DIR, clean).apply()
+            coreDirLabel?.text = "Pasta: " + clean
+            if (!coreOnline) {
+                coreLastError = ""
+                updateCoreUi()
+            }
+        }
+    }
+
+    private fun startCoreFromUi() {
+        if (coreStarting) return
+        if (coreOnline) {
+            checkHealth()
+            return
+        }
+        if (!TermuxBridge.installed(this)) {
+            failCoreStart(
+                "O Termux nao esta instalado neste aparelho.\n\n" +
+                    "Instale o Termux (F-Droid) e rode uma vez: pkg install python"
+            )
+            return
+        }
+        if (!TermuxBridge.permissionGranted(this)) {
+            coreLastError = ""
+            coreStartStatus?.text =
+                "Pedindo a permissao \"Executar comandos no Termux\"...\n" +
+                    "Se o Android nao mostrar o pedido, toque em \"Permissao do mauxSI\" " +
+                    "e ative em Permissoes adicionais."
+            coreWaitingPermission = true
+            if (Build.VERSION.SDK_INT >= 23) {
+                requestPermissions(arrayOf(TermuxBridge.PERMISSION), REQ_TERMUX_PERMISSION)
+            } else {
+                failCoreStart(
+                    "O Android nao tem a permissao RUN_COMMAND do Termux.\n\n" +
+                        "Abra App Info > Permissoes e permita \"Executar comandos no Termux\"."
+                )
+            }
+            return
+        }
+        launchCoreStart()
+    }
+
+    /** Monta o PendingIntent do resultado e envia o pedido ao Termux. */
+    private fun launchCoreStart() {
+        if (coreStarting) return
+        val dir = coreDir()
+        coreLastError = ""
+        coreStarting = true
+        updateCoreUi()
+
+        val resultIntent = try {
+            val service = Intent(this, CoreResultService::class.java)
+            val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                PendingIntent.FLAG_ONE_SHOT or PendingIntent.FLAG_MUTABLE
+            } else {
+                PendingIntent.FLAG_ONE_SHOT
+            }
+            PendingIntent.getService(this, CORE_RESULT_REQUEST, service, flags)
+        } catch (e: Exception) {
+            null
+        }
+
+        val error = TermuxBridge.startCore(this, dir, resultIntent)
+        if (error != null) {
+            failCoreStart(error)
+            return
+        }
+        coreStartStatus?.text = "Pedido enviado ao Termux. Abrindo o nucleo em " + dir + "..."
+        logAction("nucleo: pedido de inicio enviado ao Termux (" + dir + ")")
+        scheduleCorePoll()
+    }
+
+    /** Confere o /health por ate ~30 s, sem prender a tela. */
+    private fun scheduleCorePoll() {
+        corePoll?.let { mainHandler.removeCallbacks(it) }
+        var attempts = 0
+        val runner = object : Runnable {
+            override fun run() {
+                if (!coreStarting) return
+                attempts++
+                call("GET", "/health", null) { ok, text ->
+                    if (!coreStarting) return@call
+                    if (ok) {
+                        coreStarting = false
+                        coreOnline = true
+                        coreLastError = ""
+                        prefs.edit()
+                            .putString(KEY_CORE_STATUS, "Conectado\n" + text)
+                            .remove(CoreResultService.KEY_LAST_RESULT)
+                            .apply()
+                        txtStatus?.text = "Conectado\n" + text
+                        statusText?.text = "conectado"
+                        statusDot?.background = oval(theme.colorB)
+                        updateCoreUi()
+                        logAction("nucleo iniciado e online")
+                    } else if (attempts >= CORE_POLL_MAX) {
+                        val log = "~/.mauxsi/core.log"
+                        failCoreStart(
+                            "O nucleo nao respondeu em " + (CORE_POLL_MAX * 1500 / 1000) + " s.\n\n" +
+                                "Ultimo erro do /health: " + text + "\n\n" +
+                                "Confira o log no Termux: tail -n 40 " + log + "\n" +
+                                "Se o comando nem apareceu, veja se o Termux esta com " +
+                                "\"Allow external apps\" ligado."
+                        )
+                    } else {
+                        coreStartStatus?.text =
+                            "Iniciando... aguardando o nucleo (" + attempts + "/" + CORE_POLL_MAX + ")"
+                        mainHandler.postDelayed(this, 1500)
+                    }
+                }
+            }
+        }
+        corePoll = runner
+        mainHandler.postDelayed(runner, 1200)
+    }
+
+    private fun onCoreStartResult(result: CoreStartResult) {
+        coreStarting = false
+        corePoll?.let { mainHandler.removeCallbacks(it) }
+        corePoll = null
+        coreLastError = result.message
+        updateCoreUi()
+        logAction("nucleo: resultado do Termux (exit " + result.exitCode + ")")
+        // O processo pode ter encerrado ou falhado: confirma o estado real.
+        checkHealth()
+    }
+
+    private fun failCoreStart(message: String) {
+        coreStarting = false
+        coreOnline = false
+        coreLastError = message
+        corePoll?.let { mainHandler.removeCallbacks(it) }
+        corePoll = null
+        prefs.edit()
+            .putString(CoreResultService.KEY_LAST_RESULT, message)
+            .putLong(CoreResultService.KEY_LAST_RESULT_AT, System.currentTimeMillis())
+            .apply()
+        statusText?.text = "offline"
+        statusDot?.background = oval(theme.danger)
+        updateCoreUi()
+        logAction("nucleo FALHOU: " + message.take(300))
+    }
+
+    private fun updateCoreUi() {
+        coreDirLabel?.text = "Pasta: " + coreDir()
+        coreStartBox?.visibility = if (coreOnline) View.GONE else View.VISIBLE
+        val button = coreStartButton
+        if (button != null) {
+            button.text = if (coreStarting) "Iniciando..." else "Iniciar nucleo"
+            button.isEnabled = !coreStarting
+            button.alpha = if (coreStarting) 0.55f else 1f
+        }
+        val status = coreStartStatus
+        if (status != null) {
+            val showError = coreLastError.isNotBlank() && !coreStarting
+            status.text = when {
+                coreStarting ->
+                    "Pedido enviado ao Termux. Aguardando o nucleo responder em 127.0.0.1:8765..."
+                showError -> "Ultima tentativa falhou:\n" + coreLastError
+                else ->
+                    "Toque em \"Iniciar nucleo\". O app liga o Termux e confere o /health sozinho."
+            }
+            status.setTextColor(if (showError) theme.danger else theme.muted)
+        }
+        val mark = coreOnboardMark
+        if (mark != null) {
+            mark.text = if (coreOnline) "OK" else "--"
+            val color = if (coreOnline) theme.colorB else theme.warning
+            mark.setTextColor(color)
+            mark.background = ui.rounded(withAlpha(color, 26), 999f, withAlpha(color, 80))
+        }
+    }
+
+    private fun openTermuxApp() {
+        val error = TermuxBridge.openTermux(this)
+        if (error != null) toast(error)
+    }
+
+    private fun openTermuxSettings() {
+        val error = TermuxBridge.openTermuxSettings(this)
+        if (error != null) toast(error)
+    }
+
+    private fun openAppPermissions() {
+        try {
+            coreWaitingPermission = true
+            val intent = Intent(
+                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.parse("package:" + packageName)
+            )
+            startActivity(intent)
+        } catch (e: Exception) {
+            toast("Nao foi possivel abrir as permissoes: " + (e.message ?: "erro"))
         }
     }
 
