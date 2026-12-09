@@ -19,6 +19,11 @@ import kotlin.math.sin
  *
  * Desenhado em Canvas, sem imagens. Baixo consumo: so anima enquanto esta
  * anexado e visivel; as particulas sao calculadas por seno/cosseno.
+ *
+ * Ajuste Coiso (09/12/2026, branch coiso/orbe-nano): repouso mais visivel
+ * (IDLE 0.16 -> 0.28), mais particulas cintilantes (26 -> 40) e brilho
+ * mais forte, para a esfera ser a protagonista e nao sumir atras das
+ * mensagens. Nenhuma API nova, nenhum comportamento novo.
  */
 class NanoOrbView(context: Context) : View(context) {
 
@@ -28,6 +33,7 @@ class NanoOrbView(context: Context) : View(context) {
     private var phase = 0f
     private var lastFrame = 0L
     private var running = false
+
     private val density = resources.displayMetrics.density
 
     private val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -77,6 +83,7 @@ class NanoOrbView(context: Context) : View(context) {
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
+
         val w = width.toFloat()
         val h = height.toFloat()
         if (w <= 0f || h <= 0f) return
@@ -106,7 +113,7 @@ class NanoOrbView(context: Context) : View(context) {
 
     private fun drawGlow(canvas: Canvas, cx: Float, cy: Float, radius: Float) {
         val glowR = radius * (1.85f + 0.25f * level)
-        val inner = withAlpha(theme.colorB, (44 + 80 * level).toInt().coerceIn(0, 255))
+        val inner = withAlpha(theme.colorB, (70 + 90 * level).toInt().coerceIn(0, 255))
         glowPaint.shader = RadialGradient(
             cx, cy, glowR,
             intArrayOf(inner, withAlpha(theme.colorA, 22), Color.TRANSPARENT),
@@ -118,7 +125,7 @@ class NanoOrbView(context: Context) : View(context) {
     }
 
     private fun drawSphere(canvas: Canvas, cx: Float, cy: Float, radius: Float) {
-        val core = withAlpha(theme.colorB, (150 + 90 * level).toInt().coerceIn(0, 255))
+        val core = withAlpha(theme.colorB, (175 + 80 * level).toInt().coerceIn(0, 255))
         val edge = withAlpha(theme.colorA, 120)
         spherePaint.shader = RadialGradient(
             cx - radius * 0.22f, cy - radius * 0.28f, radius * 1.05f,
@@ -142,7 +149,7 @@ class NanoOrbView(context: Context) : View(context) {
             ringPaint.strokeWidth = (0.9f + 0.5f * level) * density
             ringPaint.color = withAlpha(
                 if (i % 2 == 0) theme.colorB else theme.colorA,
-                (34 + 46 * level).toInt().coerceIn(0, 255)
+                (50 + 46 * level).toInt().coerceIn(0, 255)
             )
             canvas.save()
             canvas.rotate(phase * (14f + i * 9f) + i * 55f, cx, cy)
@@ -162,7 +169,7 @@ class NanoOrbView(context: Context) : View(context) {
     }
 
     private fun drawSparks(canvas: Canvas, cx: Float, cy: Float, radius: Float) {
-        val count = 26
+        val count = 40
         for (i in 0 until count) {
             val lane = i % 3
             val speed = 0.55f + lane * 0.22f
@@ -172,7 +179,7 @@ class NanoOrbView(context: Context) : View(context) {
             val x = cx + cos(angle) * rx
             val y = cy + sin(angle) * ry
             val near = 0.5f + 0.5f * sin(angle * 2f)
-            val alpha = (30 + 120 * level * (0.45f + near)).toInt().coerceIn(0, 255)
+            val alpha = (55 + 120 * level * (0.45f + near)).toInt().coerceIn(0, 255)
             sparkPaint.color = withAlpha(if (i % 2 == 0) theme.colorB else theme.text, alpha)
             val r = (0.9f + near * 1.5f + level * 0.9f) * density
             canvas.drawCircle(x, y, r, sparkPaint)
@@ -180,6 +187,6 @@ class NanoOrbView(context: Context) : View(context) {
     }
 
     companion object {
-        private const val IDLE = 0.16f
+        private const val IDLE = 0.28f
     }
 }
