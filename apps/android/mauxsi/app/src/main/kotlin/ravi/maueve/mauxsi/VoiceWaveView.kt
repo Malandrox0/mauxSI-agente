@@ -13,10 +13,13 @@ import kotlin.math.sin
 /**
  * Onda de voz: barras finas no degradê do tema. Reage quando o app esta
  * ouvindo ou falando; some quando fica inativa.
+ *
+ * Ajuste Coiso (09/12/2026): tema padrao era AURORA, diferente do tema
+ * padrao do app, que e NANO. Unificado para NANO.
  */
 class VoiceWaveView(context: Context) : View(context) {
 
-    private var theme: ThemeSpec = ThemeSpec.AURORA
+    private var theme: ThemeSpec = ThemeSpec.NANO
     private val barPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private var animator: ValueAnimator? = null
     private var phase = 0f

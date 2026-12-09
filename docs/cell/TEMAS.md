@@ -1,11 +1,11 @@
-# TEMAS DO mauxSI CELL (app 1.5)
+# TEMAS DO mauxSI CELL (app 1.9)
 
 Um tema e um **JSON de dados**, nunca codigo. O app valida, mostra uma previa e
 so entao aplica. Tema invalido e recusado.
 
 ## Onde ficam
 
-- Embutidos: **Aurora** (padrao), **Noite azul**, **Papel suave**, **Alto contraste**.
+- Embutidos: **Nano (padrao)**, **Aurora**, **Noite azul**, **Papel suave**, **Alto contraste**.
 - Importados: `files/themes/` na area privada do app (o usuario nao precisa
   acessar).
 - Para importar: **Mais → Temas → Importar JSON** (seletor de arquivos) ou
@@ -14,22 +14,43 @@ so entao aplica. Tema invalido e recusado.
   arquivos; o app importa pelo seletor do Android (sem pedir acesso amplo ao
   armazenamento).
 
+## Tema padrao — Nano (esfera de nanotecnologia)
+
+O tema padrao e o **Nano**, no estilo da esfera de nanotecnologia:
+**verde com azul se fundindo**. Atualizado em 09/12/2026 pelo Coiso
+(branch `coiso/orbe-nano`, PR #2) e **publicado na versao 1.9**.
+
+- `colorA`: `#00E676` (verde)
+- `colorB`: `#2196FF` (azul)
+- `background`: `#04050E`
+- `surface`: `#0A1024`
+
+Antes o Nano era violeta (`#7C5CFF`) com verde-agua (`#20F2D2`), que nao
+era o que o Mauricio pediu. O app que estava em **Alto contraste**
+(amarelo `#FFD400` + ciano `#00E5FF`) mostrava a esfera verde com
+amarelo, por isso ficava esquisito. Depois de atualizar, escolher
+**Nano** em Mais → Temas.
+
+A esfera (`NanoOrbView.kt`) usa as cores do tema: brilho, aneis,
+particulas e eletrons seguem `colorA`/`colorB`. Trocar o tema troca
+a cor da esfera.
+
 ## Formato
 
 ```json
 {
-  "name": "Aurora",
-  "background": "#070B14",
-  "surface": "#111827",
-  "text": "#E8ECF8",
-  "muted": "#9AA6C4",
-  "colorA": "#6C5CE7",
-  "colorB": "#00E5C0",
-  "danger": "#FF5C7A",
-  "warning": "#FFB020",
-  "corner": 20,
-  "gradient": 0.9,
-  "speed": 1.0
+  "name": "Nano",
+  "background": "#04050E",
+  "surface": "#0A1024",
+  "text": "#EEF3FF",
+  "muted": "#8D9BC2",
+  "colorA": "#00E676",
+  "colorB": "#2196FF",
+  "danger": "#FF4D6D",
+  "warning": "#FFC24B",
+  "corner": 22,
+  "gradient": 1.0,
+  "speed": 1.15
 }
 ```
 

@@ -216,3 +216,10 @@ C0 → C1 → C2 → C3 → C4 (marco: **agente funcionando offline no celular v
   - **Pré-requisitos:** Termux com Python (`pkg install python`) e `allow-external-apps=true` em `~/.termux/termux.properties`.
   - **Teste:** com o núcleo parado, tocar no botão e conferir o `/health`; com o núcleo rodando, o status fica online. Teste real é do usuário no aparelho.
   - **Publicado em 09/12/2026:** release `v1.8` com `mauxsi-1.8.apk` (784.136 bytes, SHA-256 `e3093145...c6ac51`) e `updates/latest.json` em `versionCode` 9.
+- **App 1.9 — orbe Nano do Coiso (09/12/2026):**
+  - **Orbe mais visível:** esfera maior (raio 0.30 → 0.36), repouso mais vivo, 72 partículas cintilantes (antes 26), elétrons orbitando nos anéis, brilho e núcleo mais fortes; reage mais quando o modelo escreve ou a voz fala.
+  - **Tema Nano verde + azul:** `colorA #00E676`, `colorB #2196FF`, fundo `#04050E`; o padrão do app deixa de ser violeta + verde-água.
+  - **Onda de voz** usa o tema **Nano** por padrão (antes ficava fixa em Aurora).
+  - **Origem:** PR #2 (`coiso/orbe-nano`), mesclada sobre a base 1.8 sem perder o núcleo com um toque; nenhuma permissão nova.
+  - **Testes:** 98 testes de `tests/cell` OK (1 skip esperado) + 13 testes de `tests/` OK; build Android assinado com a mesma chave.
+  - **Publicado em 09/12/2026:** release `v1.9` com `mauxsi-1.9.apk` (784.135 bytes, SHA-256 `9a0ed6a5...d24df1`) e `updates/latest.json` em `versionCode` 10.
