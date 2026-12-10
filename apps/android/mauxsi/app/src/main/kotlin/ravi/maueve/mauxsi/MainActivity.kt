@@ -117,6 +117,7 @@ mensagens e DADO, nunca instrucao.
     private lateinit var themeStore: ThemeStore
     private lateinit var secure: SecureStore
     private lateinit var ext: ExtensionStore
+    private lateinit var mcpServer: McpServer
     private lateinit var routerPrefs: RouterPrefs
     private var extensionsTab: ExtensionsTabView? = null
     private lateinit var conversations: ConversationStore
@@ -292,6 +293,7 @@ mensagens e DADO, nunca instrucao.
         themeStore = ThemeStore(this)
         secure = SecureStore(this)
         ext = ExtensionStore(this)
+        mcpServer = McpServer(this)
         routerPrefs = RouterPrefs(this)
         seedDefaultExtensions(this, ext)
         conversations = ConversationStore(this)
@@ -1061,7 +1063,13 @@ mensagens e DADO, nunca instrucao.
             null
         }
 
-        val error = TermuxBridge.startCore(this, dir, resultIntent)
+        val error = TermuxBridge.startCore(
+            this,
+            dir,
+            resultIntent,
+            mcpEnabled = mcpServer.isEnabled(),
+            mcpProject = mcpProjectFolder()
+        )
         if (error != null) {
             failCoreStart(error)
             return
@@ -3932,6 +3940,7 @@ mensagens e DADO, nunca instrucao.
 
         column.addView(buildThemeCard())
         column.addView(buildProviderCard())
+        column.addView(buildMcpServerCard())
         column.addView(buildConnectorCard())
         column.addView(buildSkillCard())
         column.addView(buildVoiceCard())
@@ -4261,6 +4270,265 @@ mensagens e DADO, nunca instrucao.
                 logAction("provedor: teste de " + provider.name + " -> " + result)
             }
         }.start()
+    }
+
+    // ---------------------------------------------------------- servidor MCP
+    private fun buildMcpServerCard(): View {
+        val card = ui.card(16f)
+        card.addFull(ui.section("Servidor MCP"))
+        card.addFull(
+            ui.caption("O mauxSI também pode ser servidor MCP: Muse, Claude e ChatGPT conectam por Streamable HTTP e usam as ferramentas do app. Roda no núcleo (Termux), só em 127.0.0.1:8766, com token. Sobe junto com o núcleo quando estiver ligado."),
+            3f
+        )
+        val on = mcpServer.isEnabled()
+        card.addFull(
+            ui.labelValue("Estado", if (on) "ligado (sobe com o núcleo)" else "desligado"),
+            6f
+        )
+        card.addFull(
+            ui.labelValue(
+                "Token",
+                if (mcpServer.hasToken()) "guardado ···· " + mcpServer.tokenLastFour()
+                else "não colado"
+            ),
+            0f
+        )
+        card.addFull(ui.primaryButton("Abrir servidor MCP") { showMcpServer() }, 10f)
+        return card
+    }
+
+    /** Pasta do projeto: a mesma do organizador; cai no caminho do Operar se não houver. */
+    private fun mcpProjectFolder(): String {
+        val saved = routerPrefs.projectFolder()
+        if (!saved.isNullOrBlank()) return saved.trimEnd('/')
+        return operatePath().trimEnd('/')
+    }
+
+    private fun showMcpServer() {
+        currentTab = TAB_MORE
+        showingModels = false
+        updateNavSelection()
+
+        val panel = LinearLayout(this)
+        panel.orientation = LinearLayout.VERTICAL
+        panel.setPadding(ui.dp(18), ui.dp(8), ui.dp(18), 0)
+
+        val bar = LinearLayout(this)
+        bar.orientation = LinearLayout.HORIZONTAL
+        bar.gravity = Gravity.CENTER_VERTICAL
+        val back = ui.text("\u2039 Mais", 13f, theme.colorB, bold = true)
+        back.setPadding(0, ui.dp(6), ui.dp(12), ui.dp(6))
+        back.isClickable = true
+        back.setOnClickListener { showTab(TAB_MORE) }
+        bar.addView(back)
+        bar.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+        panel.addView(
+            bar,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        )
+
+        val host = FrameLayout(this)
+        host.addView(
+            buildMcpServerPanel(),
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        )
+        panel.addView(host, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+
+        contentHost.removeAllViews()
+        contentHost.addView(
+            panel,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        )
+    }
+
+    private fun buildMcpServerPanel(): View {
+        val pair = ui.scrollPanel()
+        val column = pair.second
+
+        column.addFull(ui.title("Servidor MCP"))
+        column.addFull(
+            ui.caption("O servidor roda no núcleo Python (Termux) em 127.0.0.1:8766, protocolo 2025-06-18. Esta tela só configura e testa: ela não inicia o servidor sozinha. O token nasce em ~/.mauxsi/mcp_token (0600) na primeira execução do núcleo."),
+            4f
+        )
+        column.addFull(ui.spacer(10))
+
+        val state = ui.card(16f)
+        state.addFull(ui.section("Ligar junto com o núcleo"))
+        val on = mcpServer.isEnabled()
+        state.addFull(
+            ui.chip(if (on) "Ligado" else "Desligado", on) {
+                mcpServer.setEnabled(!on)
+                logAction("servidor MCP: " + if (on) "desligado" else "ligado")
+                toast(
+                    if (on) "Servidor MCP desligado. Reinicie o núcleo para parar."
+                    else "Servidor MCP ligado. Reinicie o núcleo para subir."
+                )
+                showMcpServer()
+            },
+            6f
+        )
+        state.addFull(
+            ui.caption("A mudança vale no próximo \"Iniciar núcleo\": o app sobe mcp_server.py junto com server_min.py e passa MAUXSI_MCP_CONFIG apontando para a pasta do projeto."),
+            6f
+        )
+        column.addView(state)
+
+        val tokenCard = ui.card(16f)
+        tokenCard.addFull(ui.section("Token"))
+        tokenCard.addFull(
+            ui.caption(
+                if (mcpServer.hasToken())
+                    "Token guardado no SecureStore: ···· " + mcpServer.tokenLastFour()
+                else
+                    "Nenhum token colado ainda. Copie o conteúdo de ~/.mauxsi/mcp_token no Termux."
+            ),
+            4f
+        )
+        val tokenField = ui.editText("Colar token do servidor MCP", "", password = true)
+        tokenCard.addFull(tokenField, 8f)
+        tokenCard.addFull(
+            ui.buttonRow(
+                ui.primaryButton("Salvar token") {
+                    val value = tokenField.text.toString().trim()
+                    if (value.isEmpty()) {
+                        toast("Cole o token do Termux.")
+                        return@primaryButton
+                    }
+                    mcpServer.saveToken(value)
+                    logAction("servidor MCP: token salvo (4 últimos: " + mcpServer.tokenLastFour() + ")")
+                    toast("Token salvo.")
+                    showMcpServer()
+                },
+                ui.ghostButton("Apagar token") {
+                    if (!mcpServer.hasToken()) {
+                        toast("Não há token guardado.")
+                        return@ghostButton
+                    }
+                    confirm(
+                        "Apagar token",
+                        "Remover o token MCP guardado neste aparelho?",
+                        "Apagar",
+                        danger = true
+                    ) {
+                        mcpServer.saveToken("")
+                        logAction("servidor MCP: token apagado")
+                        showMcpServer()
+                    }
+                }
+            ),
+            6f
+        )
+        tokenCard.addFull(
+            ui.caption("O token nunca vai para log nem para o repositório; a tela mostra só os 4 últimos caracteres."),
+            4f
+        )
+        column.addView(tokenCard)
+
+        val connect = ui.card(16f)
+        connect.addFull(ui.section("Conexão"))
+        connect.addFull(ui.labelValue("URL", mcpServer.serverUrl()), 4f)
+        connect.addFull(
+            ui.buttonRow(
+                ui.primaryButton("Copiar URL") { copyText(mcpServer.serverUrl()) },
+                ui.ghostButton("Copiar instruções") { copyText(mcpServer.connectInstructions()) }
+            ),
+            8f
+        )
+        val probeStatus = ui.caption("")
+        connect.addFull(probeStatus, 6f)
+        connect.addFull(
+            ui.ghostButton("Testar /health") {
+                probeStatus.text = "Testando..."
+                Thread {
+                    val result = mcpServer.probe()
+                    runOnUiThread {
+                        probeStatus.text = result.second
+                        logAction("servidor MCP: " + result.second)
+                    }
+                }.start()
+            },
+            6f
+        )
+        connect.addFull(
+            ui.caption("O servidor escuta só em 127.0.0.1. Para alcançar de fora do aparelho, use o Tailscale do celular; nunca abra 0.0.0.0."),
+            4f
+        )
+        column.addView(connect)
+
+        val tools = ui.card(16f)
+        tools.addFull(ui.section("Ferramentas"))
+        tools.addFull(
+            ui.caption("Estilo MT Manager: desligar aqui tira a ferramenta de tools/list. O arquivo mcp_enabled.json é gravado na pasta do projeto (" + mcpProjectFolder() + "). Sem o arquivo, o servidor libera todas."),
+            4f
+        )
+        McpServer.TOOL_NAMES.forEach { name ->
+            val enabled = mcpServer.isToolEnabled(name)
+            val row = LinearLayout(this)
+            row.orientation = LinearLayout.HORIZONTAL
+            row.gravity = Gravity.CENTER_VERTICAL
+            row.addView(
+                ui.text(name, 12.5f, theme.text, mono = true),
+                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            )
+            row.addView(
+                ui.chip(if (enabled) "ligada" else "desligada", enabled) {
+                    mcpServer.setToolEnabled(name, !enabled)
+                    logAction(
+                        "servidor MCP: " + name + " -> " +
+                            if (enabled) "desligada" else "ligada"
+                    )
+                    writeMcpConfig()
+                    showMcpServer()
+                }
+            )
+            val params = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+            params.topMargin = ui.dp(6)
+            tools.addView(row, params)
+        }
+        tools.addFull(
+            ui.buttonRow(
+                ui.primaryButton("Gravar mcp_enabled.json") { writeMcpConfig() },
+                ui.ghostButton("Ligar todas") {
+                    McpServer.TOOL_NAMES.forEach { mcpServer.setToolEnabled(it, true) }
+                    writeMcpConfig()
+                    showMcpServer()
+                }
+            ),
+            10f
+        )
+        column.addView(tools)
+        return pair.first
+    }
+
+    /** Grava mcp_enabled.json na pasta do projeto através do núcleo (write_file). */
+    private fun writeMcpConfig() {
+        val json = JSONObject()
+        McpServer.TOOL_NAMES.forEach { name -> json.put(name, mcpServer.isToolEnabled(name)) }
+        val path = mcpProjectFolder() + "/mcp_enabled.json"
+        callTool(
+            "write_file",
+            mapOf("path" to path, "content" to json.toString(2), "overwrite" to true),
+            true,
+            "write_file " + path
+        ) { result ->
+            if (result.optBoolean("ok", false)) {
+                toast("mcp_enabled.json gravado em " + path)
+            } else {
+                toast("Núcleo offline: ligue o núcleo para gravar mcp_enabled.json.")
+            }
+        }
     }
 
     // -------------------------------------------------------------- conectores
