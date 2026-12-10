@@ -35,7 +35,9 @@ Assistido: a primeira chamada devolve `approval_required` com um
 `call_id`; o cliente reenvia com `"approve": true` dentro de
 `arguments` (mesmo modelo do POST /tool do server_min.py).
 As ferramentas desligadas no arquivo mcp_enabled.json (ao lado deste
-arquivo, ou na pasta do projeto) nem aparecem em tools/list.
+arquivo, ou na pasta do projeto) nem aparecem em tools/list. O caminho
+pode vir de MAUXSI_MCP_CONFIG quando o app sobe o servidor junto do
+núcleo ("Iniciar núcleo" > Servidor MCP).
 
 Ferramentas (v1): as 11 do núcleo (list_dir, read_file, search_text,
 write_file, make_dir, copy, move, delete, undo, trash_list,
@@ -142,7 +144,9 @@ class McpCore:
         self.mcp_tools = register_mcp_tools(
             self.core.registry,
             enabled=load_enabled_tools(
-                config_path or os.path.join(HERE, "mcp_enabled.json")))
+                config_path
+                or os.environ.get("MAUXSI_MCP_CONFIG")
+                or os.path.join(HERE, "mcp_enabled.json")))
         self.token = load_or_create_token()
         self.sessions = set()
 

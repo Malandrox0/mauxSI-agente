@@ -36,7 +36,23 @@ class McpServer(private val context: Context) {
         const val MCP_PATH = "/mcp"
         const val TOKEN_NAME = "mcp_server_token"
         private const val PREFS = "mauxsi_mcp"
+
+        /**
+         * Ferramentas expostas pelo servidor (11 do núcleo + 3 de APK/projeto).
+         * A ordem aqui é a mesma de `runtimes/android/mcp_server.py`.
+         */
+        val TOOL_NAMES = listOf(
+            "list_dir", "read_file", "search_text", "write_file", "make_dir",
+            "copy", "move", "delete", "undo", "trash_list", "run_command",
+            "apk_info", "apk_sign", "project_create"
+        )
     }
+
+    /** Lista fixa das ferramentas aceitas em `mcp_enabled.json`. */
+    fun toolNames(): List<String> = TOOL_NAMES
+
+    /** Se ja existe token colado (sem revelar o valor). */
+    fun hasToken(): Boolean = !token().isNullOrBlank()
 
     private val store = SecureStore(context)
     private val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)

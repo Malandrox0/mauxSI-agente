@@ -62,15 +62,20 @@ object TermuxBridge {
 
     /**
      * Dispara o comando que inicia `server_min.py` em background.
+     * Se `mcpEnabled`, sobe tambem o `mcp_server.py` (127.0.0.1:8766) e o
+     * encerra junto com o nucleo; `mcpProject` aponta para a pasta do projeto,
+     * onde o app grava `mcp_enabled.json`.
      * Devolve null quando o Termux aceitou o pedido, ou o erro exato para a tela.
      */
     fun startCore(
         context: Context,
         coreDir: String,
-        resultIntent: PendingIntent?
+        resultIntent: PendingIntent?,
+        mcpEnabled: Boolean = false,
+        mcpProject: String = ""
     ): String? {
         val absolute = normalizeDir(coreDir)
-        val script = buildScript(absolute)
+        val script = buildScript(absolute, mcpEnabled, mcpProject)
         val intent = Intent().apply {
             setClassName(PACKAGE, SERVICE)
             action = ACTION_RUN
@@ -136,15 +141,33 @@ object TermuxBridge {
         }
     }
 
-    private fun buildScript(dir: String): String {
-        val quoted = "'" + dir.replace("'", "'\\''") + "'"
+    private fun buildScript(dir: String, mcpEnabled: Boolean, mcpProject: String): String {
+        val quoted = shellQuote(dir)
+        val mcpStart = if (mcpEnabled) {
+            val config = if (mcpProject.isBlank()) "" else
+                normalizeDir(mcpProject).trimEnd('/') + "/mcp_enabled.json"
+            val env = if (config.isEmpty()) "" else
+                "export MAUXSI_MCP_CONFIG=" + shellQuote(config) + "; "
+            env + "python3 mcp_server.py >> \"\$HOME/.mauxsi/mcp.log\" 2>&1 & MCP_PID=\$!; "
+        } else {
+            ""
+        }
+        val mcpStop = if (mcpEnabled) {
+            "; if [ -n \"\$MCP_PID\" ]; then kill \"\$MCP_PID\" 2>/dev/null; fi"
+        } else {
+            ""
+        }
         return "mkdir -p \"\$HOME/.mauxsi\"; " +
             "cd $quoted || { echo \"mauxSI: pasta do nucleo nao encontrada: $dir\" >&2; exit 127; }; " +
             "command -v python3 >/dev/null 2>&1 || " +
             "{ echo 'mauxSI: python3 nao encontrado no Termux. Rode: pkg install python' >&2; exit 127; }; " +
             "echo \"[\$(date)] iniciando nucleo\" >> \"\$HOME/.mauxsi/core.log\"; " +
-            "set -o pipefail; python3 server_min.py 2>&1 | tee -a \"\$HOME/.mauxsi/core.log\""
+            "set -o pipefail; " + mcpStart +
+            "python3 server_min.py 2>&1 | tee -a \"\$HOME/.mauxsi/core.log\"" + mcpStop
     }
+
+    private fun shellQuote(value: String): String =
+        "'" + value.replace("'", "'\\''") + "'"
 }
 
 /** Resultado de uma tentativa de iniciar o nucleo. */

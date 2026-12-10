@@ -133,7 +133,7 @@ class McpTest(unittest.TestCase):
 
     def test_list_dir_and_read(self):
         self._initialize()
-        with open(os.path.join(self.box, "oi.txt"), "w") as fh:
+        with open(os.path.join(self.box, "oi.txt"), "w", encoding="utf-8") as fh:
             fh.write("olá mauxSI")
         err, text = self._call("list_dir", {"path": self.box})
         self.assertFalse(err)
