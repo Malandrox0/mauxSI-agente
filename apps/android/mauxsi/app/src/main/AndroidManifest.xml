@@ -3,14 +3,21 @@
     package="ravi.maueve.mauxsi">
 
     <uses-permission android:name="android.permission.INTERNET"/>
+
+    <!-- Nucleo nativo (v1.11): o cerebro roda dentro do app como servico
+         em primeiro plano. Sem Termux, sem outro app. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+
     <!-- Necessaria para o proprio app entregar o APK novo ao instalador do sistema. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
+
     <!-- Voz: reconhecimento/ditado. O microfone so e usado quando o usuario pede. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
     <uses-feature android:name="android.hardware.microphone" android:required="false"/>
-    <!-- Ligar o nucleo no Termux com um toque. O usuario concede em
-         App Info > Permissoes > Permissoes adicionais. Sem isso, o app explica
-         o que fazer e nao tenta executar nada. -->
+
+    <!-- Fallback OPCIONAL (v1.11): ligar o nucleo antigo no Termux com um toque.
+         O usuario concede em App Info > Permissoes > Permissoes adicionais.
+         O app NUNCA exige o Termux para funcionar: o nucleo nativo e o padrao. -->
     <uses-permission android:name="com.termux.permission.RUN_COMMAND"/>
 
     <!-- Visibilidade de apps no Android 11+ (reconhecedor de voz, TTS, links e Termux). -->
@@ -36,6 +43,7 @@
         android:networkSecurityConfig="@xml/network_security_config"
         android:supportsRtl="true"
         android:theme="@style/Theme.App">
+
         <activity
             android:name=".MainActivity"
             android:exported="true"
@@ -46,11 +54,20 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+
         <!-- Recebe o resultado do comando que liga o nucleo (PendingIntent do Termux).
              Nao e exportado: so o proprio app entrega o resultado. -->
         <service
             android:name=".CoreResultService"
             android:exported="false"/>
+
+        <!-- Nucleo nativo (v1.11): servico em primeiro plano que roda o
+             cerebro dentro do app (127.0.0.1:8765). Nao exportado. -->
+        <service
+            android:name=".NativeCoreService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync"/>
+
         <!-- So entrega o APK baixado por ele mesmo; nao exposto a outros apps. -->
         <provider
             android:name=".ApkProvider"
