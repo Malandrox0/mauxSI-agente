@@ -247,7 +247,11 @@ class ExtensionsTabView(
                 }
                 category = "Todas"
                 detailId = null
+                // O chip de segmento faz parte da tela inteira: so renderList()
+                // nao troca o destaque do chip. refresh() reconstroi a aba com o
+                // segmento novo ja selecionado.
                 renderList()
+                callbacks.refresh()
             },
             10f
         )

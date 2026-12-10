@@ -1,8 +1,8 @@
 {
-  "versionCode": 10,
-  "versionName": "1.9",
-  "notes": "Orbe Nano mais visivel e cintilante, tema Nano verde+azul e onda de voz no tema Nano. Inclui o nucleo com um toque da 1.8.",
-  "apk_url": "https://github.com/Malandrox0/mauxSI-agente/releases/download/v1.9/mauxsi-1.9.apk",
-  "apk_sha256": "9a0ed6a5243aa69063947c44da7c826add6c7c8892ac998082bd61ab30d24df1",
+  "versionCode": 11,
+  "versionName": "1.10",
+  "notes": "Aba Extensoes (skills, plugins e conectores), cliente MCP real com Testar MCP, roteador multi-modelo (visao/texto/voz) e organizador de pasta de projeto que so move com confirmacao. Nucleo, Chat e Operar seguem iguais.",
+  "apk_url": "https://github.com/Malandrox0/mauxSI-agente/releases/download/v1.10/mauxsi-1.10.apk",
+  "apk_sha256": "f3c4e4e83bf0e0ae161204dc18b972f8b9a067fa86044e9ae05ebbf83bfdf48f",
   "page_url": "https://github.com/Malandrox0/mauxSI-agente/releases"
 }

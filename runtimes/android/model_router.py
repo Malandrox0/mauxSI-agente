@@ -129,9 +129,11 @@ def plan_organization(project_folder: str, files) -> list:
         if parent in categories:
             continue
         category = category_for(name)
+        # Sempre com "/" (contrato do Android); os.path.join usaria "\" no Windows.
+        to_folder = project_folder.rstrip("/\\") + "/" + category
         plan.append(PlannedMove(
             from_path=f,
-            to_folder=os.path.join(project_folder, category),
+            to_folder=to_folder,
             reason=f"Categoria: {category}",
         ))
     return plan
