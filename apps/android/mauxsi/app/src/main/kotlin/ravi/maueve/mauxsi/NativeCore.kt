@@ -75,6 +75,7 @@ class NativeCore(
     private fun ownRoots(): List<String> = allowedRoots()
 
     private val tools = NativeFileTools(trashRoot, ownRoots())
+    private val apks = NativeApkTools(ownRoots(), filesDir)
 
     data class ToolDef(
         val name: String,
@@ -97,7 +98,9 @@ class NativeCore(
         ToolDef("run_command", NativeRisk.EXECUTE, "terminal", "Executa um comando no shell do proprio app, com timeout e pasta restrita."),
         ToolDef("model_status", NativeRisk.READ, "modelo", "Diz se ha modelo GGUF carregado no motor do app e qual."),
         ToolDef("model_load", NativeRisk.EXECUTE, "modelo", "Carrega um arquivo .gguf no motor do app (llama.cpp). Nao usa Termux."),
-        ToolDef("model_generate", NativeRisk.EXECUTE, "modelo", "Gera texto com o modelo local carregado, offline.")
+        ToolDef("model_generate", NativeRisk.EXECUTE, "modelo", "Gera texto com o modelo local carregado, offline."),
+        ToolDef("apk_info", NativeRisk.READ, "apk", "Inspeciona um APK: entradas, tamanhos, SHA-256, dex e assinatura (v1/v2). Nao instala."),
+        ToolDef("apk_search", NativeRisk.READ, "apk", "Procura um texto dentro de um APK (dex, manifest, xml) sem descompilar.")
     )
 
     fun toolsJson(): JSONArray {
@@ -212,6 +215,14 @@ class NativeCore(
                     args.optDouble("temperature", 0.35).toFloat()
                 )
             }
+            "apk_info" -> apks.info(args.getString("path"))
+            "apk_search" -> apks.search(
+                args.getString("path"),
+                args.getString("pattern"),
+                args.optInt("max_results", NativeApkTools.MAX_SEARCH_RESULTS),
+                args.optBoolean("case_sensitive", true),
+                args.optLong("max_entry_bytes", NativeApkTools.DEFAULT_ENTRY_BYTES)
+            )
             "list_dir" -> tools.listDir(args.optString("path", "."))
             "read_file" -> tools.readFile(args.optString("path"), args.optInt("max_bytes", NativeFileTools.MAX_READ))
             "search_text" -> tools.searchText(

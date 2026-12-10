@@ -38,14 +38,15 @@ class McpServer(private val context: Context) {
         private const val PREFS = "mauxsi_mcp"
 
         /**
-         * Ferramentas expostas pelo servidor (14 do nucleo + 3 de APK/projeto).
+         * Ferramentas expostas pelo servidor MCP (as do nucleo nativo + as que
+         * so existem no servidor Python: apk_sign e project_create).
          * A ordem aqui e a mesma de `runtimes/android/mcp_server.py`.
          */
         val TOOL_NAMES = listOf(
             "list_dir", "read_file", "search_text", "write_file", "make_dir",
             "copy", "move", "delete", "undo", "trash_list", "run_command",
             "model_status", "model_load", "model_generate",
-            "apk_info", "apk_sign", "project_create"
+            "apk_info", "apk_search", "apk_sign", "project_create"
         )
     }
 
@@ -94,7 +95,7 @@ class McpServer(private val context: Context) {
             "Autenticação: Authorization: Bearer <token do app, em Mais > Servidor MCP>\n" +
             "Ferramentas: list_dir, read_file, search_text, write_file, make_dir, " +
             "copy, move, delete, undo, trash_list, run_command, apk_info, " +
-            "apk_sign, project_create.\n" +
+            "apk_search, apk_sign, project_create.\n" +
             "Escrita, execução e exclusão pedem aprovação no modo Assistido: " +
             "a primeira chamada devolve approval_required; reenvie com " +
             "\"approve\": true.\n" +

@@ -26,6 +26,10 @@ O que este módulo FAZ (v1, honesto):
   SE o `aapt2` existir no aparelho, extrai package/versão/SDKs com
   `aapt2 dump badging`. Sem aapt2, esses campos voltam nulos com o motivo.
   Não descompila, não edita smali/dex (isso é trabalho futuro, C8).
+- apk_search: procura um texto dentro das entradas de texto do APK
+  (`classes*.dex`, `AndroidManifest.xml`, `.xml`, `.json`, `.txt`), com
+  limite de bytes por entrada e de resultados. Busca crua, sem descompilar;
+  responde "esse APK tem tal recurso?" sem precisar de aapt2.
 - apk_sign: usa o `apksigner` do sistema quando ele existe (keystore de
   debug gerado com `keytool` quando preciso, ou keystore do usuário);
   sem apksigner, devolve erro claro em vez de fingir que assinou.
@@ -61,6 +65,10 @@ APK_INFO = ToolSpec(
     "apk_info", CATEGORY,
     "Lê informações de um APK: entradas do ZIP, hashes, assinaturas e, "
     "com aapt2, package/versão/SDKs", Risk.READ)
+APK_SEARCH = ToolSpec(
+    "apk_search", CATEGORY,
+    "Procura um texto dentro de um APK (dex, manifest, xml) sem descompilar; "
+    "limitado por entrada e por número de resultados", Risk.READ)
 APK_SIGN = ToolSpec(
     "apk_sign", CATEGORY,
     "Assina um APK com apksigner (keystore de debug ou do usuário); "
@@ -70,7 +78,7 @@ PROJECT_CREATE = ToolSpec(
     "Cria o esqueleto de um projeto novo: android_app, java_library ou "
     "android_splitscreen (Gradle, Kotlin/Java)", Risk.WRITE)
 
-SPECS = (APK_INFO, APK_SIGN, PROJECT_CREATE)
+SPECS = (APK_INFO, APK_SEARCH, APK_SIGN, PROJECT_CREATE)
 
 # --- apk_info ------------------------------------------------------------
 
@@ -147,6 +155,88 @@ def apk_info(path):
         result["target_sdk"] = None
         result["badging_note"] = note
     return result
+
+
+# --- apk_search ----------------------------------------------------------
+
+_TEXTUAL_SUFFIXES = (".dex", ".xml", ".json", ".txt", ".properties",
+                     ".rels", ".version")
+_MAX_TOTAL_SEARCH_BYTES = 64_000_000
+
+
+def _textual(name):
+    lower = name.lower()
+    return (lower == "androidmanifest.xml") or lower.endswith(_TEXTUAL_SUFFIXES)
+
+
+def apk_search(path, pattern, max_results=40, case_sensitive=True,
+               max_entry_bytes=8_000_000):
+    """Procura `pattern` dentro das entradas de texto do APK.
+
+    Não descompila: compara bytes (UTF-8) nas entradas `.dex`, `.xml`,
+    `.json`, `.txt` e afins. Respeita `max_entry_bytes` por entrada, um teto
+    total de 48 MB varridos e `max_results` (máximo 40).
+    """
+    if is_protected(path):
+        raise PermissionError("caminho protegido: %s" % path)
+    if not path or not os.path.isfile(path):
+        raise ValueError("apk não encontrado: %s" % path)
+    if not pattern:
+        raise ValueError("pattern vazio")
+    try:
+        limit = max(1, min(int(max_results), 40))
+    except (TypeError, ValueError):
+        limit = 40
+    try:
+        per_entry = max(1000, min(int(max_entry_bytes), 16_000_000))
+    except (TypeError, ValueError):
+        per_entry = 8_000_000
+    needle = pattern if case_sensitive else pattern.lower()
+    matches = []
+    scanned_entries = 0
+    scanned_bytes = 0
+    truncated = False
+    try:
+        zf = zipfile.ZipFile(path)
+    except zipfile.BadZipFile:
+        raise ValueError("arquivo não é um APK/ZIP válido: %s" % path)
+    with zf:
+        for info in zf.infolist():
+            if len(matches) >= limit or scanned_bytes >= _MAX_TOTAL_SEARCH_BYTES:
+                truncated = True
+                break
+            if info.is_dir() or not _textual(info.filename):
+                continue
+            if info.file_size <= 0 or info.file_size > per_entry:
+                continue
+            raw = zf.read(info)
+            scanned_bytes += len(raw)
+            scanned_entries += 1
+            text = raw.decode("utf-8", "replace")
+            haystack = text if case_sensitive else text.lower()
+            start = 0
+            while len(matches) < limit:
+                at = haystack.find(needle, start)
+                if at < 0:
+                    break
+                begin = max(0, at - 40)
+                end = min(len(text), at + len(needle) + 80)
+                snippet = re.sub(r"[\x00-\x1f]", " ", text[begin:end]).strip()
+                matches.append({"entry": info.filename, "offset": at,
+                                "snippet": snippet})
+                start = at + len(needle)
+        if not zf.infolist():
+            truncated = False
+    return {
+        "path": os.path.abspath(path),
+        "pattern": pattern,
+        "pattern_bytes": len(pattern.encode("utf-8")),
+        "matches": matches,
+        "matches_count": len(matches),
+        "scanned_entries": scanned_entries,
+        "scanned_bytes": scanned_bytes,
+        "truncated": truncated,
+    }
 
 
 # --- apk_sign ------------------------------------------------------------
@@ -444,6 +534,12 @@ class McpTools:
     def apk_info(self, path):
         return apk_info(path)
 
+    def apk_search(self, path, pattern, max_results=40, case_sensitive=True,
+                   max_entry_bytes=8_000_000):
+        return apk_search(path, pattern, max_results=max_results,
+                          case_sensitive=case_sensitive,
+                          max_entry_bytes=max_entry_bytes)
+
     def apk_sign(self, path, keystore=None, alias=None, storepass=None,
                  keypass=None):
         return apk_sign(path, keystore=keystore, alias=alias,
@@ -460,9 +556,11 @@ def build_mcp_tools(enabled=None):
 
 
 def register_mcp_tools(registry, enabled=None):
-    """Registra apk_info/apk_sign/project_create no registry do núcleo."""
+    """Registra apk_info/apk_search/apk_sign/project_create no registry do núcleo."""
     tools = McpTools(enabled)
     registry.register(APK_INFO, tools.apk_info)
+    registry.register(APK_SEARCH, tools.apk_search)
     registry.register(APK_SIGN, tools.apk_sign)
     registry.register(PROJECT_CREATE, tools.project_create)
     return tools
+

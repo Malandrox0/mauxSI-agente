@@ -123,11 +123,12 @@ class McpTest(unittest.TestCase):
         names = [t["name"] for t in data["result"]["tools"]]
         for expected in ("list_dir", "read_file", "write_file", "copy",
                          "move", "delete", "run_command", "apk_info",
-                         "apk_sign", "project_create"):
+                         "apk_search", "apk_sign", "project_create"):
             self.assertIn(expected, names)
         schemas = {t["name"]: t["inputSchema"]
                    for t in data["result"]["tools"]}
         self.assertIn("path", schemas["read_file"]["required"])
+        self.assertIn("pattern", schemas["apk_search"]["required"])
         self.assertIn("root", schemas["project_create"]["required"])
         self.assertIn("variant", schemas["project_create"]["required"])
 
@@ -206,6 +207,28 @@ class McpTest(unittest.TestCase):
         self.assertEqual(len(info["sha256"]), 64)
         self.assertIn("META-INF/CERT.RSA", info["signature_files"])
         self.assertIsNone(info["package"])  # sem aapt2 no PC de teste
+
+    def test_apk_search_finds_text_in_dex(self):
+        self._initialize()
+        apk = os.path.join(self.box, "busca.apk")
+        with zipfile.ZipFile(apk, "w") as zf:
+            zf.writestr("AndroidManifest.xml", b"package=mauxsi")
+            zf.writestr("classes.dex", b"dex\n035\x00mauxsi_native_tool\x00")
+            zf.writestr("assets/ignorado.bin", b"mauxsi_native_tool")
+        err, text = self._call("apk_search", {"path": apk,
+                                              "pattern": "mauxsi_native_tool"})
+        self.assertFalse(err, text)
+        found = json.loads(text)
+        entries = {m["entry"] for m in found["matches"]}
+        self.assertIn("classes.dex", entries)
+        self.assertNotIn("assets/ignorado.bin", entries)  # so entradas de texto
+        self.assertGreaterEqual(found["matches_count"], 1)
+
+        err, text = self._call("apk_search", {"path": apk,
+                                              "pattern": "MAUXSI_NATIVE",
+                                              "case_sensitive": False})
+        self.assertFalse(err, text)
+        self.assertGreaterEqual(json.loads(text)["matches_count"], 1)
 
     def test_apk_sign_without_apksigner(self):
         self._initialize()

@@ -117,6 +117,32 @@ object ModelCatalog {
             note = "Melhor qualidade para 3-4 GB de RAM."
         ),
         ModelSpec(
+            id = "lfm2.5-1.2b",
+            name = "LFM2.5 1.2B Instruct",
+            paramsB = 1.2,
+            quant = "Q4_K_M",
+            sizeBytes = 730_895_168L,
+            minRamBytes = 1536L * MIB,
+            contextLength = 32768,
+            file = "LFM2.5-1.2B-Instruct-Q4_K_M.gguf",
+            repo = "LiquidAI/LFM2.5-1.2B-Instruct-GGUF",
+            license = "LFM Open License",
+            note = "Pequeno e rapido; oficial da Liquid, bom para 2-3 GB."
+        ),
+        ModelSpec(
+            id = "lfm2.5-2.6b",
+            name = "LFM2.5 2.6B",
+            paramsB = 2.6,
+            quant = "Q4_K_M",
+            sizeBytes = 1_674_454_848L,
+            minRamBytes = 3L * GIB,
+            contextLength = 32768,
+            file = "LFM2.5-2.6B-Q4_K_M.gguf",
+            repo = "LiquidAI/LFM2.5-2.6B-GGUF",
+            license = "LFM Open License",
+            note = "Meio-termo entre 1B e 3B; oficial da Liquid."
+        ),
+        ModelSpec(
             id = "llama-3.2-3b",
             name = "Llama 3.2 3B Instruct",
             paramsB = 3.0,
