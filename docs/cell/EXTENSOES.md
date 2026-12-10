@@ -72,3 +72,15 @@ Tres coisas parecidas, com regras diferentes:
 
 - `docs/cell/exemplos/habilidade-resumo.json`
 - `docs/cell/exemplos/plugin-exemplo.json`
+
+## Aba Extensões (app 1.10)
+
+A aba **Extensões** reúne Skills, Plugins e Conectores num só lugar (Skills | Plugins | Conectores), com busca, filtro por categoria, liga/desliga das instaladas e ficha de detalhe com permissões e custo sempre ligado em tokens. O conjunto padrão ligado para vibecoding é: frontend-design, webapp-testing, code-review, run, verify, docx, xlsx, pptx, pdf, conector GitHub (leitura), plugins playwright, context7 e commit-commands. A skill doctor existe no catálogo mas fica desligada (uso manual). Opções pro — importar manifesto JSON, cadastrar conector por URL, temas e voz — continuam em Mais (Ajustes).
+
+### Cliente MCP real
+
+O cliente MCP (`McpClient.kt`) fala **Streamable HTTP** apenas (sem stdio no Android): `initialize` → `notifications/initialized` → `tools/list` → `tools/call`, versão de protocolo `2025-06-18`, com `mcp-session-id` e token do SecureStore (Bearer / X-Api-Key) quando o conector tiver um. O teste real de conexão está na aba Extensões (botão "Testar MCP"). As ferramentas MCP ainda NÃO estão ligadas ao loop do agente nem à Policy Engine: o cliente lista e chama ferramentas, mas o agente ainda não as usa.
+
+### Roteador multi-modelo e pasta de projeto
+
+Ver `docs/cell/ROADMAP.md`, seção 8 (App 1.10): papéis visão/texto/voz com o GGUF de cada papel registrado em preferências (a troca real de modelo depende do motor de inferência, C3.4, que ainda não existe) e organizador de pasta de projeto com confirmação antes de mover.
