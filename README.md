@@ -407,3 +407,16 @@ A estratégia prevista é híbrida:
 - Ecossistema de extensões e integrações.
 
 **Licença: ainda não definida.** Até sua publicação, não se deve presumir autorização irrestrita de redistribuição ou uso do código.
+
+## Apoie o projeto
+
+O mauxSI é gratuito e feito à mão. Se ele te ajuda, uma doação mantém o desenvolvimento andando — qualquer valor, em Pix ou cripto. O projeto nasceu do sonho de um agente de verdade, que trabalha comigo online e offline, no celular e no PC; cada ajuda, por menor que seja, vira tempo para continuar construindo.
+
+- **Pix (chave aleatória):** `58e9dc02-89cc-41e4-8b84-4078b40f5e7c` — Mauricio da Silva Xavier (Nubank)
+- **BTC:** `1NqMND4t8uzcPBuq3Z6WN9RounKXF6eXpL`
+- **BNB (BNB Chain):** `0xa0f1958864d09dd9365f7c642de151b11159d01c`
+- **USDT (TRC20 / TRON):** `TDYQVWb4Cs8rVL8LifBXmJRLaEjRqKUxbN`
+
+> Confira a rede antes de enviar: USDT em rede errada se perde. Nunca envie para um endereço de outra moeda.
+
+Mais detalhes em [`docs/DONATE.md`](docs/DONATE.md).
