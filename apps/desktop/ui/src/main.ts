@@ -9,8 +9,10 @@ import {
   type SessionDetail,
   type SessionInfo,
 } from "./lib/bridge";
+import { NanoOrb } from "./orb";
 
 type ViewName = "chat" | "operar";
+type ThemeName = "nano" | "contraste";
 
 type ToolRunResult = {
   call_id?: string;
@@ -19,11 +21,27 @@ type ToolRunResult = {
   error?: string;
 };
 
+type OrbDebug = {
+  pulse: (strength?: number) => void;
+  setVoice: (level: number | null) => void;
+  getLevel: () => number;
+  relax: () => void;
+  render: (dt?: number) => void;
+};
+
+const THEME_KEY = "mauxsi.theme";
+
 let bridge: DesktopCoreBridge | null = null;
 let info: BridgeInfo | null = null;
 let sessions: SessionInfo[] = [];
 let currentSessionId: string | null = null;
 let currentDir = "";
+let orb: NanoOrb | null = null;
+let voiceMode = false;
+let lastAssistantText = "";
+let voicePulseTimer = 0;
+let voiceTicks = 0;
+let voiceSilent = 0;
 
 function setStatus(text: string): void {
   const alvo = document.querySelector<HTMLElement>("#status-text");
@@ -60,6 +78,170 @@ function setChatNote(text: string): void {
   }
 }
 
+function savedTheme(): ThemeName {
+  try {
+    return localStorage.getItem(THEME_KEY) === "contraste" ? "contraste" : "nano";
+  } catch {
+    return "nano";
+  }
+}
+
+function applyTheme(name: ThemeName): void {
+  document.documentElement.dataset.theme = name;
+  try {
+    localStorage.setItem(THEME_KEY, name);
+  } catch {
+    // Sem localStorage: tema vale só para esta sessão.
+  }
+  const botao = document.querySelector<HTMLButtonElement>("#theme-toggle");
+  if (botao) {
+    const contraste = name === "contraste";
+    botao.textContent = contraste ? "Nano" : "Alto contraste";
+    botao.setAttribute("aria-pressed", String(contraste));
+    botao.title = contraste
+      ? "Voltar ao tema Nano"
+      : "Alternar para o tema Alto contraste";
+  }
+  orb?.setTheme();
+}
+
+function updateVoiceButton(): void {
+  const botao = document.querySelector<HTMLButtonElement>("#voice-toggle");
+  if (!botao) {
+    return;
+  }
+  botao.setAttribute("aria-pressed", String(voiceMode));
+  botao.textContent = voiceMode ? "Voz ativa" : "Voz";
+  botao.title = voiceMode
+    ? "Parar a voz e o orbe"
+    : "Ler a última resposta em voz alta e reagir com o orbe";
+}
+
+function pararPulsoVoz(): void {
+  if (voicePulseTimer) {
+    window.clearInterval(voicePulseTimer);
+    voicePulseTimer = 0;
+  }
+}
+
+/** Acompanha `speechSynthesis.speaking`: o orbe pulsa durante toda a fala. */
+function iniciarPulsoVoz(): void {
+  pararPulsoVoz();
+  voiceTicks = 0;
+  voiceSilent = 0;
+  voicePulseTimer = window.setInterval(() => {
+    voiceTicks += 1;
+    if (!voiceMode) {
+      pararPulsoVoz();
+      orb?.setSpeaking(false);
+      return;
+    }
+    const sintese = (window as Window & { speechSynthesis?: SpeechSynthesis })
+      .speechSynthesis;
+    const falando = Boolean(sintese?.speaking);
+    if (falando) {
+      voiceSilent = 0;
+      orb?.setSpeaking(true);
+      orb?.pulse(0.62 + Math.random() * 0.28);
+      return;
+    }
+    // Dá ~2,4 s para o motor de voz começar antes de considerar o fim.
+    if (voiceTicks < 12) {
+      return;
+    }
+    voiceSilent += 1;
+    if (voiceSilent >= 5) {
+      pararPulsoVoz();
+      orb?.setSpeaking(false);
+    }
+  }, 200);
+}
+
+function stopSpeaking(): void {
+  const sintese = (window as Window & { speechSynthesis?: SpeechSynthesis })
+    .speechSynthesis;
+  sintese?.cancel();
+  pararPulsoVoz();
+  orb?.setSpeaking(false);
+}
+
+function speakText(text: string): void {
+  const fala = text.trim();
+  if (!fala) {
+    return;
+  }
+  const sintese = (window as Window & { speechSynthesis?: SpeechSynthesis })
+    .speechSynthesis;
+  if (!sintese) {
+    setChatNote("Voz do sistema indisponível; orbe em modo demonstração.");
+    orb?.setSpeaking(true);
+    window.setTimeout(() => orb?.setSpeaking(false), 2400);
+    return;
+  }
+  sintese.cancel();
+  const utter = new SpeechSynthesisUtterance(fala.slice(0, 600));
+  utter.lang = "pt-BR";
+  utter.rate = 1.02;
+  utter.pitch = 1;
+  const vozPt = sintese
+    .getVoices()
+    .find((voz) => voz.lang.toLowerCase().startsWith("pt"));
+  if (vozPt) {
+    utter.voice = vozPt;
+  }
+  let iniciou = false;
+  let watchdog = 0;
+  const finalizar = (): void => {
+    window.clearTimeout(watchdog);
+    pararPulsoVoz();
+    orb?.setSpeaking(false);
+  };
+  utter.onstart = () => {
+    iniciou = true;
+    window.clearTimeout(watchdog);
+    if (voiceMode) {
+      setChatNote("Modo voz: o orbe acompanha a fala do agente.");
+    }
+    orb?.setSpeaking(true);
+    orb?.pulse(0.75);
+  };
+  utter.onboundary = () => orb?.pulse(0.75);
+  utter.onend = finalizar;
+  utter.onerror = finalizar;
+  watchdog = window.setTimeout(() => {
+    if (!iniciou && voiceMode && !sintese.speaking) {
+      setChatNote("A voz do sistema não iniciou; orbe em modo demonstração.");
+      orb?.setSpeaking(true);
+      window.setTimeout(() => orb?.setSpeaking(false), 2400);
+    }
+  }, 2400);
+  sintese.speak(utter);
+  iniciarPulsoVoz();
+}
+
+function voicePreview(): string {
+  if (lastAssistantText.trim()) {
+    return lastAssistantText;
+  }
+  return (
+    "Modo voz ativo. Quando o agente responder, eu falo em voz alta " +
+    "enquanto o orbe pulsa."
+  );
+}
+
+function toggleVoice(): void {
+  voiceMode = !voiceMode;
+  updateVoiceButton();
+  if (voiceMode) {
+    const texto = voicePreview();
+    setChatNote("Modo voz: o orbe acompanha a fala do agente.");
+    speakText(texto);
+  } else {
+    stopSpeaking();
+    setChatNote("Modo voz desligado.");
+  }
+}
+
 function pretty(value: unknown): string {
   try {
     return JSON.stringify(value, null, 2);
@@ -88,6 +270,11 @@ function selectView(view: ViewName): void {
   document.querySelectorAll<HTMLElement>(".view").forEach((secao) => {
     secao.classList.toggle("active", secao.id === view);
   });
+  if (view === "chat") {
+    orb?.refresh();
+  } else {
+    orb?.stop();
+  }
 }
 
 document.querySelectorAll<HTMLButtonElement>("[data-view]").forEach((botao) => {
@@ -176,6 +363,10 @@ async function loadSession(sessionId: string): Promise<void> {
   try {
     const detalhe = await bridge.loadSession(sessionId);
     renderMessages(detalhe);
+    const ultima = [...detalhe.messages]
+      .reverse()
+      .find((mensagem) => mensagem.role === "assistant");
+    lastAssistantText = ultima?.content ?? "";
     setChatNote(
       "Histórico local. Nenhum modelo configurado: a resposta do assistente " +
         "entra na P9.4–P9.7.",
@@ -263,13 +454,18 @@ async function sendMessage(): Promise<void> {
       return;
     }
   }
+  orb?.pulse(0.45 + Math.min(texto.length, 30) / 60);
   try {
     await bridge.appendMessage(currentSessionId, "user", texto);
     if (entrada) {
       entrada.value = "";
     }
+    orb?.pulse(0.7);
     await refreshSessions();
     await loadSession(currentSessionId);
+    if (!voiceMode) {
+      orb?.relax();
+    }
   } catch (erro) {
     setChatNote(`Falha ao salvar mensagem: ${String(erro)}`);
   }
@@ -522,7 +718,54 @@ document
     }
   });
 
+document
+  .querySelector<HTMLButtonElement>("#theme-toggle")
+  ?.addEventListener("click", () => {
+    const atual =
+      document.documentElement.dataset.theme === "contraste"
+        ? "contraste"
+        : "nano";
+    applyTheme(atual === "contraste" ? "nano" : "contraste");
+  });
+
+document
+  .querySelector<HTMLButtonElement>("#voice-toggle")
+  ?.addEventListener("click", () => {
+    toggleVoice();
+  });
+
+// Qualquer texto novo no Chat (inclusive streaming futuro) pulsa o orbe.
+const mensagensEl = document.querySelector<HTMLElement>("#chat-messages");
+if (mensagensEl) {
+  let ultimoPulso = 0;
+  const observador = new MutationObserver(() => {
+    const agora = performance.now();
+    if (agora - ultimoPulso < 140) {
+      return;
+    }
+    ultimoPulso = agora;
+    orb?.pulse(0.55);
+  });
+  observador.observe(mensagensEl, {
+    childList: true,
+    subtree: true,
+    characterData: true,
+  });
+}
+
 async function init(): Promise<void> {
+  const canvas = document.querySelector<HTMLCanvasElement>("#nano-orb");
+  if (canvas) {
+    orb = new NanoOrb(canvas);
+    (window as unknown as { mauxsiOrb?: OrbDebug }).mauxsiOrb = {
+      pulse: (forca = 0.6) => orb?.pulse(forca),
+      setVoice: (nivel) => orb?.setVoice(nivel),
+      getLevel: () => orb?.getLevel() ?? 0,
+      relax: () => orb?.relax(),
+      render: (dt) => orb?.render(dt),
+    };
+  }
+  applyTheme(savedTheme());
   selectView("chat");
   bridge = await resolveBridge();
   if (!bridge) {

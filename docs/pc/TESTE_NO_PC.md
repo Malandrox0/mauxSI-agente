@@ -19,6 +19,7 @@ gerados nesta máquina.
 | App instalado | `%LOCALAPPDATA%\mauxSI\mauxSI.exe` |
 | `validate-app.ps1` (release e instalado) | `VALIDACAO OK` |
 | Instalar → desinstalar → reinstalar | OK, dados preservados |
+| Orbe Nano / Alto contraste | Canvas 2D portado do Cell; pulsa no envio, no observer e na voz |
 | Testes | core **8/8**, PC **409/409** (1 skip), `compileall` OK |
 
 O que **não** foi validado: visual humano da janela, Chat com modelo real,
@@ -87,21 +88,33 @@ Faça, nesta ordem:
    `describe_capabilities`, `read_file`, `list_dir` e `search_text`.
 3. **Consultar capacidades** → JSON com `permission_notice` e `report`
    (sistema, Python, workspace, 13 capacidades).
-4. **Chat → Nova sessão** → dê um título, escreva uma mensagem e envie.
+4. **Chat → orbe Nano** → o fundo do histórico deve mostrar a esfera de
+   nanotecnologia (anel/partículas) respirando devagar, no tema **Nano**
+   (`#04050E` / `#7C5CFF` / `#20F2D2`). Ao enviar uma mensagem, o orbe dá um
+   pulso e volta ao repouso. O Chat **não** responde com modelo ainda
+   (COM-PC-06); o pulso de streaming já está ligado ao observer do histórico.
+5. **Chat → Nova sessão** → dê um título, escreva uma mensagem e envie.
    Esperado: a sessão aparece com `1 msg`; renomear e apagar funcionam.
-   O Chat **não** responde com modelo ainda (COM-PC-06).
-5. **Operar → Explorador → Listar** no workspace
+6. **Chat → Voz** → o botão vira **Voz ativa** e o orbe pulsa enquanto a voz
+   do sistema lê a última resposta (ou o aviso inicial). Se a máquina não tiver
+   voz instalada, aparece `A voz do sistema não iniciou; orbe em modo
+   demonstração.` e o orbe pulsa mesmo assim. Clique de novo para parar.
+7. **Alto contraste** (topo) → alterna o tema do app e do orbe para preto/
+   amarelo/ciano (`#000000` / `#FFD400` / `#00E5FF`); o rótulo vira **Nano**.
+   A escolha fica salva para a próxima abertura.
+8. **Operar → Explorador → Listar** no workspace
    `C:\Users\Xavier\AppData\Local\com.mauxsi.desktop\workspace`.
    Deve aparecer `N entrada(s)` na linha de status e `teste.txt` na lista.
    Clique em `teste.txt`: o caminho vai para o card **Ler arquivo** e o conteúdo
    `teste do mauxSI` aparece no painel de leitura.
    Crie uma pasta vazia para ver `Pasta vazia.` e use **Acima** para voltar.
-6. **Operar → Ler arquivo** manual → cole o caminho de `teste.txt` e clique em
+9. **Operar → Ler arquivo** manual → cole o caminho de `teste.txt` e clique em
    **Ler**. Repita com `C:\Windows\win.ini`: deve ser **negado** pela política.
    A saída do explorador e a da leitura ficam em painéis separados.
-7. **Abas Chat/Operar** → alternam sem perder estado.
-8. **Fechar a janela** → o ícone some e o `python.exe` do sidecar encerra
-   (confira no Gerenciador de Tarefas ou com o comando da seção 5).
+10. **Abas Chat/Operar** → alternam sem perder estado; o orbe pausa no Operar e
+    volta ao voltar para o Chat.
+11. **Fechar a janela** → o ícone some e o `python.exe` do sidecar encerra
+    (confira no Gerenciador de Tarefas ou com o comando da seção 5).
 
 ## 4. Modo desenvolvimento (opcional)
 

@@ -472,6 +472,84 @@ Convenção de entrada:
 
 ---
 
+## 2026-12-09 — pc/orbe-nano: identidade visual do Cell no desktop
+
+- **Objetivo:** dar ao app desktop o mesmo orbe de nanotecnologia e os temas
+  **Nano** / **Alto contraste** do Cell, reagindo à voz e ao Chat, sem mudar a
+  lógica de Chat/Operar nem tocar em `packages/contracts` ou testes.
+- **Branch:** `pc/app-desktop-composition` (commit desta missão abaixo).
+- **O que foi feito:**
+  - `src/orb.ts` (novo): porte fiel do `NanoOrbView.kt` do Cell para Canvas 2D,
+    sem imagens — esfera com glow, três anéis girados, arco de scanner e 26
+    partículas em três órbitas. Expõe `pulse`, `setSpeaking`, `setVoice`,
+    `relax`, `start/stop` e respeita `prefers-reduced-motion`.
+  - Tema **Nano** como padrão (`#04050E`, `#0A1024`, `#EEF3FF`, `#8D9BC2`,
+    `#7C5CFF`, `#20F2D2`) e **Alto contraste** (`#000000`, `#101010`, `#FFFFFF`,
+    `#C9C9C9`, `#FFD400`, `#00E5FF`) via `data-theme`; botão no topo alterna e
+    a escolha fica em `localStorage` (`mauxsi.theme`).
+  - Canvas fica atrás de `#chat-messages`, com balões translúcidos (72% do
+    painel) para o orbe aparecer através do histórico; o orbe pausa no Operar e
+    é religado ao voltar ao Chat.
+  - Botão **Voz** no compositor: lê a última resposta (ou aviso) com
+    `speechSynthesis`, pulsa em `onstart`/`onboundary` e volta ao repouso ao
+    terminar; se a máquina não tiver voz, mantém o pulso em modo demonstração.
+  - Streamings futuros: `MutationObserver` em `#chat-messages` pulsa o orbe a
+    cada mutação (com throttle de 140 ms); envio de mensagem também pulsa. A
+    persistência e a lógica de Chat/Operar não foram alteradas.
+  - Layout do Chat preso à altura disponível: só o histórico rola; o palco do
+    orbe tem mínimo de 240 px e o compositor (Voz/Adicionar) fica sempre
+    visível na janela 1180×740.
+- **Arquivos:** `apps/desktop/ui/src/orb.ts` (novo),
+  `apps/desktop/ui/src/main.ts`, `apps/desktop/ui/src/styles.css`,
+  `apps/desktop/ui/index.html`, `docs/pc/TESTE_NO_PC.md`,
+  `docs/pc/EXECUCAO_PC.md`.
+- **Validação em desenvolvimento (navegador real):** canvas desenhou ~2.455
+  amostras não transparentes; nível `0,16 → 0,376 → 0,16` no pulso; tema Nano
+  ≈ RGB `102,132,243` e Alto contraste ≈ `190,217,70`; Chat enviou mensagem;
+  Operar listou/leu `selftest.txt`; **0 erros de console**; `npm run build` OK.
+- **Validação no app instalado (WebView2 via DevTools/CDP):**
+  - Layout final: `#voice-toggle` em `y=620`, `#send-message` em `y=620`,
+    `#chat-input` em `y=537`, todos visíveis; sem rolagem de página
+    (`scrollHeight = innerHeight = 740`).
+  - Orbe Nano: nível `0,16 → 0,644` no pulso; amostras não transparentes
+    `2.105 → 2.140`; cor média do canvas `115,110,249` (violeta).
+  - Tema Alto contraste: `--orb-a=#FFD400`, `--orb-b=#00E5FF`, cor média
+    `222,214,34` (amarelo/ciano), nível `0,601`.
+  - Voz: botão vira **Voz ativa**, `speechSynthesis.speaking=true`, nível
+    `0,772` em 1,5 s e `0,778` em 3,7 s — o pulso acompanha toda a fala, com
+    `speechSynthesis.speaking` consultado a cada 200 ms.
+  - Chat: mensagem `Teste do orbe no app instalado (CDP)` apareceu no
+    histórico e a sessão passou para `11 msg`; orbe em `0,511` após o envio.
+  - Operar: `Listar` retornou `1 entrada(s)` com `selftest.txt`; leitura
+    devolveu `selftest read_file no app instalado`; `C:\Windows\win.ini` foi
+    negado (`caminho protegido`).
+  - **0 erros de console** (`Runtime.exceptionThrown`, `console.error` e
+    `Log.entryAdded` vazios).
+  - Screenshots: `%TEMP%\opencode\mauxsi-orb-voz.png`,
+    `%TEMP%\opencode\mauxsi-orb-contraste.png` e
+    `%TEMP%\opencode\mauxsi-operar.png` (captura da página via
+    `Page.captureScreenshot`). Voz/tema foram capturados numa sessão vazia real
+    (`Orbe Nano — demonstração`); o centro do palco ficou `51,139,172`
+    (Nano/voz) e `69,159,115` (Alto contraste), confirmando o orbe visível
+    através dos balões translúcidos.
+- **Rebuild/reinstalação:** `mauxSI.exe` SHA-256
+  `3C915A7B04B0AB29BBD89B57B95A4F5B8183BA77727288789CB7DE9F7C2FF01A`;
+  instalador SHA-256
+  `0B6477E214D440C9D8EB88F36113EBFE22D0112214D349B0321B6FEA203447B6`;
+  instalado em `%LOCALAPPDATA%\mauxSI` SHA-256
+  `976A358CB1E4596694FBD35190BDE9F8A6288566DD91194B02EFD4309AB9BD8B`;
+  `validate-app.ps1` no release e no app instalado: `VALIDACAO OK`.
+- **Testes após a mudança:** core **8/8**, PC **409/409** (1 skip),
+  `compileall` OK; `npm run build` OK.
+- **Limitações:** o Chat ainda não recebe deltas de um modelo real
+  (COM-PC-06/07); o pulso de streaming está ligado ao observer e será usado
+  quando o provedor existir. A voz usa o TTS do Windows/WebView2 (sem STT). A
+  confirmação visual humana do orbe e da voz fica com você.
+- **Próximo:** abrir o app instalado, conferir o orbe nos dois temas, clicar em
+  **Voz** e validar o pulso; depois decidir modelo/provedor (COM-PC-06).
+
+---
+
 ## Próximas atualizações obrigatórias
 
 Ao concluir qualquer missão, acrescentar uma entrada com:
