@@ -62,9 +62,10 @@ object LlamaEngine {
         val file = File(path)
         if (!file.isFile) return "Modelo nao encontrado: $path"
         if (!forceLarge) {
-            val free = Runtime.getRuntime().freeMemory()
-            if (file.length() > free) {
-                return "Modelo grande demais para a RAM livre agora (${file.length() / 1_048_576} MB). " +
+            val free = availableRamBytes()
+            if (free > 0 && file.length() > free) {
+                return "Modelo grande demais para a RAM livre agora (${file.length() / 1_048_576} MB " +
+                    "de arquivo, ${free / 1_048_576} MB livres). " +
                     "Feche outros apps ou ative 'forcar' por sua conta e risco."
             }
         }
@@ -103,6 +104,45 @@ object LlamaEngine {
         }
     }
 
+    /** Pede a parada da geracao em andamento (o laco checa a cada token). */
+    fun cancel() {
+        try {
+            nativeCancel()
+        } catch (e: Throwable) {
+            // motor ausente: nada a cancelar
+        }
+    }
+
+    /** Descricao do modelo carregado (llama_model_desc), para a tela. */
+    fun describe(): String = try {
+        nativeDescribe() ?: ""
+    } catch (e: Throwable) {
+        ""
+    }
+
+    /**
+     * RAM disponivel de verdade (MemAvailable do /proc/meminfo).
+     *
+     * `Runtime.freeMemory()` e o heap do Java (dezenas de MB) e recusaria
+     * qualquer GGUF. O /proc/meminfo e o que o sistema mostra como livre.
+     */
+    fun availableRamBytes(): Long {
+        return try {
+            val info = File("/proc/meminfo")
+            if (!info.canRead()) return 0
+            info.useLines { lines ->
+                lines.firstOrNull { it.startsWith("MemAvailable:") }
+                    ?.split(Regex("\\s+"))
+                    ?.getOrNull(1)
+                    ?.toLongOrNull()
+                    ?.times(1024)
+                    ?: 0L
+            }
+        } catch (e: Exception) {
+            0L
+        }
+    }
+
     fun unload() {
         if (!loaded) return
         try { nativeFree() } catch (e: Throwable) { /* ja descarregado */ }
@@ -113,5 +153,7 @@ object LlamaEngine {
     // --- JNI (implementado em app/src/main/cpp/llama-android.cpp) ---------
     private external fun nativeLoad(path: String, threads: Int, contextSize: Int): Long
     private external fun nativeGenerate(prompt: String, maxTokens: Int, temperature: Float, onToken: (String) -> Unit)
+    private external fun nativeCancel()
     private external fun nativeFree()
+    private external fun nativeDescribe(): String
 }

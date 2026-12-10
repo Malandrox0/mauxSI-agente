@@ -79,9 +79,112 @@ object ProviderClient {
         val chosen = model.trim().ifEmpty { provider.model.trim() }
         if (chosen.isEmpty()) throw IllegalArgumentException("Escolha um modelo para este provedor.")
         return when (provider.kind) {
+            LocalProvider.KIND -> local(chosen, system, messages, tools, onDelta, cancelled)
             "anthropic" -> anthropic(provider, apiKey, chosen, system, messages, tools, cancelled)
             "gemini" -> gemini(provider, apiKey, chosen, system, messages, tools, cancelled)
             else -> openAi(provider, apiKey, chosen, system, messages, tools, stream, onDelta, cancelled)
+        }
+    }
+
+    // -------------------------------------------------------------- local
+    /**
+     * Modelo GGUF dentro do app (LlamaEngine). Nao abre HTTP: kind "local"
+     * nunca vira rede, mesmo que a baseUrl seja um endereco.
+     *
+     * Tool calling: o llama.cpp nao tem function calling nativo, entao o
+     * contrato e por prompt. O modelo recebe a lista de ferramentas e, para
+     * agir, responde um unico objeto JSON {"tool":"nome","args":{...}}.
+     * Quem executa continua sendo o laco do agente, com a mesma aprovacao
+     * por risco — o modelo nunca executa nada sozinho.
+     */
+    private fun local(
+        model: String,
+        system: String,
+        messages: List<ChatMsg>,
+        tools: List<ToolSpec>,
+        onDelta: (String) -> Unit,
+        cancelled: () -> Boolean
+    ): AssistantTurn {
+        if (!LlamaEngine.isAvailable()) {
+            throw IllegalStateException(
+                "Motor local (GGUF) nao esta neste APK. Use um provedor online ou " +
+                    "instale uma versao com o motor nativo."
+            )
+        }
+        if (!LlamaEngine.isLoaded()) {
+            throw IllegalStateException(
+                "Nenhum modelo local carregado. Baixe/importe um GGUF em Mais > Modelos."
+            )
+        }
+
+        val systemFull = if (tools.isEmpty()) system else buildString {
+            append(system)
+            append("\n\nFerramentas disponiveis:\n")
+            tools.forEach { spec ->
+                append("- ")
+                append(spec.name)
+                append(" (risco ")
+                append(spec.risk)
+                append("): ")
+                append(spec.description)
+                append('\n')
+            }
+            append(
+                "\nPara usar uma ferramenta, responda SOMENTE um objeto JSON: " +
+                    "{\"tool\":\"nome\",\"args\":{...}}. " +
+                    "Se nao precisar de ferramenta, responda em texto normal."
+            )
+        }
+
+        val prompt = buildString {
+            append("<|im_start|>system\n").append(systemFull).append("<|im_end|>\n")
+            messages.forEach { msg ->
+                val role = when (msg.role) {
+                    "assistant" -> "assistant"
+                    "tool", "system" -> "system"
+                    else -> "user"
+                }
+                append("<|im_start|>").append(role).append('\n')
+                append(msg.content).append("<|im_end|>\n")
+            }
+            append("<|im_start|>assistant\n")
+        }
+
+        val out = StringBuilder()
+        LlamaEngine.generate(prompt, maxTokens = 1024, temperature = 0.35f) { token ->
+            if (cancelled()) {
+                LlamaEngine.cancel()
+                throw ProviderCancelled()
+            }
+            out.append(token)
+            onDelta(token)
+        }
+        if (cancelled()) throw ProviderCancelled()
+
+        val text = out.toString()
+        val calls = parseLocalToolCalls(text)
+        return if (calls.isEmpty()) {
+            AssistantTurn(text.trim(), emptyList())
+        } else {
+            AssistantTurn("", calls)
+        }
+    }
+
+    /** Le {"tool":..,"args":..} (ou uma lista deles) no comeco da resposta. */
+    private fun parseLocalToolCalls(text: String): List<ToolCallReq> {
+        val start = text.indexOf('{')
+        if (start < 0) return emptyList()
+        val end = text.lastIndexOf('}')
+        if (end <= start) return emptyList()
+        return try {
+            val obj = JSONObject(text.substring(start, end + 1))
+            if (!obj.has("tool")) return emptyList()
+            val name = obj.optString("tool").trim()
+            if (name.isEmpty()) return emptyList()
+            val args = obj.optJSONObject("args") ?: JSONObject()
+            listOf(ToolCallReq(UUID.randomUUID().toString(), name, args.toString()))
+        } catch (e: Exception) {
+            emptyList()
         }
     }
 

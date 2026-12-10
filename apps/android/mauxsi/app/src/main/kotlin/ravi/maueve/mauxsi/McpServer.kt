@@ -38,12 +38,13 @@ class McpServer(private val context: Context) {
         private const val PREFS = "mauxsi_mcp"
 
         /**
-         * Ferramentas expostas pelo servidor (11 do núcleo + 3 de APK/projeto).
-         * A ordem aqui é a mesma de `runtimes/android/mcp_server.py`.
+         * Ferramentas expostas pelo servidor (14 do nucleo + 3 de APK/projeto).
+         * A ordem aqui e a mesma de `runtimes/android/mcp_server.py`.
          */
         val TOOL_NAMES = listOf(
             "list_dir", "read_file", "search_text", "write_file", "make_dir",
             "copy", "move", "delete", "undo", "trash_list", "run_command",
+            "model_status", "model_load", "model_generate",
             "apk_info", "apk_sign", "project_create"
         )
     }

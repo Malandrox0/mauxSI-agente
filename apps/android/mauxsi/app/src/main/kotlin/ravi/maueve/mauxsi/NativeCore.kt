@@ -45,6 +45,24 @@ class NativeCore(
 
     private val trashRoot = File(filesDir, ".mauxsi/trash")
 
+    /**
+     * Log do nucleo em filesDir/.mauxsi/core.log.
+     *
+     * A tela cita este arquivo quando algo falha (antes so existia o log do
+     * Termux). Falha de log nunca derruba o nucleo.
+     */
+    fun logLine(message: String) {
+        try {
+            val dir = File(filesDir, ".mauxsi")
+            dir.mkdirs()
+            val stamp = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US)
+                .format(java.util.Date())
+            File(dir, "core.log").appendText("$stamp  $message\n")
+        } catch (e: Exception) {
+            // sem log: segue funcionando
+        }
+    }
+
     /** Raizes onde o nucleo pode trabalhar: app + pasta do projeto + armazenamento. */
     fun allowedRoots(): List<String> {
         val roots = mutableListOf(filesDir.absolutePath)
@@ -76,7 +94,10 @@ class NativeCore(
         ToolDef("move", NativeRisk.WRITE, "arquivos", "Move ou renomeia arquivo ou pasta."),
         ToolDef("delete", NativeRisk.DESTRUCTIVE, "arquivos", "Move um arquivo ou pasta para a lixeira do agente."),
         ToolDef("undo", NativeRisk.DESTRUCTIVE, "arquivos", "Desfaz uma escrita, movimento ou exclusao usando a lixeira."),
-        ToolDef("run_command", NativeRisk.EXECUTE, "terminal", "Executa um comando no shell do proprio app, com timeout e pasta restrita.")
+        ToolDef("run_command", NativeRisk.EXECUTE, "terminal", "Executa um comando no shell do proprio app, com timeout e pasta restrita."),
+        ToolDef("model_status", NativeRisk.READ, "modelo", "Diz se ha modelo GGUF carregado no motor do app e qual."),
+        ToolDef("model_load", NativeRisk.EXECUTE, "modelo", "Carrega um arquivo .gguf no motor do app (llama.cpp). Nao usa Termux."),
+        ToolDef("model_generate", NativeRisk.EXECUTE, "modelo", "Gera texto com o modelo local carregado, offline.")
     )
 
     fun toolsJson(): JSONArray {
@@ -152,6 +173,45 @@ class NativeCore(
 
     private fun execute(name: String, args: JSONObject): Any {
         return when (name) {
+            "model_status" -> JSONObject()
+                .put("available", LlamaEngine.isAvailable())
+                .put("loaded", LlamaEngine.isLoaded())
+                .put("model", LlamaEngine.loadedModel())
+                .put("description", LlamaEngine.describe())
+            "model_load" -> {
+                if (!LlamaEngine.isAvailable()) {
+                    throw IllegalStateException("motor nativo ausente neste APK (libllama-android.so)")
+                }
+                var path = args.getString("path")
+                if (!File(path).isAbsolute) {
+                    // Caminho relativo: procura primeiro em files/models, depois
+                    // na pasta do projeto (nunca no diretorio de trabalho do SO).
+                    val inModels = File(File(filesDir, "models"), path)
+                    path = if (inModels.isFile) {
+                        inModels.absolutePath
+                    } else {
+                        projectFolder?.let { File(it, path).absolutePath } ?: inModels.absolutePath
+                    }
+                }
+                val message = LlamaEngine.load(
+                    path,
+                    args.optInt("threads", 4),
+                    args.optInt("context", 2048),
+                    args.optBoolean("force", false)
+                )
+                if (!LlamaEngine.isLoaded()) throw IllegalStateException(message)
+                message
+            }
+            "model_generate" -> {
+                if (!LlamaEngine.isLoaded()) {
+                    throw IllegalStateException("nenhum modelo carregado (use model_load antes)")
+                }
+                LlamaEngine.generate(
+                    args.getString("prompt"),
+                    args.optInt("max_tokens", 256),
+                    args.optDouble("temperature", 0.35).toFloat()
+                )
+            }
             "list_dir" -> tools.listDir(args.optString("path", "."))
             "read_file" -> tools.readFile(args.optString("path"), args.optInt("max_bytes", NativeFileTools.MAX_READ))
             "search_text" -> tools.searchText(
@@ -207,9 +267,11 @@ class NativeCore(
                     }
                 }
             }, "mauxsi-core-accept").apply { isDaemon = true }.start()
+            logLine("nucleo online em $HOST:$PORT (v$VERSION, nivel ${level.name.lowercase()})")
             true
         } catch (e: Exception) {
             running = false
+            logLine("falha ao abrir $HOST:$PORT: ${e.message ?: e.javaClass.simpleName}")
             false
         }
     }
@@ -218,6 +280,7 @@ class NativeCore(
         running = false
         try { server?.close() } catch (e: Exception) { /* ja fechado */ }
         server = null
+        logLine("nucleo parado")
     }
 
     private fun handleHttp(client: Socket) {
