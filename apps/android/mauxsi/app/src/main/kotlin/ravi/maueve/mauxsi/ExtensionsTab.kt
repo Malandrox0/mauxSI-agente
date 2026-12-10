@@ -267,6 +267,7 @@ class ExtensionsTabView(
 
         column.addView(buildRouterCard())
         column.addView(buildProjectCard())
+        column.addView(buildWhatsAppCard())
 
         val pro = ui.card(16f)
         pro.addFull(ui.section("Avançado"))
@@ -658,6 +659,71 @@ class ExtensionsTabView(
         card.addView(host)
         planHost = host
         renderPlan()
+        return card
+    }
+
+    private fun buildWhatsAppCard(): View {
+        val card = ui.card(16f)
+        card.addFull(ui.section("WhatsApp (mauxSI)"))
+        card.addFull(
+            ui.caption("Use o mauxSI dentro do WhatsApp: mande uma mensagem com o prefixo no chat que quiser e ele responde pelo botao Responder da notificacao. O conector so le notificacoes depois que voce concede Acesso a notificacoes; nada de root, nem chave do WhatsApp. Escrita, execucao e exclusao continuam exigindo aprovacao no app."),
+            3f
+        )
+        card.addFull(ui.caption(WhatsAppBridge.statusLine(activity)), 6f)
+        card.addFull(
+            ui.checkBox("Ligar conector do WhatsApp", WhatsAppBridge.isEnabled(activity)) { on ->
+                WhatsAppBridge.setEnabled(activity, on)
+                callbacks.log("WhatsApp: " + (if (on) "ligado" else "desligado"))
+                if (on && !WhatsAppBridge.hasNotificationAccess(activity)) {
+                    callbacks.toast("Conceda Acesso a notificacoes para o mauxSI.")
+                    WhatsAppBridge.openNotificationSettings(activity)
+                }
+                callbacks.refresh()
+            },
+            8f
+        )
+        card.addFull(
+            ui.checkBox("Enviar as respostas", WhatsAppBridge.replyEnabled(activity)) { on ->
+                WhatsAppBridge.setReplyEnabled(activity, on)
+                callbacks.refresh()
+            },
+            4f
+        )
+        val chatField = ui.editText(
+            "Chat permitido (titulo exato; vazio = qualquer um com prefixo)",
+            WhatsAppBridge.chatFilter(activity)
+        )
+        card.addFull(chatField, 8f)
+        val prefixField = ui.editText("Prefixo das ordens", WhatsAppBridge.prefix(activity), mono = true)
+        card.addFull(prefixField, 4f)
+        card.addFull(
+            ui.buttonRow(
+                ui.primaryButton("Salvar") {
+                    WhatsAppBridge.setChatFilter(activity, chatField.text.toString())
+                    WhatsAppBridge.setPrefix(activity, prefixField.text.toString())
+                    callbacks.toast("Conector do WhatsApp salvo.")
+                    callbacks.log("WhatsApp: filtro e prefixo atualizados")
+                    callbacks.refresh()
+                },
+                ui.ghostButton("Acesso a notificacoes") {
+                    WhatsAppBridge.openNotificationSettings(activity)
+                }
+            ),
+            8f
+        )
+        card.addFull(
+            ui.ghostButton("Testar conector (mostra o status)") {
+                Thread {
+                    val text = WhatsAppBridge.answer(activity, "/status")
+                    activity.runOnUiThread { callbacks.toast(text.take(180)) }
+                }.start()
+            },
+            4f
+        )
+        card.addFull(
+            ui.caption("Exemplos: \"mauxsi /status\", \"mauxsi /listar /storage/emulated/0/Download\", \"mauxsi resuma o arquivo relatorio.txt\". O prefixo so e dispensado no chat permitido."),
+            8f
+        )
         return card
     }
 

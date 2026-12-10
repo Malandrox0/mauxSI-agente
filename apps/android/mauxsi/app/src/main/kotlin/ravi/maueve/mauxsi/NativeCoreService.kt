@@ -38,6 +38,9 @@ class NativeCoreService : Service() {
         @Volatile var core: NativeCore? = null
             private set
 
+        @Volatile var mcp: NativeMcpServer? = null
+            private set
+
         @Volatile var lastError: String = ""
             private set
 
@@ -62,6 +65,8 @@ class NativeCoreService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_STOP -> {
+                mcp?.stop()
+                mcp = null
                 core?.stopHttp()
                 core = null
                 stopForeground(true)
@@ -74,13 +79,29 @@ class NativeCoreService : Service() {
                     val projectFolder = prefs.getString(RouterPrefs.KEY_PROJECT_FOLDER, null)
                     val native = NativeCore(filesDir, projectFolder)
                     if (native.startHttp()) {
-                        core = native
                         lastError = ""
                         Log.i("mauxSI", "nucleo nativo online em 127.0.0.1:8765")
                     } else {
                         lastError = "Nao foi possivel abrir a porta 127.0.0.1:8765. " +
                             "Outro nucleo ja esta rodando nessa porta (Termux?) — o app vai usa-lo."
                         Log.w("mauxSI", lastError)
+                    }
+                    // Mesmo sem o HTTP de 8765, o objeto serve o MCP de 8766.
+                    core = native
+                }
+                // MCP proprio: so sobe com a chave ligada e com token colado.
+                val mcpPrefs = McpServer(this)
+                if (mcp == null && mcpPrefs.isEnabled()) {
+                    val server = NativeMcpServer(
+                        core = core ?: NativeCore(filesDir, null),
+                        tokenProvider = { mcpPrefs.token() },
+                        enabledTools = { mcpPrefs.isToolEnabled(it) }
+                    )
+                    if (server.start()) {
+                        mcp = server
+                        Log.i("mauxSI", "MCP proprio online em 127.0.0.1:8766/mcp")
+                    } else {
+                        Log.w("mauxSI", "MCP proprio nao subiu: ${server.lastError}")
                     }
                 }
                 startForeground(NOTIFICATION_ID, notification())
@@ -111,6 +132,8 @@ class NativeCoreService : Service() {
     }
 
     override fun onDestroy() {
+        mcp?.stop()
+        mcp = null
         core?.stopHttp()
         core = null
         super.onDestroy()

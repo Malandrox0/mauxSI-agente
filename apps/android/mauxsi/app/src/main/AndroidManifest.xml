@@ -73,6 +73,19 @@
             android:exported="false"
             android:foregroundServiceType="dataSync"/>
 
+        <!-- Conector do WhatsApp: recebe notificacoes somente depois que o
+             usuario concede "Acesso a notificacoes" nas configuracoes.
+             A resposta sai pelo botao Responder da propria notificacao. -->
+        <service
+            android:name=".WhatsAppNotificationService"
+            android:exported="true"
+            android:label="mauxSI WhatsApp"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService"/>
+            </intent-filter>
+        </service>
+
         <!-- So entrega o APK baixado por ele mesmo; nao exposto a outros apps. -->
         <provider
             android:name=".ApkProvider"

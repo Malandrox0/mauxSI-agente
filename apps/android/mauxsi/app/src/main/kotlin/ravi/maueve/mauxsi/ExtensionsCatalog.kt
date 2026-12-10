@@ -561,7 +561,90 @@ object ExtensionsCatalog {
             instructions = "Use o Sentry so para ler erros de producao.",
             url = "https://sentry.io"
         )
+    ) + openTools()
+
+    /**
+     * As 18 ferramentas que o catálogo público lista na aba Ferramentas.
+     * Entram como skills declarativas, TODAS desligadas: nenhuma executa
+     * nada so por estar no catalogo. As que dependem de motor que o mauxSI
+     * ainda nao tem (imagem, video, musica, voz) dizem isso na descricao.
+     */
+    private fun openTools(): List<ExtensionItem> = listOf(
+        openTool("chat", "Chat IA",
+            "Conversa geral com o modelo local ou o provedor escolhido.",
+            "Responda em portugues, curto e direto, sem inventar fato."),
+        openTool("escrita", "Ajuda de Escrita",
+            "Reescreve, resume e ajusta o tom de um texto.",
+            "Reescreva o texto do usuario preservando o sentido; diga o que mudou em uma frase."),
+        openTool("tradutor", "Tradutor",
+            "Traduz texto entre idiomas.",
+            "Traduza e mostre o resultado; se houver ambiguidade, pergunte o idioma de destino."),
+        openTool("transcritor", "Transcritor",
+            "Transcreve audio em texto (precisa de um modelo ASR do catalogo).",
+            "Transcreva apenas o audio enviado; sem motor ASR carregado, diga que ainda nao esta disponivel."),
+        openTool("golpes", "Detector de Golpes",
+            "Analisa mensagens suspeitas e explica o risco.",
+            "Liste os sinais de golpe e recomende nao clicar nem pagar; nunca garanta que e seguro."),
+        openTool("imagens", "Gerador de Imagens",
+            "Texto para imagem (precisa de motor de difusao, que o mauxSI ainda nao tem).",
+            "Sem motor de imagem, explique que a geracao local nao esta disponivel e ofereca um prompt melhor."),
+        openTool("video", "Gerador de video",
+            "Texto ou imagem para video (LTX-Video exige 8 GB+; so PC, como teste).",
+            "Avise que geracao de video nao roda no celular e que no PC e apenas teste."),
+        openTool("vibecode", "VibeCode",
+            "Escreve e revisa codigo a partir de uma ideia.",
+            "Antes de codar, confirme o objetivo; escreva codigo completo e explique como testar."),
+        openTool("personas", "Personas",
+            "Assume um papel combinado com o usuario.",
+            "Pergunte o papel, o tom e o limite; mantenha o papel ate o usuario encerrar."),
+        openTool("melhorar", "Melhorar imagem",
+            "Aumenta a resolucao de imagem (upscaler ainda nao incluido no app).",
+            "Sem upscaler, explique que a melhoria local nao esta disponivel e sugira alternativas."),
+        openTool("borracha", "Borracha de objetos",
+            "Remove objetos de uma foto (MI-GAN/LaMa ainda nao incluidos).",
+            "Sem o motor de inpainting, explique que a borracha local nao esta disponivel."),
+        openTool("voz", "Chat de voz",
+            "Conversa por voz com o agente.",
+            "Use o STT/TTS do sistema quando o usuario pedir voz; sem permissao, peca para habilitar."),
+        openTool("camera", "Camera ao vivo",
+            "Analisa a camera em tempo real (exige modelo de visao carregado).",
+            "So descreva a imagem quando houver modelo de visao carregado; sem ele, diga que nao ve."),
+        openTool("agente", "Agente",
+            "Executa tarefas com ferramentas, pedindo aprovacao por risco.",
+            "Planeje em passos curtos e peca aprovacao antes de escrever, executar ou apagar."),
+        openTool("tts", "Texto para voz",
+            "Le texto em voz alta (TTS do sistema; modelos TTS do catalogo ainda nao executam).",
+            "Use o TTS do sistema quando disponivel; avise quando a voz do catalogo nao estiver pronta."),
+        openTool("musica", "Gerador de Musica",
+            "Cria musica e efeitos (motores SoundGen/Stable Audio ainda nao incluidos).",
+            "Explique que a geracao de musica local nao esta disponivel e ajude a descrever o pedido."),
+        openTool("midia", "Busca de midia",
+            "Encontra fotos, videos e audios na pasta do projeto.",
+            "Busque na pasta do projeto por nome e metadados; mostre o caminho de cada arquivo."),
+        openTool("momentos", "Momentos do video",
+            "Destaca trechos de um video (depende de motor de video).",
+            "Sem motor de video, liste os trechos pelo tempo informado pelo usuario.")
     )
+
+    private fun openTool(id: String, name: String, description: String, instruction: String) =
+        ExtensionItem(
+            id = "tools:" + id,
+            kind = ExtensionKind.SKILL,
+            name = name,
+            description = description,
+            version = "1",
+            author = "Catalogo publico",
+            trust = ExtensionTrust.BUILTIN,
+            category = "Ferramentas IA",
+            triggers = listOf(name.lowercase()),
+            adds = listOf("skill " + name),
+            readTools = listOf("read_file", "search_text"),
+            writeTools = listOf(),
+            alwaysOnTokens = 60,
+            defaultOn = false,
+            runsCode = false,
+            instructions = instruction
+        )
 
     fun byKind(kind: ExtensionKind): List<ExtensionItem> = items.filter { it.kind == kind }
 

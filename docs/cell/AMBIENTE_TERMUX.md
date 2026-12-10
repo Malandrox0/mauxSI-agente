@@ -62,7 +62,7 @@ O `publish_release.sh` usa só a API — por isso publica mesmo com `git` morto.
 
 **Causa:** Android 11+ bloqueia `/Android/data/<outro app>`.
 
-**Contorno:** copiar com o **MT Manager** (ele pede acesso a `Android/data`) para
+**Contorno:** copiar com um gerenciador de arquivos que tenha acesso a `Android/data` para
 `/storage/emulated/0/Download/` e usar `~/storage/downloads/...` no Termux.
 Caminho do build do app:
 

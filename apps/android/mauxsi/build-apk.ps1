@@ -23,6 +23,7 @@ $appDir = Join-Path $here "app"
 $bt = Join-Path $Sdk "build-tools\35.0.0"
 $androidJar = Join-Path $Sdk "platforms\android-36\android.jar"
 $res = Join-Path $appDir "src\main\res"
+$assets = Join-Path $appDir "src\main\assets"
 $manifest = Join-Path $appDir "src\main\AndroidManifest.xml"
 $srcDir = Join-Path $appDir "src\main\kotlin"
 $jniLibs = Join-Path $appDir "src\main\jniLibs"
@@ -41,9 +42,11 @@ Write-Output "== aapt2 =="
 $flats = Get-ChildItem $flat -Recurse -Filter *.flat | ForEach-Object { $_.FullName }
 $debugFlag = @()
 if ($Debuggable) { $debugFlag = @("--debug-mode") }
+$assetFlag = @()
+if (Test-Path $assets) { $assetFlag = @("-A", $assets) }
 & "$bt\aapt2.exe" link -o "$build\base.apk" -I $androidJar --manifest $manifest `
     --java $gen --min-sdk-version 21 --target-sdk-version 36 `
-    --version-code $VersionCode --version-name $VersionName @debugFlag $flats
+    --version-code $VersionCode --version-name $VersionName @debugFlag @assetFlag $flats
 if ($LASTEXITCODE -ne 0) { throw "aapt2 link falhou" }
 
 Write-Output "== R.java =="
