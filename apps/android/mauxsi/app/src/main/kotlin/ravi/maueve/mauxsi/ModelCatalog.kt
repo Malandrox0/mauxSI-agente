@@ -156,6 +156,19 @@ object ModelCatalog {
             note = "Para 4-6 GB; mais lento e mais quente."
         ),
         ModelSpec(
+            id = "qwen3-4b-2507",
+            name = "Qwen3 4B Instruct 2507",
+            paramsB = 4.0,
+            quant = "Q4_K_M",
+            sizeBytes = 2_497_281_120L,
+            minRamBytes = 4L * GIB,
+            contextLength = 262144,
+            file = "Qwen3-4B-Instruct-2507-Q4_K_M.gguf",
+            repo = "unsloth/Qwen3-4B-Instruct-2507-GGUF",
+            license = "Apache-2.0",
+            note = "Mais novo e mais forte para 6 GB+; contexto enorme."
+        ),
+        ModelSpec(
             id = "qwen2.5-7b",
             name = "Qwen2.5 7B Instruct",
             paramsB = 7.0,
