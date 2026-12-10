@@ -331,7 +331,7 @@ mauxSI-agente/
 │ └── synchronization/
 ├── infrastructure/
 ├── docs/
-│ ├── cell/ # ROADMAP, VISAO_DO_PRODUTO, DEVICE_PROFILE, CATALOGO_MODELOS_LLMHUB, ANALISE_APKS
+│ ├── cell/ # ROADMAP, VISAO_DO_PRODUTO, DEVICE_PROFILE, CATALOGO_MODELOS_LLMHUB
 │ ├── ROADMAP_CELL.md # ponteiro para docs/cell/
 │ ├── ROADMAP_PC.md
 │ ├── DONATE.md
@@ -363,7 +363,7 @@ O planejamento é dividido em três níveis:
 - [Visão do produto (Cell)](docs/cell/VISAO_DO_PRODUTO.md)
 - [Perfil do aparelho de teste](docs/cell/DEVICE_PROFILE.md)
 - [Catálogo de modelos LLM Hub 4.8.1 (Cell)](docs/cell/CATALOGO_MODELOS_LLMHUB.md)
-- [Análise dos APKs MT Manager, Termux e LLM Hub](docs/cell/ANALISE_APKS.md)
+- [Modelos e ferramentas adotados (MT Manager, Termux e LLM Hub)](docs/cell/ANALISE_APKS.md)
 - [Roadmap da equipe PC](docs/ROADMAP_PC.md)
 
 As equipes podem trabalhar em paralelo, respeitando os limites de responsabilidade e os contratos compartilhados.
