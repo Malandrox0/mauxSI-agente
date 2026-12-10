@@ -1,8 +1,8 @@
 {
-  "versionCode": 14,
-  "versionName": "1.13",
-  "notes": "Inspetor de APK no nucleo: apk_info e apk_search (16 ferramentas), mesma busca no servidor Python, catalogo com LFM2.5 1.2B/2.6B e relatorio dos 3 APKs.",
-  "apk_url": "https://github.com/Malandrox0/mauxSI-agente/releases/download/v1.13/mauxsi-1.13.apk",
-  "apk_sha256": "3fa03687562dd70a78b48de521b29eec1d12431ed98e0858af89709699ce4f58",
+  "versionCode": 15,
+  "versionName": "1.14",
+  "notes": "Icone Nano no launcher, catalogo aberto de 380 modelos, 18 ferramentas de IA, servidor MCP em 127.0.0.1:8766 e conector do WhatsApp (notificacoes + Responder).",
+  "apk_url": "https://github.com/Malandrox0/mauxSI-agente/releases/download/v1.14/mauxsi-1.14.apk",
+  "apk_sha256": "730e9f959a3ef2f579d99c640e27833fc2b0b98a6441504903c991f379a6c660",
   "page_url": "https://github.com/Malandrox0/mauxSI-agente/releases"
 }
