@@ -45,10 +45,9 @@ com status. Nada aqui substitui o `ROADMAP.md`; complementa as fases C4–C10.
 
 ### 2.3 Conectores tipo Claude (MCP)
 - Cadastro de conector (nome, URL, autenticação) — já existe.
-- **Cliente MCP real**: `initialize` → `tools/list` → `tools/call` (Streamable HTTP; SSE quando disponível).
-- Ferramentas MCP entram no catálogo do agente com prefixo do conector e **aprovação** por risco.
+- **Cliente MCP real** (`McpClient.kt`, app 1.10): `initialize` → `notifications/initialized` → `tools/list` → `tools/call` por **Streamable HTTP** (sem stdio no Android; SSE descontinuado na spec de 2026-07-28). Botão **Testar MCP** na aba Extensões. **Pendente:** ligar as ferramentas MCP ao loop do agente e à Policy Engine.
+- Ferramentas MCP entram no catálogo do agente com prefixo do conector e **aprovação** por risco (pendente).
 - Tela: ativar/desativar conectores por tarefa, ver ferramentas descobertas e testar chamada.
-- **Pendente:** cliente MCP (próximo ciclo).
 
 ### 2.4 Plugins, habilidades e skills
 - Manifestos declarativos (JSON) já existem: `type: skill|plugin`, `instructions`, `tools`, `endpoint`.
@@ -72,7 +71,7 @@ com status. Nada aqui substitui o `ROADMAP.md`; complementa as fases C4–C10.
 - Ordem: HTTP (Streamable) → SSE → stdio via núcleo (Termux) → WebSocket.
 
 ### 2.7 Visual (pedido explícito)
-- Tema padrão **Nano**: fundo profundo, violeta + verde-água quase se fundindo.
+- Tema padrão **Nano**: fundo profundo, **verde `#00E676` + azul `#2196FF`** quase se fundindo (tema atual desde a 1.9).
 - **Orbe de nanotecnologia** atrás do Chat: anéis, partículas e scanner; acelera no
   streaming e na fala (TTS), volta ao repouso sozinho.
 - Animações consistentes (troca de aba, cards, orbe), sem travar aparelho fraco.
@@ -126,7 +125,7 @@ com status. Nada aqui substitui o `ROADMAP.md`; complementa as fases C4–C10.
 | Skills ativas no prompt | **feito (09/12)** |
 | Compactacao de contexto (checkpoint) | **feito (09/12)** |
 | Núcleo com um toque (RUN_COMMAND) | **feito (09/12)** |
-| Cliente MCP real | **planejado (próximo ciclo)** |
+| Cliente MCP real | **em código (10/12); não ligado ao loop do agente** |
 | Fallback de provedor | **planejado** |
 | Sub-agentes / plan checklist | **planejado (C8)** |
 | Serviço em primeiro plano | **planejado (P0.8)** |
