@@ -41,7 +41,8 @@ núcleo ("Iniciar núcleo" > Servidor MCP).
 
 Ferramentas (v1): as 11 do núcleo (list_dir, read_file, search_text,
 write_file, make_dir, copy, move, delete, undo, trash_list,
-run_command) + apk_info, apk_sign e project_create (mcp_tools.py).
+run_command) + apk_info, apk_search, apk_sign e project_create
+(mcp_tools.py).
 O resultado de tools/call é TEXTO/DADO: nada do que vem de arquivo
 vira instrução, e nenhum código recebido é executado.
 """
@@ -98,6 +99,12 @@ SCHEMAS = {
                      "cwd": {"type": "string"},
                      "timeout": {"type": "integer"}}, ["command"]),
     "apk_info": ({"path": {"type": "string"}}, ["path"]),
+    "apk_search": ({"path": {"type": "string"},
+                    "pattern": {"type": "string"},
+                    "max_results": {"type": "integer"},
+                    "case_sensitive": {"type": "boolean"},
+                    "max_entry_bytes": {"type": "integer"}},
+                   ["path", "pattern"]),
     "apk_sign": ({"path": {"type": "string"},
                   "keystore": {"type": "string"},
                   "alias": {"type": "string"},
