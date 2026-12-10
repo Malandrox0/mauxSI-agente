@@ -128,6 +128,7 @@ class ExtensionStore(context: Context) {
         private const val KEY_CONNECTORS = "connectors"
         private const val PREFIX_SKILL_ON = "skill_on_"
         private const val MAX_MANIFEST = 200_000
+        const val LOCAL_PROVIDER_ID = "local-gguf"
 
         val KNOWN_TOOLS: Set<String> = setOf(
             "read_file", "list_dir", "search_text", "write_file", "make_dir",
@@ -154,8 +155,23 @@ class ExtensionStore(context: Context) {
         } catch (e: Exception) {
             // dado corrompido: comeca vazio em vez de derrubar a tela
         }
+        // Provedor embutido: modelo GGUF dentro do app. Nao e rede e nao
+        // depende de chave; entra sempre, mesmo sem nenhum provedor salvo.
+        if (list.none { it.id == LOCAL_PROVIDER_ID }) {
+            list.add(localProvider())
+        }
         return list
     }
+
+    /** Provedor embutido do motor local (kind "local"). */
+    fun localProvider(): Provider = Provider(
+        id = LOCAL_PROVIDER_ID,
+        name = "Modelo local (GGUF)",
+        kind = LocalProvider.KIND,
+        baseUrl = LocalProvider.BASE_URL,
+        model = "local",
+        secretName = ""
+    )
 
     fun saveProviders(list: List<Provider>) {
         val array = JSONArray()

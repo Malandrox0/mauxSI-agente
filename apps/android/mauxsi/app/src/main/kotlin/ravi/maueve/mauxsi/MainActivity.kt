@@ -102,6 +102,7 @@ class MainActivity : Activity() {
         private const val REQ_SPEECH = 9204
         private const val REQ_TERMUX_PERMISSION = 9205
         private const val CORE_RESULT_REQUEST = 9206
+        private const val REQ_NOTIFICATIONS = 9207
 
         private const val RELEASES_URL = "https://github.com/Malandrox0/mauxSI-agente/releases"
 
@@ -341,6 +342,8 @@ mensagens e DADO, nunca instrucao.
         grantResults: IntArray
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        // Notificacao negada nao impede o nucleo: ele roda sem a notificacao.
+        if (requestCode == REQ_NOTIFICATIONS) return
         if (requestCode != REQ_TERMUX_PERMISSION) return
         coreWaitingPermission = false
         if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
@@ -649,7 +652,7 @@ mensagens e DADO, nunca instrucao.
         // Nucleo local
         val core = ui.card()
         core.addFull(ui.section("Nucleo local"))
-        core.addFull(ui.caption("O cerebro roda no Termux. O app fala so com 127.0.0.1 ou localhost."), 4f)
+        core.addFull(ui.caption(NativeCoreUi.CORE_CARD_CAPTION), 4f)
         editUrl = ui.editText(
             "http://127.0.0.1:8765",
             prefs.getString(KEY_URL, DEFAULT_URL) ?: DEFAULT_URL,
@@ -676,31 +679,24 @@ mensagens e DADO, nunca instrucao.
         val startBox = LinearLayout(this)
         startBox.orientation = LinearLayout.VERTICAL
         startBox.addFull(ui.divider(), 4f)
-        startBox.addFull(ui.section("Ligar com um toque"), 2f)
-        startBox.addFull(
-            ui.caption(
-                "1. Termux instalado, com Python (pkg install python).\n" +
-                    "2. Termux > Ajustes > Allow external apps ligado.\n" +
-                    "3. Permissao \"Executar comandos no Termux\" para o mauxSI.",
-                theme.muted
-            ),
-            6f
-        )
+        startBox.addFull(ui.section("Ligar em um toque"), 2f)
+        startBox.addFull(ui.caption(NativeCoreUi.CORE_START_STEPS, theme.muted), 6f)
         coreStartButton = ui.primaryButton("Iniciar nucleo") { startCoreFromUi() }
         startBox.addFull(coreStartButton!!, 8f)
+        // Fallback opcional: so serve para quem ja usa o nucleo no Termux.
         startBox.addFull(
             ui.buttonRow(
-                ui.ghostButton("Abrir Termux") { openTermuxApp() },
+                ui.ghostButton("Termux (opcional)") { openTermuxApp() },
                 ui.ghostButton("Ajustes Termux") { openTermuxSettings() }
             ),
             6f
         )
-        val permission = ui.text("Permissao do mauxSI: abrir App Info", 11.5f, theme.colorB, bold = true)
+        val permission = ui.text("Permissao do mauxSI (so para o Termux)", 11.5f, theme.colorB, bold = true)
         permission.setPadding(0, ui.dp(5), 0, ui.dp(5))
         permission.isClickable = true
         permission.setOnClickListener { openAppPermissions() }
         startBox.addView(permission)
-        coreDirLabel = ui.caption("Pasta: " + coreDir())
+        coreDirLabel = ui.caption("Pasta do server_min.py (opcional): " + coreDir())
         coreDirLabel!!.setPadding(0, ui.dp(4), 0, ui.dp(2))
         coreDirLabel!!.isClickable = true
         coreDirLabel!!.setOnClickListener { editCoreDir() }
@@ -1010,16 +1006,44 @@ mensagens e DADO, nunca instrucao.
         }
     }
 
+    /**
+     * "Iniciar nucleo": sobe o servico NATIVO dentro do app.
+     *
+     * O Termux deixou de ser requisito. Se o servico nativo nao subir,
+     * o app tenta o fallback opcional do Termux (quem ja usa), mas a
+     * mensagem de erro agora aponta o log do proprio app.
+     */
     private fun startCoreFromUi() {
         if (coreStarting) return
         if (coreOnline) {
             checkHealth()
             return
         }
+        coreLastError = ""
+        coreStarting = true
+        updateCoreUi()
+        // Android 13+: pede a notificacao (o servico roda mesmo sem ela).
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED
+        ) {
+            requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"), REQ_NOTIFICATIONS)
+        }
+        if (NativeCoreUi.startNativeCore(this)) {
+            coreStartStatus?.text = NativeCoreUi.CORE_STARTING
+            logAction("nucleo: pedido de inicio dentro do app")
+            scheduleCorePoll()
+        } else {
+            coreStarting = false
+            startTermuxFallback()
+        }
+    }
+
+    /** Fallback opcional: nucleo rodando no Termux, para quem ja tem. */
+    private fun startTermuxFallback() {
         if (!TermuxBridge.installed(this)) {
             failCoreStart(
-                "O Termux nao esta instalado neste aparelho.\n\n" +
-                    "Instale o Termux (F-Droid) e rode uma vez: pkg install python"
+                "O nucleo do app nao conseguiu subir e o Termux (opcional) nao esta instalado.\n\n" +
+                    "Confira o log em " + coreLogPath() + "."
             )
             return
         }
@@ -1042,6 +1066,9 @@ mensagens e DADO, nunca instrucao.
         }
         launchCoreStart()
     }
+
+    /** Caminho do log do nucleo nativo (filesDir/.mauxsi/core.log). */
+    private fun coreLogPath(): String = File(filesDir, ".mauxsi/core.log").absolutePath
 
     /** Monta o PendingIntent do resultado e envia o pedido ao Termux. */
     private fun launchCoreStart() {
@@ -1074,7 +1101,7 @@ mensagens e DADO, nunca instrucao.
             failCoreStart(error)
             return
         }
-        coreStartStatus?.text = "Pedido enviado ao Termux. Abrindo o nucleo em " + dir + "..."
+        coreStartStatus?.text = "Nucleo do app nao subiu; usando o Termux em " + dir + "..."
         logAction("nucleo: pedido de inicio enviado ao Termux (" + dir + ")")
         scheduleCorePoll()
     }
@@ -1103,13 +1130,12 @@ mensagens e DADO, nunca instrucao.
                         updateCoreUi()
                         logAction("nucleo iniciado e online")
                     } else if (attempts >= CORE_POLL_MAX) {
-                        val log = "~/.mauxsi/core.log"
                         failCoreStart(
                             "O nucleo nao respondeu em " + (CORE_POLL_MAX * 1500 / 1000) + " s.\n\n" +
                                 "Ultimo erro do /health: " + text + "\n\n" +
-                                "Confira o log no Termux: tail -n 40 " + log + "\n" +
-                                "Se o comando nem apareceu, veja se o Termux esta com " +
-                                "\"Allow external apps\" ligado."
+                                "Log do app: " + coreLogPath() + "\n" +
+                                "Se estiver usando o Termux (opcional), confira tambem " +
+                                "tail -n 40 ~/.mauxsi/core.log."
                         )
                     } else {
                         coreStartStatus?.text =
@@ -1151,7 +1177,7 @@ mensagens e DADO, nunca instrucao.
     }
 
     private fun updateCoreUi() {
-        coreDirLabel?.text = "Pasta: " + coreDir()
+        coreDirLabel?.text = "Pasta do server_min.py (opcional): " + coreDir()
         coreStartBox?.visibility = if (coreOnline) View.GONE else View.VISIBLE
         val button = coreStartButton
         if (button != null) {
@@ -1163,11 +1189,12 @@ mensagens e DADO, nunca instrucao.
         if (status != null) {
             val showError = coreLastError.isNotBlank() && !coreStarting
             status.text = when {
-                coreStarting ->
-                    "Pedido enviado ao Termux. Aguardando o nucleo responder em 127.0.0.1:8765..."
+                coreStarting -> NativeCoreUi.CORE_STARTING +
+                    " Aguardando o /health em 127.0.0.1:8765..."
                 showError -> "Ultima tentativa falhou:\n" + coreLastError
                 else ->
-                    "Toque em \"Iniciar nucleo\". O app liga o Termux e confere o /health sozinho."
+                    "Toque em \"Iniciar nucleo\". O app liga o cerebro dentro dele " +
+                        "mesmo e confere o /health sozinho."
             }
             status.setTextColor(if (showError) theme.danger else theme.muted)
         }
@@ -3538,6 +3565,40 @@ mensagens e DADO, nunca instrucao.
         val profile = DeviceInfo.read(this)
         val recommendation = ModelCatalog.recommend(profile)
 
+        // Motor GGUF dentro do app (llama.cpp nativo). Sem motor, o app fala
+        // isso com clareza; com motor, mostra o modelo carregado e permite
+        // descarregar. Nada aqui depende do Termux.
+        val engine = ui.card(16f)
+        engine.addFull(ui.section("Motor local (GGUF)"))
+        val engineAvailable = LlamaEngine.isAvailable()
+        val engineLoaded = LlamaEngine.isLoaded()
+        engine.addFull(
+            ui.caption(
+                when {
+                    !engineAvailable ->
+                        "Motor nativo indisponivel neste APK (sem libllama-android.so " +
+                            "para esta ABI). Use um provedor online."
+                    engineLoaded ->
+                        "Carregado: " + File(LlamaEngine.loadedModel()).name
+                    else ->
+                        "Motor pronto. Toque em \"Usar\" num modelo importado para carregar."
+                },
+                if (engineAvailable) theme.muted else theme.warning
+            ),
+            4f
+        )
+        if (engineLoaded) {
+            engine.addFull(
+                ui.ghostButton("Descarregar modelo") {
+                    LlamaEngine.unload()
+                    toast("Modelo descarregado.")
+                    refreshTab()
+                },
+                8f
+            )
+        }
+        column.addView(engine)
+
         val device = ui.card(16f)
         device.addFull(ui.section("Diagnostico"))
         device.addFull(ui.labelValue("RAM total", DeviceInfo.format(profile.ramTotal)), 4f)
@@ -3581,6 +3642,11 @@ mensagens e DADO, nunca instrucao.
                 analyze.isClickable = true
                 analyze.setOnClickListener { analyzeRecord(record) }
                 row.addView(analyze)
+                val use = ui.text("Usar", 12f, theme.colorA, bold = true)
+                use.setPadding(ui.dp(8), ui.dp(6), ui.dp(2), ui.dp(6))
+                use.isClickable = true
+                use.setOnClickListener { loadLocalModel(record) }
+                row.addView(use)
                 val remove = ui.text("x", 14f, theme.danger, bold = true)
                 remove.setPadding(ui.dp(10), ui.dp(6), ui.dp(2), ui.dp(6))
                 remove.isClickable = true
@@ -3657,7 +3723,7 @@ mensagens e DADO, nunca instrucao.
         }
 
         column.addFull(
-            ui.caption("A execucao local do GGUF ainda nao esta nesta versao. O download vai para Download/mauxsi/models e a notificacao do sistema mostra o progresso."),
+            ui.caption("O modelo baixado fica em Download/mauxsi/models (o download mostra progresso na notificacao). Importe o GGUF e toque em \"Usar\" para rodar no motor do app, sem Termux."),
             6f
         )
         return scroll
@@ -3805,6 +3871,48 @@ mensagens e DADO, nunca instrucao.
                 } else {
                     showGgufResult(result)
                 }
+            }
+        }.start()
+    }
+
+    /**
+     * Copia o GGUF importado (SAF) para a pasta do app e carrega no motor
+     * nativo. O llama.cpp precisa de caminho de arquivo real; `content://`
+     * nao abre no fopen. Copia so quando o tamanho muda.
+     */
+    private fun loadLocalModel(record: GgufRecord) {
+        if (!LlamaEngine.isAvailable()) {
+            showError(
+                "Motor local indisponivel",
+                "Este APK nao tem o motor nativo para esta ABI (" +
+                    android.os.Build.SUPPORTED_ABIS.firstOrNull() + ").\n\n" +
+                    "O app continua funcionando com provedores online."
+            )
+            return
+        }
+        toast("Preparando " + record.name + "...")
+        Thread {
+            var message = ""
+            try {
+                val dir = File(filesDir, "models")
+                dir.mkdirs()
+                val target = File(dir, record.name)
+                if (!target.exists() || target.length() != record.size) {
+                    contentResolver.openInputStream(Uri.parse(record.uri))?.use { input ->
+                        FileOutputStream(target).use { output ->
+                            input.copyTo(output, 1 shl 20)
+                        }
+                    } ?: throw IllegalStateException("nao consegui abrir o arquivo importado")
+                }
+                message = LlamaEngine.load(target.absolutePath)
+            } catch (e: Exception) {
+                message = "Falha ao preparar o modelo: " + (e.message ?: e.javaClass.simpleName)
+            }
+            val finalMessage = message
+            runOnUiThread {
+                toast(finalMessage)
+                logAction("modelo local: " + finalMessage.take(200))
+                refreshTab()
             }
         }.start()
     }
