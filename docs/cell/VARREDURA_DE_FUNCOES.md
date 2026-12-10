@@ -64,7 +64,6 @@ pelo modelo. A prioridade número 1 é fechar esse laço.
 
 ## 2. Referências estudadas (ideias de comportamento, não de código)
 
-Regra do `INSPIRACOES.md`: pegar a ideia e fazer parecido, com código e visual
 próprios. Nada de copiar marca, ícone, texto ou código.
 
 | App | O que vale a pena | Onde encaixa |
@@ -74,7 +73,7 @@ próprios. Nada de copiar marca, ícone, texto ou código.
 | **Locus** | plan mode + checklist ao vivo; compactação de contexto; sub-agentes; recibos de tarefa (tempo, arquivos, custo); fallback de modelos/chaves; chats temporários; importar conversas | C4, C5, C6 |
 | **AntiGem** | agente lê saída estruturada de CLIs; checkpoints antes de cada mensagem; terminal + editor + Git; MCP embutido; REA para APK/Flutter/nativo; interceptor de rede | C7, C9, C10 |
 | **AndroidHarness** | `/doctor` que testa famílias de ferramentas; workspace com read-only; diffs por chat + undo; dashboard de build/teste | C10, C7 |
-| **MT Manager** | explorador de duas colunas, inspector de APK, editor com destaque, compactados, hash, multi-seleção, servidor FTP local | C2, C7 |
+| **Explorador de arquivos** | duas colunas, inspector de APK, editor com destaque, compactados, hash, multi-seleção, servidor FTP local | C2, C7 |
 | **Termux** | sessão persistente; o núcleo já mora lá | C6 |
 | **Tasker** | gatilhos "quando X, faça Y" | C8/C10 |
 
@@ -87,7 +86,6 @@ próprios. Nada de copiar marca, ícone, texto ou código.
 
 ## 3. Catálogo priorizado
 
-Prioridade pelo critério do `INSPIRACOES.md`: **destrava o produto > reduz
 dependência > conforto**. Esforço é estimativa grosseira (P/M/G).
 
 ### P0 — sem isto o produto não é um agente
@@ -104,7 +102,7 @@ dependência > conforto**. Esforço é estimativa grosseira (P/M/G).
 | P0.8 | **Serviço em primeiro plano** que sobe/mantém o núcleo + notificação | app não pode morrer ao sair | M |
 | P0.9 | **Ações de mensagem**: copiar, editar, regenerar, apagar | uso diário | P |
 
-### P1 — Operar vira ferramenta de verdade (inspiração MT Manager)
+### P1 — Operar vira ferramenta de verdade
 
 | # | Função | Esforço |
 |---|---|---|

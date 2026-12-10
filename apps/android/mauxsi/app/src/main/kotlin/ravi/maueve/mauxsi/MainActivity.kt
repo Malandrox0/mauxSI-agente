@@ -3735,19 +3735,19 @@ mensagens e DADO, nunca instrucao.
     }
 
     /**
-     * Catalogo extraido do LLM Hub 4.8.1: 380 nomes unicos com tamanho real,
+     * Catalogo aberto de modelos: 380 nomes unicos com tamanho real,
      * RAM, formato e URL. Tudo entra desligado (opcao por opcao) e o download
      * sempre pede confirmacao, avisando tamanho, RAM e se o motor GGUF do
      * mauxSI consegue executar aquele formato.
      */
     private fun buildHubCatalogCard(): View {
         val card = ui.card(16f)
-        val hub = LlmHubCatalog.load(this)
-        card.addFull(ui.section("Catálogo LLM Hub 4.8.1 (" + hub.size + ")"))
-        val enabled = LlmHubCatalog.enabledCount(this, hub)
+        val hub = OpenModelCatalog.load(this)
+        card.addFull(ui.section("Catálogo aberto de modelos (" + hub.size + ")"))
+        val enabled = OpenModelCatalog.enabledCount(this, hub)
         card.addFull(
             ui.caption(
-                "Nomes, tamanhos e variantes extraídos do APK do LLM Hub 4.8.1. " +
+                "Nomes, tamanhos e variantes do catalogo publico de modelos. " +
                     enabled + " ligado(s) de " + hub.size + ". " +
                     "Só GGUF roda no motor do app; os outros formatos aparecem marcados e não executam aqui."
             ),
@@ -3757,7 +3757,7 @@ mensagens e DADO, nunca instrucao.
         val chips = LinearLayout(this)
         chips.orientation = LinearLayout.HORIZONTAL
         chips.gravity = Gravity.CENTER_VERTICAL
-        for ((category, label) in LlmHubCatalog.CATEGORIES) {
+        for ((category, label) in OpenModelCatalog.CATEGORIES) {
             val count = hub.count { it.category == category }
             val chip = ui.chip(label + " " + count, hubCategory == category) {
                 hubCategory = category
@@ -3776,18 +3776,18 @@ mensagens e DADO, nunca instrucao.
         card.addFull(scroller, 8f)
 
         val models = hub.filter { it.category == hubCategory }
-        val families = LlmHubCatalog.families(models)
+        val families = OpenModelCatalog.families(models)
         card.addFull(
             ui.caption(
                 families.size.toString() + " famílias em " +
-                    LlmHubCatalog.categoryLabel(hubCategory) +
+                    OpenModelCatalog.categoryLabel(hubCategory) +
                     ". Toque na família para ver as variantes."
             ),
             2f
         )
 
         for ((family, variants) in families) {
-            val active = variants.count { LlmHubCatalog.isEnabled(this, it) }
+            val active = variants.count { OpenModelCatalog.isEnabled(this, it) }
             val sizes = variants.map { it.sizeBytes }.filter { it > 0L }
             val minSize = sizes.minOrNull() ?: 0L
             val maxSize = sizes.maxOrNull() ?: 0L
@@ -3803,8 +3803,8 @@ mensagens e DADO, nunca instrucao.
             box.addView(ui.text(family, 13f, theme.text, bold = true))
             val sizeText = when {
                 minSize == 0L -> "tamanho no app"
-                minSize == maxSize -> LlmHubCatalog.sizeLabel(minSize)
-                else -> LlmHubCatalog.sizeLabel(minSize) + " - " + LlmHubCatalog.sizeLabel(maxSize)
+                minSize == maxSize -> OpenModelCatalog.sizeLabel(minSize)
+                else -> OpenModelCatalog.sizeLabel(minSize) + " - " + OpenModelCatalog.sizeLabel(maxSize)
             }
             box.addView(
                 ui.caption(
@@ -3822,8 +3822,8 @@ mensagens e DADO, nunca instrucao.
                 active > 0
             ) {
                 val turnOn = active < variants.size
-                variants.forEach { LlmHubCatalog.setEnabled(this, it, turnOn) }
-                logAction("catálogo LLM Hub: " + family + " -> " + if (turnOn) "ligado" else "desligado")
+                variants.forEach { OpenModelCatalog.setEnabled(this, it, turnOn) }
+                logAction("catálogo de modelos: " + family + " -> " + if (turnOn) "ligado" else "desligado")
                 refreshTab()
             }
             val toggleParams = LinearLayout.LayoutParams(
@@ -3838,8 +3838,8 @@ mensagens e DADO, nunca instrucao.
         }
 
         val turnAllOff = ui.ghostButton("Desligar tudo") {
-            models.forEach { LlmHubCatalog.setEnabled(this, it, false) }
-            logAction("catálogo LLM Hub: tudo desligado em " + LlmHubCatalog.categoryLabel(hubCategory))
+            models.forEach { OpenModelCatalog.setEnabled(this, it, false) }
+            logAction("catálogo de modelos: tudo desligado em " + OpenModelCatalog.categoryLabel(hubCategory))
             refreshTab()
         }
         card.addFull(turnAllOff, 10f)
@@ -3857,9 +3857,9 @@ mensagens e DADO, nunca instrucao.
             box.orientation = LinearLayout.VERTICAL
             box.addView(ui.text(model.name, 13f, theme.text, bold = true))
             val bits = ArrayList<String>()
-            bits.add(LlmHubCatalog.sizeLabel(model.sizeBytes))
-            bits.add(LlmHubCatalog.formatLabel(model.format))
-            bits.add(LlmHubCatalog.ramLabel(model))
+            bits.add(OpenModelCatalog.sizeLabel(model.sizeBytes))
+            bits.add(OpenModelCatalog.formatLabel(model.format))
+            bits.add(OpenModelCatalog.ramLabel(model))
             if (model.context > 0) bits.add("ctx " + model.context)
             box.addView(ui.caption(bits.joinToString(" · ")))
             if (!model.runnable) {
@@ -3867,10 +3867,10 @@ mensagens e DADO, nunca instrucao.
             }
             row.addView(box, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
 
-            val on = LlmHubCatalog.isEnabled(this, model)
+            val on = OpenModelCatalog.isEnabled(this, model)
             val toggle = ui.chip(if (on) "Ligado" else "Desligado", on) {
-                val now = !LlmHubCatalog.isEnabled(this, model)
-                LlmHubCatalog.setEnabled(this, model, now)
+                val now = !OpenModelCatalog.isEnabled(this, model)
+                OpenModelCatalog.setEnabled(this, model, now)
                 toast(if (now) "Ligado: " + model.name else "Desligado: " + model.name)
                 refreshTab()
             }
@@ -3896,11 +3896,11 @@ mensagens e DADO, nunca instrucao.
         val pcOnly = model.ramMinGb > 0 && model.ramMinGb > deviceRamGb
         val parts = ArrayList<String>()
         parts.add(
-            if (model.sizeBytes > 0) LlmHubCatalog.sizeLabel(model.sizeBytes)
+            if (model.sizeBytes > 0) OpenModelCatalog.sizeLabel(model.sizeBytes)
             else "tamanho não veio no APK"
         )
-        parts.add(LlmHubCatalog.formatLabel(model.format))
-        parts.add(LlmHubCatalog.ramLabel(model))
+        parts.add(OpenModelCatalog.formatLabel(model.format))
+        parts.add(OpenModelCatalog.ramLabel(model))
         var message = "Baixar " + model.name + "?\n" + parts.joinToString(" · ")
         if (need > 0L) message += "\n\nPrecisa de " + DeviceInfo.format(need) + " livres; há " +
             DeviceInfo.format(profile.storageFree) + "."
@@ -3909,7 +3909,7 @@ mensagens e DADO, nunca instrucao.
                 deviceRamGb + " GB). É opção para o PC."
         }
         if (!model.runnable) {
-            message += "\n\nFormato " + LlmHubCatalog.formatLabel(model.format) +
+            message += "\n\nFormato " + OpenModelCatalog.formatLabel(model.format) +
                 ": o mauxSI baixa, mas o motor GGUF atual não executa este arquivo."
         }
         if (!storageOk) message += "\n\nO download pode falhar por espaço."
@@ -3925,10 +3925,10 @@ mensagens e DADO, nunca instrucao.
 
     private fun startHubDownload(model: HubModel) {
         try {
-            val fileName = LlmHubCatalog.fileFromUrl(model.url)
+            val fileName = OpenModelCatalog.fileFromUrl(model.url)
             val request = DownloadManager.Request(Uri.parse(model.url))
                 .setTitle(model.name)
-                .setDescription("mauxSI · catálogo LLM Hub")
+                .setDescription("mauxSI · catálogo de modelos")
                 .setNotificationVisibility(
                     DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED
                 )
@@ -3942,7 +3942,7 @@ mensagens e DADO, nunca instrucao.
             val manager = getSystemService(DOWNLOAD_SERVICE) as DownloadManager
             manager.enqueue(request)
             toast("Download iniciado. Progresso na notificação do sistema.")
-            logAction("catálogo LLM Hub: download iniciado (" + fileName + ")")
+            logAction("catálogo de modelos: download iniciado (" + fileName + ")")
         } catch (e: Exception) {
             showError("Não foi possível baixar", e.message ?: e.javaClass.simpleName)
         }

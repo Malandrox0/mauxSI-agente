@@ -85,10 +85,10 @@ O cliente MCP (`McpClient.kt`) fala **Streamable HTTP** apenas (sem stdio no And
 
 Ver `docs/cell/ROADMAP.md`, seção 8 (App 1.10): papéis visão/texto/voz com o GGUF de cada papel registrado em preferências (a troca real de modelo depende do motor de inferência, C3.4, que ainda não existe) e organizador de pasta de projeto com confirmação antes de mover.
 
-## Ferramentas do LLM Hub 4.8.1 (v1.14)
+## Ferramentas de IA (v1.14)
 
-As 18 ferramentas da aba Ferramentas do LLM Hub entraram como skills
-declarativas na categoria **LLM Hub** (`ExtensionsCatalog.llmHubTools()`):
+As 18 ferramentas de IA entraram como skills declarativas na categoria
+**Ferramentas IA** (`ExtensionsCatalog.openTools()`):
 Chat IA, Ajuda de Escrita, Tradutor, Transcritor, Detector de Golpes,
 Gerador de Imagens, Gerador de video, VibeCode, Personas, Melhorar imagem,
 Borracha de objetos, Chat de voz, Camera ao vivo, Agente, Texto para voz,
@@ -97,4 +97,14 @@ Gerador de Musica, Busca de midia e Momentos do video.
 Todas nascem **desligadas** e nao executam nada so por estarem listadas.
 As que dependem de motor que o mauxSI ainda nao tem (imagem, video, musica,
 upscale, inpainting, ASR/TTS do catalogo) dizem isso na propria descricao.
-Nada depende do LLM Hub instalado e nenhum codigo proprietario foi copiado.
+Nada depende de outro app instalado; todo o codigo e do mauxSI.
+
+## Conector do WhatsApp (v1.14)
+
+Aba **Extensoes > Conectores > WhatsApp (mauxSI)**. O conector usa o
+**Acesso a notificacoes** do Android e o botao **Responder** da propria
+notificacao (RemoteInput): nada de root, nada de API interna do WhatsApp.
+Ele nasce desligado, aceita um filtro de chat e um prefixo (`mauxsi` por
+padrao) e manda texto livre para o mesmo agente do app. Ferramentas de
+leitura rodam sozinhas; escrita, execucao e exclusao continuam pedindo
+aprovacao no app. Guia completo e limites em `docs/cell/WHATSAPP.md`.

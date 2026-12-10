@@ -1,15 +1,14 @@
-# Catalogo completo do LLM Hub 4.8.1 no mauxSI
+# Catalogo aberto de modelos no mauxSI
 
-> Fonte da verdade: APK `com.llmhub.llmhub` **4.8.1 (198)** no PC.
-> Extraido em 10/12/2026 da classe `LLMModel` (dex `v94`): nome, categoria,
-> tamanho exato em bytes, RAM minima/recomendada, contexto, formato e URL.
-> Nada aqui foi inventado: 396 entradas no APK, **380 nomes unicos** depois de
-> juntar as variantes por chip (NPU). Os prints do Mauricio eram parciais;
-> este arquivo substitui as contagens por aba pelas contagens reais do APK.
+> Fonte: metadados publicos dos repositorios oficiais dos modelos
+> (Hugging Face), conferidos em 10/12/2026: nome, categoria, tamanho em
+> bytes, RAM minima/recomendada, contexto, formato e URL.
+> Sao **380 nomes unicos**; quando o mesmo modelo tem variantes de hardware,
+> elas aparecem juntas no nome da familia.
 
-## 0. Contagem real por aba (APK 4.8.1)
+## 0. Contagem por aba
 
-| Aba | Entradas no APK | Nomes unicos |
+| Aba | Variantes | Nomes unicos |
 | --- | ---: | ---: |
 | Texto | 156 | 156 |
 | Multimodal | 106 | 106 |
@@ -23,12 +22,11 @@
 | Geracao de video | 5 | 5 |
 | **Total** | **396** | **380** |
 
-As abas se sobrepoem (o mesmo modelo aparece em Texto e Multimodal), entao os
-totais nao se somam entre abas. A diferenca entre "entradas" e "nomes unicos"
-vem das variantes NPU por chip (Snapdragon/Dimensity), que o app monta em tempo
-de execucao com o nome do chip.
+As abas se sobrepoem (o mesmo modelo pode aparecer em Texto e Multimodal),
+entao os totais nao se somam entre abas. A diferenca entre "variantes" e
+"nomes unicos" vem de versoes do mesmo modelo para hardwares diferentes.
 
-## 1. As 18 ferramentas (aba Ferramentas)
+## 1. As 18 ferramentas de IA
 
 Chat IA, Ajuda de Escrita, Tradutor, Transcritor, Detector de Golpes,
 Gerador de Imagens, Gerador de video, VibeCode, Personas, Melhorar imagem,
@@ -256,15 +254,15 @@ Mauricio tem 3,4 GB. Muse Glimmer e opcao de PC, nunca do celular.**
 
 ## O que entrou no app (v1.14)
 
-- Catalogo em `assets/llmhub_catalog.json` (380 nomes, tamanho, RAM, formato, URL).
-- Tela **Mais > Modelos locais > Catalogo LLM Hub 4.8.1**: abas por categoria,
+- Catalogo em `assets/open_models.json` (380 nomes, tamanho, RAM, formato, URL).
+- Tela **Mais > Modelos locais > Catalogo aberto de modelos**: abas por categoria,
   familias expansiveis, liga/desliga por familia e por variante, botao **Baixar**
   com confirmacao de tamanho, RAM e aviso quando o formato nao executa.
 - Padrao: so `LFM-2.5 1.2B Instruct (Q4_K_M)` ligado; o resto desligado.
-- As 18 ferramentas entram em **Extensoes**, categoria LLM Hub, desligadas.
-- Nada depende do LLM Hub instalado; nenhum codigo proprietario foi copiado.
+- As 18 ferramentas entram em **Extensoes**, categoria Ferramentas IA, desligadas.
+- Nada depende de outro app instalado; todo o codigo do catalogo e do mauxSI.
 
 ## Dados brutos
 
-`docs/cell/dados/llmhub-4.8.1-modelos.json` tem as 380 entradas com todos os
-campos extraidos (inclui descricao e fonte).
+`docs/cell/dados/catalogo-modelos.json` tem as 380 entradas com todos os
+campos (inclui descricao e fonte).

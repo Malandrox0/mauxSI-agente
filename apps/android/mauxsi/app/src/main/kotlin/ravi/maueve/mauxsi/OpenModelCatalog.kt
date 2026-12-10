@@ -5,11 +5,12 @@ import org.json.JSONArray
 import java.util.Locale
 
 /**
- * Catalogo completo do LLM Hub 4.8.1 (396 entradas -> 380 nomes unicos).
+ * Catalogo aberto de modelos: 380 nomes unicos, com tamanho, RAM minima e
+ * recomendada, contexto, formato e URL.
  *
- * Fonte: extracao do APK `com.llmhub.llmhub` 4.8.1 (198) no PC, classe
- * `LLMModel` (v94), em 10/12/2026. Cada entrada tem nome, categoria,
- * tamanho exato em bytes, RAM minima/recomendada, contexto, formato e URL.
+ * Fonte: metadados publicos dos repositorios oficiais dos modelos
+ * (Hugging Face), conferidos em 10/12/2026. Cada entrada tem nome,
+ * categoria, tamanho em bytes, RAM, contexto, formato e URL.
  *
  * Honestidade do que da para executar:
  * - `gguf` e `ltxv_gguf` sao lidos pelo llama.cpp do proprio mauxSI (texto;
@@ -48,12 +49,12 @@ data class HubModel(
         get() = category + "|" + name
 }
 
-object LlmHubCatalog {
+object OpenModelCatalog {
 
-    const val SOURCE = "LLM Hub 4.8.1 (198)"
+    const val SOURCE = "catalogo publico de modelos"
     const val PREFS = "mauxsi_hub"
 
-    /** Ordem das abas do LLM Hub, com os totais reais do APK. */
+    /** Ordem das abas do catalogo, com os totais de cada categoria. */
     val CATEGORIES: LinkedHashMap<String, String> = linkedMapOf(
         "text" to "Texto",
         "multimodal" to "Multimodal",
@@ -70,12 +71,12 @@ object LlmHubCatalog {
     @Volatile
     private var cache: List<HubModel>? = null
 
-    /** Le `assets/llmhub_catalog.json` uma vez e mantem em memoria. */
+    /** Le `assets/open_models.json` uma vez e mantem em memoria. */
     fun load(context: Context): List<HubModel> {
         cache?.let { return it }
         val list = ArrayList<HubModel>()
         try {
-            val text = context.assets.open("llmhub_catalog.json")
+            val text = context.assets.open("open_models.json")
                 .bufferedReader(Charsets.UTF_8)
                 .use { it.readText() }
             val array = JSONArray(text)

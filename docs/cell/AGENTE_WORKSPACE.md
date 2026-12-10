@@ -161,4 +161,3 @@ com status. Nada aqui substitui o `ROADMAP.md`; complementa as fases C4–C10.
 1. Escreva a ideia na seção **2** com o pedido original, em uma frase.
 2. Dê um status em **3** (`planejado`, `em andamento`, `feito`) e a data.
 3. Se virar missão, ligue a uma fase do `ROADMAP.md` (C4–C10) e cite aqui.
-4. Se for ideia solta de outro app, registre em `INSPIRACOES.md` primeiro.

@@ -21,7 +21,7 @@
    instalação ("Deseja instalar o app?"), onde o usuário confirma.
 7. Pronto: app atualizado.
 
-Se houver mais de um app que instale APK (o instalador do sistema, **MT Manager**,
+Se houver mais de um app que instale APK (o instalador do sistema, um gerenciador de arquivos,
 etc.), o Android mostra a **escolha de aplicativo** — exatamente como quando se
 toca num APK no gerenciador de arquivos.
 
@@ -77,7 +77,7 @@ Endereço usado pelo app: `apps/android/mauxsi/app/src/main/res/values/config.xm
 2. Testes passando (`python3 tests/test_core.py -v`, `python3 tests/test_capabilities.py -v`).
 3. Gerar o APK no CodeAssist: tarefa `assemble:app:release` (ou `assemble:app:debug`
    para teste). Saída: `app/build/outputs/apk/<tipo>/`.
-4. Copiar o APK para uma pasta que o navegador alcance (MT Manager resolve bem).
+4. Copiar o APK para uma pasta que o navegador alcance.
 5. No GitHub: **Releases → Draft a new release**, tag `v1.3`, anexar o APK, publicar.
 6. Pegar a URL do asset (`.../releases/download/v1.3/mauxsi-1.3.apk`).
 7. Calcular o hash (Termux: `sha256sum mauxsi-1.3.apk`).
@@ -119,7 +119,7 @@ bash runtimes/android/publish_release.sh ~/storage/downloads/mauxsi-1.2.apk \
 - `--no-manifest` publica só a Release.
 - `--branch main` para quando a branch for integrada.
 - Para pegar o APK do CodeAssist sem procurar: `termux-setup-storage` uma vez, e
-  copie com o MT Manager para `Download/` (o Termux lê `~/storage/downloads`).
+  copie com um gerenciador de arquivos para `Download/` (o Termux lê `~/storage/downloads`).
 
 Se o token estiver com permissão de leitura para outros apps, o script avisa.
 

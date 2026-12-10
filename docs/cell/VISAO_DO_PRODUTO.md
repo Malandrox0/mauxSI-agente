@@ -181,7 +181,7 @@ Ordem: C0 → C1 → C2 → C3 → C4 → C5 → C6 → C7 → C8 → C9 → C10
 ## 15. AMBIENTE DE DESENVOLVIMENTO NO CELL
 
 - **Termux** instalado; **OpenCode** rodando dentro de um **Ubuntu via proot-distro**.
-- **App Android:** feito com o **CodeAssist** (projetos `.caproj`), editado pelo **MT Manager**, importado no CodeAssist e buildado como APK no próprio celular. **[A DEFINIR: confirmar se o CodeAssist suporta Jetpack Compose; se não, a interface usa Views/XML]**
+- **App Android:** feito com o **CodeAssist** (projetos `.caproj`), editado com um editor de arquivos, importado no CodeAssist e buildado como APK no próprio celular. **[A DEFINIR: confirmar se o CodeAssist suporta Jetpack Compose; se não, a interface usa Views/XML]**
 - **Atenção ao proot:** tem sistema de arquivos próprio e é mais lento que o Termux nativo. Tarefas que dependem do Termux (Termux:API, compilar llama.cpp) podem precisar rodar fora do proot. **[A DEFINIR na C1/C3 com testes reais]**
 - Repositório Git único (monorepo) criado no PC e clonado no celular.
 
