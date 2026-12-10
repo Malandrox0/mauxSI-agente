@@ -266,3 +266,15 @@ Mauricio tem 3,4 GB. Muse Glimmer e opcao de PC, nunca do celular.**
 
 `docs/cell/dados/catalogo-modelos.json` tem as 380 entradas com todos os
 campos (inclui descricao e fonte).
+
+## Fontes e licencas
+
+- Tamanhos, RAM, contexto, formato e URL foram conferidos nos repositorios
+  oficiais dos modelos (Hugging Face) em 10/12/2026.
+- Cada modelo mantem a licenca da sua familia (Apache-2.0, Llama Community,
+  Gemma, Qwen, MIT e outras). A ficha do app mostra a licenca quando ela
+  esta disponivel no catalogo.
+- O mauxSI nao redistribui pesos: o download vai direto ao endereco oficial,
+  sempre com confirmacao de tamanho e RAM.
+- Formatos que o motor GGUF nao executa aparecem marcados e nao sao
+  apresentados como funcionais.
