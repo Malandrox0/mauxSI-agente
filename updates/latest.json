@@ -1,8 +1,8 @@
 {
-  "versionCode": 13,
-  "versionName": "1.12",
-  "notes": "Nucleo e motor GGUF dentro do app: Iniciar nucleo sem Termux, 14 ferramentas com aprovacao por risco e Chat offline com modelo local.",
-  "apk_url": "https://github.com/Malandrox0/mauxSI-agente/releases/download/v1.12/mauxsi-1.12.apk",
-  "apk_sha256": "2f77806fd71b95e7ebc88e51f477c3f5fdb79990c75ee3ee9ef8911956c55be6",
+  "versionCode": 14,
+  "versionName": "1.13",
+  "notes": "Inspetor de APK no nucleo: apk_info e apk_search (16 ferramentas), mesma busca no servidor Python, catalogo com LFM2.5 1.2B/2.6B e relatorio dos 3 APKs.",
+  "apk_url": "https://github.com/Malandrox0/mauxSI-agente/releases/download/v1.13/mauxsi-1.13.apk",
+  "apk_sha256": "3fa03687562dd70a78b48de521b29eec1d12431ed98e0858af89709699ce4f58",
   "page_url": "https://github.com/Malandrox0/mauxSI-agente/releases"
 }
