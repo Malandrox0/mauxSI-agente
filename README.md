@@ -1,5 +1,3 @@
- <div align="center">
-
 # mauxSI-agente
 
 ### INTELLIGENCE WITHOUT BORDERS. CONTROL WITHOUT CHAOS.
@@ -9,13 +7,14 @@
 Um ecossistema que conecta raciocínio, memória, ferramentas e execução em diferentes dispositivos.
 
 ![Status](https://img.shields.io/badge/STATUS-EM%20DESENVOLVIMENTO-00C9FF?style=for-the-badge)
+
 ![Platforms](https://img.shields.io/badge/PLATFORMS-ANDROID%20%7C%20WINDOWS-7B61FF?style=for-the-badge)
+
 ![Architecture](https://img.shields.io/badge/ARCHITECTURE-MODULAR-00D4AA?style=for-the-badge)
+
 ![AI](https://img.shields.io/badge/AI-HYBRID-FFB84D?style=for-the-badge)
 
 **LOCAL INTELLIGENCE · CLOUD INTELLIGENCE · AUTONOMOUS EXECUTION**
-
-</div>
 
 ---
 
@@ -29,7 +28,7 @@ Diferentemente de um chatbot convencional, o projeto pretende unir inteligência
 
 > Uma inteligência compartilhada, múltiplos dispositivos, ferramentas especializadas e autonomia controlada pelo usuário.
 
-**Atenção:** este repositório está em desenvolvimento. As capacidades descritas neste documento são objetivos arquiteturais e não representam funcionalidades já concluídas.
+**Estado:** o aplicativo Android (Cell) já está publicado e funcionando — v1.12 com núcleo nativo dentro do app, sem depender de Termux — e o aplicativo Windows está em desenvolvimento. As capacidades marcadas como planejadas neste documento ainda são objetivos.
 
 ## 02 — Pilares do projeto
 
@@ -60,9 +59,9 @@ Ambiente conversacional para:
 
 Workspace dedicado ao trabalho autônomo do agente.
 
-Não será apenas um chat com ferramentas. Será um ambiente próprio para acompanhar, autorizar e controlar tarefas.
+Não é apenas um chat com ferramentas. É um ambiente próprio para acompanhar, autorizar e controlar tarefas.
 
-Componentes previstos:
+Componentes (já no Cell, a partir da v1.9):
 
 - Painel de tarefas.
 - Conversa com o agente executor.
@@ -75,6 +74,8 @@ Componentes previstos:
 - Aprovação e controle de permissões.
 - Pausa, cancelamento e retomada.
 
+No Cell, o Operar trabalha em três modos: Assistido, Plano e Direto.
+
 A continuidade entre Chat e Operar será configurável: o usuário poderá compartilhar contexto, manter sessões separadas, importar conversas e transferir relatórios.
 
 ## 04 — Arquitetura
@@ -83,19 +84,19 @@ O sistema separa o núcleo lógico das capacidades de execução específicas de
 
 ```mermaid
 flowchart TB
-    USER[Usuário] --> UI[Interfaces Chat / Operar]
-    UI --> CORE[Agent Core]
-    CORE --> INT[Intelligence Layer]
-    CORE --> MEM[Memory]
-    CORE --> AG[Multiagent System]
-    CORE --> SK[Skills]
-    CORE --> TOOLS[Tool Registry]
-    CORE --> MCP[MCP Client / Server]
-    CORE --> POLICY[Policy Engine]
-    POLICY --> RUNTIME[Execution Runtime]
-    RUNTIME --> ANDROID[Android Runtime]
-    RUNTIME --> WINDOWS[Windows Runtime]
-    RUNTIME --> REMOTE[Remote Runtime]
+  USER[Usuário] --> UI[Interfaces Chat / Operar]
+  UI --> CORE[Agent Core]
+  CORE --> INT[Intelligence Layer]
+  CORE --> MEM[Memory]
+  CORE --> AG[Multiagent System]
+  CORE --> SK[Skills]
+  CORE --> TOOLS[Tool Registry]
+  CORE --> MCP[MCP Client / Server]
+  CORE --> POLICY[Policy Engine]
+  POLICY --> RUNTIME[Execution Runtime]
+  RUNTIME --> ANDROID[Android Runtime]
+  RUNTIME --> WINDOWS[Windows Runtime]
+  RUNTIME --> REMOTE[Remote Runtime]
 ```
 
 ### Agent Core
@@ -116,28 +117,30 @@ Registra ferramentas, capacidades disponíveis por dispositivo, requisitos e per
 
 ## 05 — Inteligência híbrida
 
-O projeto pretende suportar:
+O projeto já suporta, no Cell (a partir da v1.12):
 
-- Modelos locais, incluindo GGUF e runtimes compatíveis com llama.cpp.
+- Modelos locais GGUF com motor llama.cpp dentro do app, sem depender de Termux ou de outro aplicativo.
 - APIs externas por adaptadores independentes.
-- Seleção de modelo por tarefa.
+- Seleção de modelo por tarefa, com roteador multi-modelo (visão, texto e voz).
 - Fallback conforme disponibilidade.
-- Funcionamento offline quando houver modelo local compatível.
+- Funcionamento offline quando houver modelo local compatível (testado em modo avião, sem Termux).
 
-A escolha de modelos e dependências será validada durante o desenvolvimento.
+O catálogo de modelos do LLM Hub 4.8.1 (380 modelos) está disponível como opção no app (v1.14, em rascunho na PR #10).
 
 ## 06 — Plataformas
 
 ### Android
 
-Aplicativo Android com Runtime próprio, usando mecanismos legítimos do sistema:
+Aplicativo Android com Runtime próprio e núcleo nativo dentro do app, usando mecanismos legítimos do sistema:
 
 - Kotlin e Android SDK.
+- Motor GGUF (llama.cpp) embutido — o app não depende do Termux nem de outro aplicativo para rodar sua IA.
 - Storage Access Framework e MediaStore.
-- Accessibility Services.
-- Shizuku, quando disponível e autorizado.
-- Integração com Termux.
-- Root opcional, somente quando existente e autorizado.
+- Pasta de projeto escolhida pelo usuário, com organizador de arquivos.
+- Servidor MCP próprio em `127.0.0.1:8766/mcp`, com token e aprovação por risco.
+- Catálogo de modelos do LLM Hub 4.8.1 (380 modelos) como opção.
+- Aba Extensões para Skills, plugins e conectores (cliente MCP Streamable HTTP).
+- Tema Nano verde `#00E676` com azul `#2196FF` e esfera de nanotecnologia animada, reativa à voz.
 
 O acesso real dependerá das permissões e limitações do Android.
 
@@ -153,6 +156,8 @@ Aplicativo desktop **mauxSI.exe**, com Runtime próprio para:
 - Navegadores.
 - IDEs, Git e ferramentas de desenvolvimento.
 - Execução de tarefas em Workspace.
+
+O aplicativo Windows está em desenvolvimento, com layout, tema Nano e esfera iguais aos do Cell.
 
 ### Futuro
 
@@ -184,23 +189,25 @@ Cada agente poderá possuir identidade, instruções, modelo, Skills, ferramenta
 
 ## 09 — Skills e extensibilidade
 
-As Skills serão módulos de capacidade importáveis ou criados pelo usuário.
+As Skills são módulos de capacidade importáveis ou criados pelo usuário, gerenciados na aba **Extensões** do app (Cell, a partir da v1.10), junto com plugins e conectores.
 
-Metadados previstos: nome, descrição, autor, versão, origem, compatibilidade, dependências, permissões, configurações e testes.
+Metadados: nome, descrição, autor, versão, origem, compatibilidade, dependências, permissões, configurações e testes.
 
-A interface deverá permitir ativar, desativar, configurar, editar, atualizar, reverter e excluir Skills.
+A interface permite ativar, desativar, configurar, editar, atualizar, reverter e excluir Skills.
 
 Desativar não deverá apagar arquivos. Extensões externas deverão ser inspecionadas e validadas antes da ativação.
 
+Padrão: pouca coisa ligada (vibecoding); o usuário liga só o que vai usar.
+
 ## 10 — MCP
 
-O protocolo Model Context Protocol será obrigatório na arquitetura.
+O protocolo Model Context Protocol é obrigatório na arquitetura.
 
-**MCP Client:** descoberta de ferramentas, recursos e prompts; conexão com servidores; execução autorizada.
+**MCP Client:** descoberta de ferramentas, recursos e prompts; conexão com servidores; execução autorizada. Cliente real Streamable HTTP no Cell, a partir da v1.10.
 
-**MCP Server:** exposição das ferramentas e capacidades do próprio agente.
+**MCP Server:** exposição das ferramentas e capacidades do próprio agente. Servidor nativo no Cell em `127.0.0.1:8766/mcp` (a partir da v1.11, com token Bearer e aprovação por risco), para que Muse, Claude ou ChatGPT conectem e usem as ferramentas do app remotamente.
 
-Transportes previstos: STDIO local e Streamable HTTP remoto, com autenticação, autorização e auditoria.
+Transportes: Streamable HTTP, com autenticação, autorização e auditoria.
 
 ## 11 — Segurança e autonomia
 
@@ -249,18 +256,31 @@ Fluxo proposto:
 
 ```text
 CONTRIBUIÇÃO
-     ↓
+
+  ↓
+
 REVISÃO
-     ↓
+
+  ↓
+
 TESTES
-     ↓
+
+  ↓
+
 ANÁLISE DE SEGURANÇA
-     ↓
+
+  ↓
+
 APROVAÇÃO
-     ↓
+
+  ↓
+
 PUBLICAÇÃO E VERSIONAMENTO
-     ↓
+
+  ↓
+
 ATUALIZAÇÃO DISPONÍVEL
+
 ```
 
 Canais comunitários, incluindo WhatsApp, poderão apoiar a comunicação. A distribuição oficial será feita pela biblioteca do ecossistema.
@@ -289,35 +309,42 @@ As tecnologias e versões serão validadas antes de serem fixadas como dependên
 ```text
 mauxSI-agente/
 ├── apps/
-│   ├── android/
-│   │   └── mauxsi/          # APK v0 (CodeAssist): Status · Chat · Operar
-│   └── desktop/
+│ ├── android/
+│ │ └── mauxsi/ # APK Cell: v1.12 publicada, v1.13 fundida, v1.14 em rascunho (PR #10)
+│ └── desktop/
 ├── packages/
-│   ├── agent_core/
-│   ├── contracts/
-│   ├── intelligence/
-│   ├── memory/
-│   ├── multiagent/
-│   ├── security/
-│   ├── skills/
-│   └── tools/
+│ ├── agent_core/
+│ ├── contracts/
+│ ├── intelligence/
+│ ├── memory/
+│ ├── multiagent/
+│ ├── security/
+│ ├── skills/
+│ └── tools/
 ├── runtimes/
-│   ├── android/
-│   ├── desktop/
-│   └── remote/
+│ ├── android/
+│ ├── desktop/
+│ └── remote/
 ├── services/
-│   ├── api/
-│   ├── community-registry/
-│   └── synchronization/
+│ ├── api/
+│ ├── community-registry/
+│ └── synchronization/
 ├── infrastructure/
 ├── docs/
-│   ├── cell/                # ROADMAP, VISAO_DO_PRODUTO, DEVICE_PROFILE
-│   ├── ROADMAP_CELL.md      # ponteiro para docs/cell/
-│   ├── ROADMAP_PC.md
-│   └── contract-changes/
+│ ├── cell/ # ROADMAP, VISAO_DO_PRODUTO, DEVICE_PROFILE, CATALOGO_MODELOS_LLMHUB, ANALISE_APKS
+│ ├── ROADMAP_CELL.md # ponteiro para docs/cell/
+│ ├── ROADMAP_PC.md
+│ ├── DONATE.md
+│ └── contract-changes/
+├── updates/
+│ └── latest.json # manifesto da versão mais recente do Cell
 ├── tests/
+├── .github/
+│ └── FUNDING.yml # botão Sponsor → seção "Apoie o projeto"
 ├── CODEOWNERS
+├── CONTRIBUTING.md
 └── README.md
+
 ```
 
 A estrutura é uma referência arquitetural. Diretórios e módulos serão consolidados progressivamente, evitando duplicidade de nomes e responsabilidades.
@@ -331,9 +358,12 @@ O planejamento é dividido em três níveis:
 | Roadmap Mestre | Arquitetura global, decisões compartilhadas e integração |
 | Roadmap Cell | Aplicativo e Runtime Android |
 | Roadmap PC | Aplicativo Windows mauxSI.exe e Runtime desktop |
+
 - [Roadmap da equipe Cell](docs/cell/ROADMAP.md)
 - [Visão do produto (Cell)](docs/cell/VISAO_DO_PRODUTO.md)
 - [Perfil do aparelho de teste](docs/cell/DEVICE_PROFILE.md)
+- [Catálogo de modelos LLM Hub 4.8.1 (Cell)](docs/cell/CATALOGO_MODELOS_LLMHUB.md)
+- [Análise dos APKs MT Manager, Termux e LLM Hub](docs/cell/ANALISE_APKS.md)
 - [Roadmap da equipe PC](docs/ROADMAP_PC.md)
 
 As equipes podem trabalhar em paralelo, respeitando os limites de responsabilidade e os contratos compartilhados.
@@ -376,23 +406,25 @@ Nenhuma missão será considerada concluída apenas porque o código foi escrito
 | Item | Situação |
 |---|---|
 | Visão do produto | Definida |
-| Arquitetura de alto nível | Planejada |
+| Arquitetura de alto nível | Planejada, com núcleo nativo implementado no Cell |
 | Roadmap Mestre | Elaborado |
 | Roadmap Cell | Documentado |
 | Roadmap PC | Documentado |
 | Repositório GitHub | Criado |
-| Estrutura inicial | Parcialmente preparada |
 | Contratos | Base inicial v0.1 |
-| Agent Core | Fundação inicial em código; incompleto |
-| Intelligence Layer | Adaptador inicial; Router ainda pendente |
-| Policy Engine | Implementação inicial; requer auditoria |
-| Testes | Existem testes iniciais; execução e cobertura precisam ser verificadas |
+| Agent Core | Núcleo nativo no Cell (Kotlin + llama.cpp), online e offline |
+| Intelligence Layer | Roteador multi-modelo (visão, texto, voz); catálogo LLM Hub 4.8.1 com 380 modelos (v1.14, PR #10) |
+| Policy Engine | Implementação inicial, com aprovação por risco; requer auditoria |
+| Testes | tests/cell 125–126 OK (1 skip); validação no emulador AVD |
 | Perfil do aparelho (C0.4) | Medido no aparelho real — `docs/cell/DEVICE_PROFILE.md` |
-| APK Android (casca/ponte) | **v0**: builda, instala e conecta ao núcleo mínimo (`/health`, `/echo`); Chat/Operar em construção |
-| Runtime Android | Núcleo mínimo `runtimes/android/server_min.py` (GET /health, POST /echo) |
-| Aplicativo Windows mauxSI.exe | Não iniciado |
-| Workspace Operar | Não implementado |
-| MCP completo | Não implementado |
+| APK Android (Cell) | **v1.12 publicada** (versionCode 13, núcleo nativo sem Termux); **v1.13 fundida** (versionCode 14, apk_info/apk_search nativos, aguardando release); **v1.14 em rascunho** (PR #10, versionCode 15, catálogo LLM Hub + MCP nativo) |
+| Tema Nano e orbe | Tema Nano verde #00E676 + azul #2196FF, com esfera de nanotecnologia animada e reativa à voz (v1.9) |
+| Extensões | Aba Extensões com Skills, plugins e conectores; 18 ferramentas do LLM Hub (v1.14) |
+| Servidor MCP próprio | Nativo em 127.0.0.1:8766/mcp, com token e aprovação por risco (v1.11+) |
+| Donate | Seção "Apoie o projeto" no README, FUNDING.yml e docs/DONATE.md (PR #7, fundida) |
+| Aplicativo Windows mauxSI.exe | Em desenvolvimento; layout e tema iguais aos do Cell |
+| Workspace Operar | Implementado no Cell (Assistido, Plano e Direto) |
+| MCP completo | Cliente Streamable HTTP e servidor nativo no Cell; conexão com o MCP do MT Manager pendente (servidor sem TCP) |
 | Multiagentes | Não implementado |
 | Sincronização | Não implementada |
 
@@ -410,11 +442,15 @@ A estratégia prevista é híbrida:
 
 ## Apoie o projeto
 
-O mauxSI é gratuito e feito à mão. Se ele te ajuda, uma doação mantém o desenvolvimento andando — qualquer valor, em Pix ou cripto. O projeto nasceu do sonho de um agente de verdade, que trabalha comigo online e offline, no celular e no PC; cada ajuda, por menor que seja, vira tempo para continuar construindo.
+O mauxSI é gratuito e feito à mão. Se ele te ajuda, uma doação mantém o desenvolvimento andando — qualquer valor, em Pix ou cripto. O projeto nasceu do sonho de
+ um agente de verdade, que trabalha comigo online e offline, no celular e no PC; cada ajuda, por menor que seja, vira tempo para continuar construindo.
 
-- **Pix (chave aleatória):** `58e9dc02-89cc-41e4-8b84-4078b40f5e7c` — Mauricio da Silva Xavier (Nubank)
+- **Pix (chave aleatória):** `58e9dc02-89cc-41e4-8b84-4078b40f5e7c` — Maurício da Silva (Nubank)
+
 - **BTC:** `1NqMND4t8uzcPBuq3Z6WN9RounKXF6eXpL`
+
 - **BNB (BNB Chain):** `0xa0f1958864d09dd9365f7c642de151b11159d01c`
+
 - **USDT (TRC20 / TRON):** `TDYQVWb4Cs8rVL8LifBXmJRLaEjRqKUxbN`
 
 > Confira a rede antes de enviar: USDT em rede errada se perde. Nunca envie para um endereço de outra moeda.
