@@ -1,8 +1,8 @@
 {
-  "versionCode": 11,
-  "versionName": "1.10",
-  "notes": "Aba Extensoes (skills, plugins e conectores), cliente MCP real com Testar MCP, roteador multi-modelo (visao/texto/voz) e organizador de pasta de projeto que so move com confirmacao. Nucleo, Chat e Operar seguem iguais.",
-  "apk_url": "https://github.com/Malandrox0/mauxSI-agente/releases/download/v1.10/mauxsi-1.10.apk",
-  "apk_sha256": "f3c4e4e83bf0e0ae161204dc18b972f8b9a067fa86044e9ae05ebbf83bfdf48f",
+  "versionCode": 12,
+  "versionName": "1.11",
+  "notes": "Servidor MCP proprio: Muse, Claude e ChatGPT conectam em 127.0.0.1:8766 com token e usam as ferramentas do app (arquivo, APK e criacao de projeto) passando pela Policy Engine. Tela Mais > Servidor MCP para token, ligar/desligar, toggles e testar /health; sobe junto com o nucleo.",
+  "apk_url": "https://github.com/Malandrox0/mauxSI-agente/releases/download/v1.11/mauxsi-1.11.apk",
+  "apk_sha256": "c41642e408d88af11195b0687e41549137dac4db6efa9648a44ef5baf5673664",
   "page_url": "https://github.com/Malandrox0/mauxSI-agente/releases"
 }

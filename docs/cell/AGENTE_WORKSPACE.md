@@ -46,6 +46,7 @@ com status. Nada aqui substitui o `ROADMAP.md`; complementa as fases C4–C10.
 ### 2.3 Conectores tipo Claude (MCP)
 - Cadastro de conector (nome, URL, autenticação) — já existe.
 - **Cliente MCP real** (`McpClient.kt`, app 1.10): `initialize` → `notifications/initialized` → `tools/list` → `tools/call` por **Streamable HTTP** (sem stdio no Android; SSE descontinuado na spec de 2026-07-28). Botão **Testar MCP** na aba Extensões. **Pendente:** ligar as ferramentas MCP ao loop do agente e à Policy Engine.
+- **Servidor MCP próprio** (`runtimes/android/mcp_server.py` + `McpServer.kt`, app 1.11): **Streamable HTTP** em `127.0.0.1:8766`, protocolo `2025-06-18`, Bearer token em `~/.mauxsi/mcp_token` (0600, criado na 1ª execução) ou `MAUXSI_MCP_TOKEN`. Muse, Claude e ChatGPT conectam e chamam as ferramentas do app; cada `tools/call` passa pelo AgentCore + Policy Engine (escrita/execução/destruição pedem `"approve": true` no modo Assistido). `mcp_enabled.json` desliga ferramentas por nome (some de `tools/list`). Tela em **Mais > Servidor MCP** (colar token, liga/desliga, toggles por ferramenta, copiar URL/instruções, testar `/health`) e o **Iniciar núcleo** sobe o `mcp_server.py` junto com o `server_min.py`. Testado com cliente HTTP próprio (não com Muse/Claude reais) e o servidor não rodou dentro do Termux neste ciclo.
 - Ferramentas MCP entram no catálogo do agente com prefixo do conector e **aprovação** por risco (pendente).
 - Tela: ativar/desativar conectores por tarefa, ver ferramentas descobertas e testar chamada.
 
@@ -126,6 +127,7 @@ com status. Nada aqui substitui o `ROADMAP.md`; complementa as fases C4–C10.
 | Compactacao de contexto (checkpoint) | **feito (09/12)** |
 | Núcleo com um toque (RUN_COMMAND) | **feito (09/12)** |
 | Cliente MCP real | **em código (10/12); não ligado ao loop do agente** |
+| Servidor MCP próprio | **em código e testado com cliente HTTP (10/12); falta Termux e Muse/Claude reais** |
 | Fallback de provedor | **planejado** |
 | Sub-agentes / plan checklist | **planejado (C8)** |
 | Serviço em primeiro plano | **planejado (P0.8)** |
