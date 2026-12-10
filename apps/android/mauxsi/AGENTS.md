@@ -3,7 +3,7 @@
 ## O que é este projeto
 **mauxSI Cell**: a parte Android do `mauxSI-agente` (https://github.com/Malandrox0/mauxSI-agente), um agente de IA multiplataforma com dois modos: **Chat** (conversa) e **Operar** (executa tarefas com aprovação do usuário).
 
-Este projeto do CodeAssist (`mauxsi`) contém o **APK casca/ponte**. O cérebro (Python) NÃO fica no APK: roda no Termux/proot como servidor local e o app só conversa com ele.
+Este projeto do CodeAssist (`mauxsi`) contém o **APK casca/ponte**. Desde a **1.12** o núcleo de ferramentas e o motor GGUF rodam **dentro do app** (`NativeCore` em Kotlin + `libllama-android.so`); o Termux passou a ser **fallback opcional**, nunca requisito. O servidor Python (`runtimes/android/server_min.py`) continua existindo para testes no PC.
 
 ## Leia antes de agir
 1. `docs/cell/VISAO_DO_PRODUTO.md` — o que o produto é e por quê.
