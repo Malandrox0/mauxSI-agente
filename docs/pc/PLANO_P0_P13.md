@@ -30,14 +30,14 @@ A fila operacional está separada por dependência do usuário:
 | P0 — Preparação do ambiente | **Parcial** | `docs/pc/DEVICE_PROFILE.md`; Python/Git/Node/WebView2/Tauri CLI verificados; CI Windows preparado | Rust/cargo ausentes; build Tauri não validado |
 | P1 — Auditoria e contratos | **Parcial** | `packages/contracts` v0.1; `docs/pc/RELATORIO_P1.md` com contratos e propostas | Aprovação formal PC/Cell das propostas; `docs/contract-changes/` |
 | P2 — Descoberta de capacidades | **Parcial** | `runtimes/desktop/discovery.py`; 13 capacidades no smoke real | Processos, aplicações instaladas, navegadores, hardware, tela, mouse/teclado |
-| P3 — Arquivos e terminal | **Parcial** | `read_file`, `list_dir`, `search_text` (READ) com workspace/política; escrita/execução ausentes | `write_file`, `copy`, `move`, `make_dir`, `delete`, `run_powershell`, `run_command`; checkpoint/reversão |
+| P3 - Arquivos e terminal | **Parcial** | `read_file`, `list_dir`, `search_text` (READ) + `write_file`, `make_dir`, `run_command` (modo Codar) | `copy`, `move`, `delete`, checkpoint/reversão, sandbox/isolamento |
 | P4 — Automação de aplicações | **Não iniciada** | — | Tudo |
 | P5 — Modelos locais | **Parcial (estudo)** | `docs/pc/MODELO_LOCAL_FEASIBILITY.md` com hardware real e estimativas | Download, benchmark, runtime GGUF, streaming, offline |
 | P6 — Provedores externos / router | **Não iniciada** | — | Adaptadores, credenciais, fallback, custo |
 | P7 — Agent Core e tarefas | **Parcial** | `AgentCore` com política, auditoria, revalidação; composition root A-02 | Planejador, limites de passos, pausa/cancelamento/retomada, ciclo completo |
 | P8 — MCP e Skills | **Não iniciada** | — | Client/Server MCP e carregador de Skills |
 | P9 — Aplicativo desktop | **Parcial** | P9.1 UI Tauri/TS; P9.5 parcial (sessões/histórico local); P9.8a ponte REST; P9.8b completo (sidecar Rust + Python embutido + build Tauri) | P9.2–P9.4/P9.6–P9.7 (Chat/modelo) |
-| P10 — Operar/Workspace | **Parcial** | Explorador READ (`list_dir`/`read_file`) na aba Operar | Tarefas, terminal, escrita, aprovações, pausa/cancelamento |
+| P10 - Operar/Workspace | **Parcial** | Explorador READ + aba Codar com tarefas, escrita, comandos, saída e auditoria | Aprovações por passo, pausa/cancelamento, histórico de diffs e sandbox |
 | P11 — Segurança/autonomia/qualidade | **Parcial** | Hardening + matriz de segurança + evals + auditoria exportável + threat model | Prompt injection, recuperação, recursos, parada de emergência |
 | P12 — Sincronização Android | **Não iniciada** | — | Pareamento, canal seguro, sync |
 | P13 — Empacotamento/distribuição | **Parcial** | Build release, instalador NSIS, sidecar embutido e ciclo instalar/desinstalar/reinstalar validados | Atualização por cima, assinatura, máquina limpa e UAT |

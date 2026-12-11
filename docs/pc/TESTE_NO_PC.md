@@ -177,7 +177,7 @@ python -m unittest discover -s tests/pc -v
 python -m compileall -q packages runtimes apps tests
 ```
 
-Esperado: **core 8/8**, **PC 409/409** (1 skip de symlink sem privilégio),
+Esperado: **core 8/8**, **PC 418/418** (1 skip de symlink sem privilégio),
 `compileall` sem erro.
 
 ## 7. Se algo falhar
@@ -204,7 +204,7 @@ Get-CimInstance Win32_Process |
 
 - **Chat real:** depende de modelo/provedor (COM-PC-06/07). Hoje só grava
   histórico local e a mensagem do usuário.
-- **Escrita/execução de ferramentas:** desligadas por segurança (COM-PC-11).
+- **Escrita/execução de ferramentas:** modo Codar habilitado no app instalado (autonomia AVANCADO), com cwd no workspace, timeout, saída limitada e auditoria; sandbox/isolamento ainda não existe (COM-PC-11).
 - **Assinatura de código e rubrica de atualização:** COM-PC-04/05.
 - **Atualização por cima:** só há uma versão (0.1.0) para testar.
 - **Instalação em máquina limpa e UAT:** COM-PC-05/18.
@@ -220,3 +220,42 @@ Se algo falhar, copie e envie:
 4. a saída de `python --version`, `npm --version` e da versão do app.
 
 Com isso eu ajusto sem precisar adivinhar.
+
+## 10. Aba Codar (agente local no PC)
+
+A aba **Codar** e o console de tarefas do app instalado. Ela usa o mesmo
+workspace e a mesma auditoria do nucleo; o sidecar empacotado sobe com
+autonomia **AVANCADO**, entao `write_file`, `make_dir` e `run_command`
+executam de verdade. O `cwd` dos comandos e a escrita ficam confinados ao
+workspace.
+
+1. Abra o app e clique em **Codar**.
+2. Confira os chips: workspace, `autonomia AVANCADO` e a lista de ferramentas
+   (inclui `write_file`, `make_dir`, `run_command`).
+3. No modo **Tarefa**, execute:
+   - `listar` - deve listar o workspace;
+   - `escrever teste-codar.txt :: ola` - cria o arquivo;
+   - `ler teste-codar.txt` - mostra `ola`;
+   - `buscar ola` - encontra a ocorrencia.
+4. Troque para **Comando** e rode `echo codar-ok; Get-Location` - a saida deve
+   mostrar `codar-ok` e o caminho do workspace, com `exit 0`.
+5. Abra `teste-codar.txt` na lista de arquivos a direita (ou rode `ler`) e
+   confira o painel **Alteracoes**.
+6. Alterne o tema no topo: o orbe de fundo e os paineis devem mudar para
+   **Alto contraste** sem perder o historico.
+
+O que conferir no disco:
+
+- `%LOCALAPPDATA%\com.mauxsi.desktop\workspace\teste-codar.txt`;
+- `%LOCALAPPDATA%\com.mauxsi.desktop\audit\audit.jsonl` deve crescer com
+  `tool.requested`, `policy.decided` e `tool.completed` para as ferramentas.
+
+Limites conhecidos:
+
+- nao ha modelo de linguagem: o modo **Tarefa** entende um conjunto pequeno de
+  intencoes (`listar`, `ler`, `buscar`, `escrever`, `rodar`) e mostra um plano
+  local; texto livre precisa do modo **Comando**;
+- comandos longos tem timeout de 300 s e saida limitada a 200 KB;
+- a execucao e ampla por decisao explicita de produto; use uma maquina/VM de
+  teste ao rodar comandos destrutivos.
+

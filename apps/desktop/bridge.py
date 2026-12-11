@@ -217,6 +217,7 @@ class _Handler(BaseHTTPRequestHandler):
                     "autonomy": self.bridge.app.autonomy.name,
                     "workspace": self.bridge.app.workspace,
                     "tools": len(self.bridge.app.list_tools()),
+                    "code": self.bridge.app.code_enabled,
                 },
             )
             return
@@ -582,6 +583,11 @@ def _build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Imprime o token no console (apenas para desenvolvimento local).",
     )
+    parser.add_argument(
+        "--code",
+        action="store_true",
+        help="Registra write_file, make_dir e run_command (modo Codar).",
+    )
     return parser
 
 
@@ -599,10 +605,13 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 workspace=args.workspace,
                 audit_path=args.audit or default_audit_path(),
                 autonomy=nivel,
+                code_enabled=args.code,
             )
         else:
             config = DesktopConfig.from_environment(
-                audit_path=args.audit, autonomy=nivel
+                audit_path=args.audit,
+                autonomy=nivel,
+                code_enabled=args.code,
             )
     except Exception as exc:
         print(

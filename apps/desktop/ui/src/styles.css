@@ -8,14 +8,14 @@
   --border: #1d2a4d;
   --text: #eef3ff;
   --muted: #8d9bc2;
-  --accent: #20f2d2;
-  --accent-2: #7c5cff;
-  --ok: #20f2d2;
+  --accent: #00e676;
+  --accent-2: #2196ff;
+  --ok: #00e676;
   --danger: #ff4d6d;
   --warning: #ffc24b;
   --on-accent: #04050e;
-  --orb-a: #7c5cff;
-  --orb-b: #20f2d2;
+  --orb-a: #00e676;
+  --orb-b: #2196ff;
   --orb-text: #eef3ff;
 }
 
@@ -668,5 +668,395 @@ body {
   }
   .chat-layout {
     grid-template-columns: 1fr;
+  }
+}
+
+/* ---- Codar: console de tarefas no PC (Codex/Cowork/OpenCode como referência) ---- */
+
+body[data-view="codar"] .content {
+  grid-template-columns: 1fr;
+  overflow: hidden;
+}
+
+body[data-view="codar"] .status {
+  display: none;
+}
+
+#codar.view.active {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.code-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.code-head h1 {
+  margin: 0 0 4px;
+}
+
+.code-kicker {
+  margin-left: 8px;
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 500;
+  vertical-align: middle;
+}
+
+.code-badges {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.badge-advanced {
+  border-color: color-mix(in srgb, var(--warning) 60%, var(--border));
+  color: var(--warning);
+}
+
+.code-layout {
+  display: grid;
+  grid-template-columns: 190px minmax(0, 1fr) 270px;
+  gap: 14px;
+  flex: 1 1 auto;
+  min-height: 0;
+  margin-top: 14px;
+}
+
+.code-rail,
+.code-side {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  padding: 12px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--panel-2);
+}
+
+.code-rail h2,
+.code-rail h3,
+.code-side h2,
+.code-side h3 {
+  margin: 0;
+  font-size: 14px;
+}
+
+.code-task-list {
+  flex: 1 1 auto;
+  min-height: 80px;
+  max-height: none;
+}
+
+.code-rail-foot {
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.tool-chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tool-chip-list li {
+  padding: 2px 6px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--muted);
+  font-family: "Cascadia Mono", "Consolas", monospace;
+  font-size: 10px;
+}
+
+.code-main {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+}
+
+.code-main-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.code-path {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.code-quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.chip-action {
+  padding: 3px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.chip-action:hover {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.code-stage {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--bg) 60%, transparent);
+}
+
+.code-orb {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  opacity: 0.18;
+}
+
+.code-transcript {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  height: 100%;
+  padding: 14px;
+  overflow: auto;
+}
+
+.code-transcript:empty::before {
+  content: "Descreva uma tarefa ou rode um comando. A saída, o código de saída e o caminho aparecem aqui.";
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.code-entry {
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--panel) 78%, transparent);
+}
+
+.code-entry.user {
+  border-color: #2f4a7a;
+}
+
+.code-entry.agent {
+  border-left: 3px solid var(--accent);
+}
+
+.code-entry.tool {
+  border-left: 3px solid var(--accent-2);
+}
+
+.code-entry.error {
+  border-left: 3px solid var(--danger);
+}
+
+.code-entry .entry-role {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+  color: var(--muted);
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.code-entry .entry-body {
+  font-size: 13px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.code-entry pre {
+  max-height: 240px;
+  margin: 8px 0 0;
+  padding: 8px;
+  overflow: auto;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--bg) 78%, transparent);
+  color: var(--text);
+  font-family: "Cascadia Mono", "Consolas", monospace;
+  font-size: 11.5px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.code-status {
+  padding: 1px 6px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-family: "Cascadia Mono", "Consolas", monospace;
+  font-size: 10px;
+  text-transform: none;
+}
+
+.code-status.ok {
+  border-color: var(--ok);
+  color: var(--ok);
+}
+
+.code-status.err {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.code-status.run {
+  border-color: var(--warning);
+  color: var(--warning);
+}
+
+.code-composer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.code-mode-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.segmented {
+  display: flex;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+}
+
+.segment {
+  padding: 5px 12px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.segment.active {
+  background: var(--panel-2);
+  color: var(--text);
+}
+
+.code-composer textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--bg) 72%, transparent);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 13px;
+  resize: vertical;
+}
+
+.code-composer textarea:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.code-entries {
+  max-height: 230px;
+  margin-top: 4px;
+}
+
+.code-side-block {
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.change-list {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+}
+
+.change-list li {
+  padding: 4px 0;
+  border-bottom: 1px dashed var(--border);
+  word-break: break-all;
+}
+
+.change-list .change-add {
+  color: var(--ok);
+}
+
+.code-result {
+  max-height: 150px;
+  overflow: auto;
+  font-family: "Cascadia Mono", "Consolas", monospace;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.mini {
+  width: auto;
+  margin: 0;
+  padding: 4px 8px;
+  font-size: 11px;
+}
+
+.tiny {
+  font-size: 11px;
+}
+
+:root[data-theme="contraste"] .code-entry,
+:root[data-theme="contraste"] .code-rail,
+:root[data-theme="contraste"] .code-side {
+  border-width: 2px;
+}
+
+@media (max-width: 1120px) {
+  .code-layout {
+    grid-template-columns: 170px minmax(0, 1fr);
+  }
+  .code-side {
+    display: none;
+  }
+}
+
+@media (max-width: 860px) {
+  .code-layout {
+    grid-template-columns: 1fr;
+  }
+  .code-rail {
+    display: none;
   }
 }

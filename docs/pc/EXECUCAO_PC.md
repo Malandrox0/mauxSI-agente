@@ -548,6 +548,90 @@ Convenção de entrada:
 - **Próximo:** abrir o app instalado, conferir o orbe nos dois temas, clicar em
   **Voz** e validar o pulso; depois decidir modelo/provedor (COM-PC-06).
 
+## 2026-12-11 - pc/app-desktop-codar: aba Codar (agente local no PC)
+
+- **Objetivo:** levar ao `.exe` as funções já disponíveis no app e evoluir a
+  interface com uma aba de codar/agente que executa tarefas no PC, usando
+  Codex, Cowork e OpenCode como referência visual.
+- **Branch:** `pc/app-desktop-codar` (commit desta missão abaixo).
+- **O que foi feito:**
+  - **Núcleo:** `apps/desktop/code_tools.py` (novo) com `write_file`,
+    `make_dir` e `run_command`. Escrita confinada ao workspace, com criação
+    validada de diretórios-pai, bloqueio de links/reparse points e escrita
+    atômica. Comando com `cwd` validado, PowerShell sem janela, timeout
+    (padrão 90 s, máx. 300 s), saída limitada a 200 KB e encerramento em
+    árvore.
+  - **Composição:** `code_enabled` em `DesktopConfig` (padrão `False`) e
+    registro condicional no `build_desktop_application`. O app empacotado sobe
+    com `--code --autonomy AVANCADO`; `/tools` passa de 4 para 7 ferramentas e
+    `/info` informa `code: true`. Testes e modo dev continuam somente leitura
+    por padrão.
+  - **UI:** nova aba **Codar** em três colunas, inspirada em Codex/Cowork/
+    OpenCode: tarefas à esquerda, transcript com plano local e cartões de
+    ferramenta no centro, workspace/alterações à direita. Orbe nano discreto no
+    palco, pulsando a cada ferramenta.
+  - **Modos:** **Tarefa** entende `listar`, `ler`, `buscar`, `escrever`,
+    `mkdir` e `rodar`; **Comando** executa o texto como shell no workspace.
+    Atalhos Listar/Ler/Buscar/Escrever/Rodar; tarefas e modo persistem em
+    `localStorage` (`mauxsi.code.tasks.v1`, `mauxsi.code.mode`).
+  - **Temas:** a aba respeita Nano/Alto contraste e o toggle existente.
+  - **Empacotamento:** `prepare-sidecar` copia o pacote novo; build release +
+    NSIS; validação no release e no instalado.
+- **Arquivos:** `apps/desktop/code_tools.py` (novo),
+  `apps/desktop/composition.py`, `apps/desktop/bridge.py`,
+  `apps/desktop/sidecar.py`, `apps/desktop/ui/src-tauri/src/lib.rs`,
+  `apps/desktop/ui/src/code.ts` (novo), `apps/desktop/ui/src/main.ts`,
+  `apps/desktop/ui/src/lib/bridge.ts`, `apps/desktop/ui/src/styles.css`,
+  `apps/desktop/ui/index.html`, `tests/pc/test_desktop_code_tools.py` (novo),
+  `scripts/pc/validate-app.ps1`, `docs/pc/TESTE_NO_PC.md`,
+  `docs/pc/EXECUCAO_PC.md`.
+- **Validação em desenvolvimento:**
+  - core **8/8**; PC **418/418** (1 skip; uma execução teve um erro
+    transitório de socket em `test_sessao_sem_token_e_401` e passou no retry e
+    na execução seguinte); `compileall` OK; `npm run build` OK.
+  - Smoke direto do núcleo: 7 ferramentas; `write_file`/`read_file`/`make_dir`
+    OK; `run_command` com `exit 7` propagou o código; timeout de 1 s encerrou
+    `Start-Sleep 5`; escrita fora do workspace negada; auditoria válida.
+- **Validação no app instalado (release + NSIS):**
+  - `validate-app.ps1` no release e no instalado: `VALIDACAO OK`.
+  - `/tools`: `read_file`, `list_dir`, `write_file`, `make_dir`,
+    `run_command` (7 no total); `/info`: `autonomy=AVANCADO`, `code=true`.
+  - `write_file` gravou e `run_command` executou via ponte HTTP autenticada.
+- **Validação CDP no app instalado (WebView2):**
+  - Layout 1180×740: `#codar` em `24,83` `1132×596`; palco `598×240`;
+    `#code-input` em `y=540`; `#code-send` em `y=621`; `scrollHeight=740`;
+    painel Status oculto na aba Codar. Nada fora da janela.
+  - Orbe nano no palco: canvas `596×238`, `1.968` amostras não transparentes,
+    cor média RGB `9,220,138` (verde/ciano).
+  - Tarefas exercitadas no app instalado: `listar` (1 entrada),
+    `escrever cdp-codar.txt :: ola do modo codar` (17 B), `ler`
+    (`ola do modo codar`), `buscar` (1 ocorrência em 2 arquivos) e
+    `echo codar-cdp; Get-Location` (`exit 0`, cwd no workspace).
+  - Temas: Nano `#00e676/#2196ff` e Alto contraste `#ffd400/#00e5ff`.
+  - **0 erros de console** (`Runtime.exceptionThrown`, `console.error`,
+    `Log.entryAdded`).
+  - Screenshots: `%TEMP%\opencode\mauxsi-codar.png` e
+    `%TEMP%\opencode\mauxsi-codar-contraste.png` (captura da página via
+    `Page.captureScreenshot`).
+- **Rebuild/reinstalação:**
+  - `mauxSI.exe` SHA-256
+    `04FF6290CF91A97D41B4A60B613669662873F04A565191AE2C5BF4AC165247D2`;
+  - instalador NSIS SHA-256
+    `716CAF86FC54579ED365755501F72E9F6B6D726E38E1B514691D94954D8259F9`;
+  - instalado em `%LOCALAPPDATA%\mauxSI` SHA-256
+    `0AE6388A9CF0B198103CC477C5F55A7F65027802330822722FFFC9B0471A3503`.
+- **Limitações:**
+  - sem modelo de linguagem: o modo Tarefa tem um interpretador local pequeno;
+    texto livre precisa do modo Comando;
+  - `write_file` pela UI está limitado pelo corpo de 64 KB da ponte (~48 KB de
+    conteúdo); arquivos maiores podem ser gerados por comando;
+  - execução ampla foi escolha explícita de produto; não há sandbox/isolamento
+    de SO. Use máquina/VM de teste para comandos destrutivos;
+  - Chat real/streaming de modelo continua pendente (COM-PC-06/07).
+- **Próximo:** abrir o app instalado, revisar a aba Codar e decidir se o
+  próximo passo é provedor/modelo (COM-PC-06) ou hardening/sandbox do modo
+  Codar (COM-PC-11).
+
 ---
 
 ## Próximas atualizações obrigatórias

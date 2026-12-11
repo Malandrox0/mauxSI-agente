@@ -13,8 +13,10 @@ Decisoes de seguranca desta composicao:
 - workspace dedicado obrigatorio (``WorkspacePolicy``), sem raizes amplas;
 - auditoria persistente fora do workspace, para que ferramentas de escrita
   futuras nao possam adulterar a cadeia;
-- somente ferramentas READ sao registradas nesta fase (``describe_capabilities``
-  e ``read_file``); escrita/execucao continuam fora do escopo;
+- por padrao somente ferramentas READ sao registradas (``describe_capabilities``,
+  ``read_file``, ``list_dir`` e ``search_text``); com ``code_enabled=True``
+  entram ``write_file``, ``make_dir`` e ``run_command`` (modo Codar), sempre
+  atras do Policy Engine e da auditoria;
 - qualquer falha de auditoria nega a execucao (fail-closed);
 - a API publica do ``DesktopApplication`` nao expoe registry, core, sink nem
   callables.
@@ -54,6 +56,14 @@ from tools import (  # noqa: E402
     ToolManifest,
     ToolRegistry,
     create_read_file,
+)
+from apps.desktop.code_tools import (  # noqa: E402
+    MAKE_DIR,
+    RUN_COMMAND,
+    WRITE_FILE,
+    create_make_dir,
+    create_run_command,
+    create_write_file,
 )
 from apps.desktop.read_tools import (  # noqa: E402
     LIST_DIR,
@@ -118,6 +128,7 @@ class DesktopConfig:
     autonomy: Autonomy = DEFAULT_AUTONOMY
     allow_broad_workspace: bool = False
     runtime_timeout_seconds: float = 5.0
+    code_enabled: bool = False
 
     def __post_init__(self) -> None:
         if type(self.workspace) is not str or not self.workspace.strip():
@@ -153,6 +164,8 @@ class DesktopConfig:
             raise PolicyConfigurationError(
                 f"autonomia invalida: {self.autonomy!r}"
             )
+        if type(self.code_enabled) is not bool:
+            raise PolicyConfigurationError("code_enabled deve ser booleano")
         timeout = self.runtime_timeout_seconds
         if (
             isinstance(timeout, bool)
@@ -172,6 +185,7 @@ class DesktopConfig:
         *,
         audit_path: Optional[str] = None,
         autonomy: Optional[Autonomy] = None,
+        code_enabled: bool = False,
     ) -> "DesktopConfig":
         """Le ``MAUXSI_WORKSPACE``, ``MAUXSI_AUDIT_PATH`` e ``MAUXSI_AUTONOMY``."""
         workspace = os.environ.get("MAUXSI_WORKSPACE", "").strip()
@@ -193,6 +207,7 @@ class DesktopConfig:
             workspace=workspace,
             audit_path=audit,
             autonomy=nivel,
+            code_enabled=code_enabled,
         )
 
 
@@ -231,6 +246,10 @@ class DesktopApplication:
     @property
     def audit_path(self) -> str:
         return self._config.audit_path
+
+    @property
+    def code_enabled(self) -> bool:
+        return self._config.code_enabled
 
     @property
     def is_closed(self) -> bool:
@@ -338,6 +357,28 @@ def build_desktop_application(
             SEARCH_TEXT, source="apps.desktop.read_tools"
         ),
     )
+    if config.code_enabled:
+        registry.register(
+            WRITE_FILE,
+            create_write_file(workspace_policy),
+            manifest=ToolManifest.from_spec(
+                WRITE_FILE, source="apps.desktop.code_tools"
+            ),
+        )
+        registry.register(
+            MAKE_DIR,
+            create_make_dir(workspace_policy),
+            manifest=ToolManifest.from_spec(
+                MAKE_DIR, source="apps.desktop.code_tools"
+            ),
+        )
+        registry.register(
+            RUN_COMMAND,
+            create_run_command(workspace_policy, config.workspace),
+            manifest=ToolManifest.from_spec(
+                RUN_COMMAND, source="apps.desktop.code_tools"
+            ),
+        )
 
     audit = sink or PersistentAuditSink(config.audit_path)
     verificar = getattr(audit, "verify", None)

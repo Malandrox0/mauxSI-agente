@@ -111,6 +111,41 @@ $tools = Invoke-RestMethod -Uri "$($dados.url)/tools" -Headers $headers -Timeout
 $nomes = @($tools.tools | ForEach-Object { $_.name })
 Check ($nomes -contains 'read_file') '/tools lista read_file'
 Check ($nomes -contains 'list_dir') '/tools lista list_dir'
+Check ($nomes -contains 'write_file') '/tools lista write_file'
+Check ($nomes -contains 'make_dir') '/tools lista make_dir'
+Check ($nomes -contains 'run_command') '/tools lista run_command'
+Check ($info.autonomy -eq 'AVANCADO') "/info informa autonomia AVANCADO ($($info.autonomy))"
+Check ($info.code -eq $true) '/info informa modo Codar (code=true)'
+
+# Exercita escrita e execucao reais dentro do workspace instalado.
+$alvoCodar = Join-Path $workspace 'validacao-codar.txt'
+Remove-Item $alvoCodar -Force -ErrorAction SilentlyContinue
+try {
+    $corpoWrite = @{
+        name = 'write_file'
+        args = @{
+            path = $alvoCodar
+            content_b64 = 'dmFsaWRhY2FvIGRvIG1vZG8gY29kYXI'
+        }
+    } | ConvertTo-Json -Compress -Depth 5
+    $escrita = Invoke-RestMethod -Uri "$($dados.url)/run" -Method Post -Headers $headers `
+        -Body $corpoWrite -ContentType 'application/json' -TimeoutSec 30
+    Check ($escrita.ok -eq $true -and (Test-Path $alvoCodar)) 'write_file grava no workspace'
+
+    $corpoRun = @{
+        name = 'run_command'
+        args = @{
+            command_b64 = 'ZWNobyBtYXV4c2ktdmFsaWRhZG8'
+            timeout_seconds = 60
+        }
+    } | ConvertTo-Json -Compress -Depth 5
+    $execucao = Invoke-RestMethod -Uri "$($dados.url)/run" -Method Post -Headers $headers `
+        -Body $corpoRun -ContentType 'application/json' -TimeoutSec 90
+    Check ($execucao.ok -eq $true -and $execucao.result.output.stdout -match 'mauxsi-validado') 'run_command executa no workspace'
+}
+finally {
+    Remove-Item $alvoCodar -Force -ErrorAction SilentlyContinue
+}
 
 if ($KeepRunning) {
     Write-Host ''

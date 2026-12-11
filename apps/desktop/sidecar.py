@@ -214,6 +214,11 @@ def _build_parser() -> argparse.ArgumentParser:
         default=0,
         help="Encerra sozinho apos N segundos (diagnostico/teste).",
     )
+    parser.add_argument(
+        "--code",
+        action="store_true",
+        help="Registra write_file, make_dir e run_command (modo Codar).",
+    )
     return parser
 
 
@@ -229,10 +234,13 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 workspace=args.workspace,
                 audit_path=args.audit or default_audit_path(),
                 autonomy=nivel,
+                code_enabled=args.code,
             )
         else:
             config = DesktopConfig.from_environment(
-                audit_path=args.audit, autonomy=nivel
+                audit_path=args.audit,
+                autonomy=nivel,
+                code_enabled=args.code,
             )
     except Exception as exc:
         print(f"configuracao invalida: {type(exc).__name__}: {exc}", file=sys.stderr)

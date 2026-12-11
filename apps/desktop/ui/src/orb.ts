@@ -14,7 +14,7 @@ export type OrbTheme = {
   text: string;
 };
 
-const IDLE = 0.16;
+const IDLE = 0.32;
 
 function withAlpha(hex: string, alpha: number): string {
   const normalizado = hex.trim().replace("#", "");
@@ -173,14 +173,15 @@ export class NanoOrb {
     const h = this.height;
     const cx = w * 0.5;
     const cy = h * 0.46;
-    const base = Math.min(w, h) * 0.3;
+    const base = Math.min(w, h) * 0.36;
     const radius =
-      base * (0.94 + 0.05 * Math.sin(this.phase * 1.6) + 0.1 * this.level);
+      base * (0.94 + 0.05 * Math.sin(this.phase * 1.6) + 0.12 * this.level);
 
     ctx.clearRect(0, 0, w, h);
     this.drawGlow(cx, cy, radius);
     this.drawSphere(cx, cy, radius);
     this.drawRings(cx, cy, radius);
+    this.drawElectrons(cx, cy, radius);
     this.drawSparks(cx, cy, radius);
   }
 
@@ -262,12 +263,35 @@ export class NanoOrb {
     ctx.restore();
   }
 
+  private drawElectrons(cx: number, cy: number, radius: number): void {
+    const ctx = this.ctx;
+    if (!ctx) {
+      return;
+    }
+    for (let i = 0; i < 9; i += 1) {
+      const lane = i % 3;
+      const speed = 0.9 + lane * 0.35;
+      const angulo = this.phase * speed + i * 0.6981317;
+      const rx = radius * (1.16 + lane * 0.2);
+      const ry = rx * (0.32 + lane * 0.16);
+      const x = cx + Math.cos(angulo) * rx;
+      const y = cy + Math.sin(angulo) * ry;
+      ctx.fillStyle = withAlpha(
+        i % 2 === 0 ? this.theme.text : this.theme.b,
+        0.55 + 0.4 * this.level,
+      );
+      ctx.beginPath();
+      ctx.arc(x, y, 1.8 + this.level * 1.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
   private drawSparks(cx: number, cy: number, radius: number): void {
     const ctx = this.ctx;
     if (!ctx) {
       return;
     }
-    const total = 26;
+    const total = 72;
     for (let i = 0; i < total; i += 1) {
       const lane = i % 3;
       const speed = 0.55 + lane * 0.22;

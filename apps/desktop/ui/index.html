@@ -15,6 +15,7 @@
         <nav class="tabs" aria-label="Ambientes">
           <button type="button" data-view="chat" class="tab active">Chat</button>
           <button type="button" data-view="operar" class="tab">Operar</button>
+          <button type="button" data-view="codar" class="tab">Codar</button>
         </nav>
         <button
           type="button"
@@ -138,6 +139,129 @@
               </div>
               <pre id="read-output" class="output read-output" aria-live="polite"></pre>
             </div>
+          </div>
+        </section>
+
+        <section id="codar" class="view" aria-labelledby="codar-title">
+          <div class="code-head">
+            <div>
+              <h1 id="codar-title">Codar <span class="code-kicker">agente local</span></h1>
+              <p class="muted small">
+                Console de tarefas no PC: escreve no workspace, roda comandos e
+                mostra saída, código de saída e alterações. Tudo passa pelo
+                Policy Engine e pela auditoria do núcleo local.
+              </p>
+            </div>
+            <div class="code-badges">
+              <span class="chip" id="code-workspace" title="workspace">workspace —</span>
+              <span class="chip badge-advanced" id="code-autonomy">autonomia —</span>
+            </div>
+          </div>
+          <div class="code-layout">
+            <aside class="code-rail" aria-label="Tarefas e ferramentas">
+              <div class="card-head">
+                <h2>Tarefas</h2>
+                <button type="button" id="code-new-task" class="secondary mini">
+                  Nova
+                </button>
+              </div>
+              <ul
+                id="code-task-list"
+                class="session-list code-task-list"
+                aria-live="polite"
+              ></ul>
+              <div class="code-rail-foot">
+                <div class="card-head">
+                  <h3>Ferramentas</h3>
+                  <span class="chip" id="code-tool-count">0</span>
+                </div>
+                <ul id="code-tools" class="tool-chip-list"></ul>
+                <p class="muted tiny">
+                  Execução ampla: comandos podem alterar arquivos. O workspace e
+                  a trilha de auditoria ficam no núcleo local.
+                </p>
+              </div>
+            </aside>
+
+            <div class="code-main">
+              <div class="code-main-head">
+                <span class="code-path mono" id="code-cwd">workspace</span>
+                <div class="code-quick" aria-label="Atalhos">
+                  <button type="button" data-code-quick="list" class="chip-action">
+                    Listar
+                  </button>
+                  <button type="button" data-code-quick="read" class="chip-action">
+                    Ler
+                  </button>
+                  <button type="button" data-code-quick="search" class="chip-action">
+                    Buscar
+                  </button>
+                  <button type="button" data-code-quick="write" class="chip-action">
+                    Escrever
+                  </button>
+                  <button type="button" data-code-quick="run" class="chip-action">
+                    Rodar
+                  </button>
+                </div>
+              </div>
+
+              <div class="code-stage">
+                <canvas id="code-orb" class="code-orb" aria-hidden="true"></canvas>
+                <div id="code-transcript" class="code-transcript" aria-live="polite"></div>
+              </div>
+
+              <div class="code-composer">
+                <div class="code-mode-row">
+                  <div class="segmented" role="group" aria-label="Modo de entrada">
+                    <button
+                      type="button"
+                      data-code-mode="task"
+                      class="segment active"
+                    >
+                      Tarefa
+                    </button>
+                    <button type="button" data-code-mode="command" class="segment">
+                      Comando
+                    </button>
+                  </div>
+                  <span id="code-hint" class="muted tiny"></span>
+                </div>
+                <textarea
+                  id="code-input"
+                  rows="3"
+                  placeholder="Descreva a tarefa ou escreva um comando..."
+                ></textarea>
+                <div class="composer-actions">
+                  <button type="button" id="code-clear" class="secondary">
+                    Limpar conversa
+                  </button>
+                  <button type="button" id="code-send" class="primary">
+                    Executar tarefa
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <aside class="code-side" aria-label="Workspace e alterações">
+              <div class="card-head">
+                <h2>Workspace</h2>
+                <button type="button" id="code-refresh" class="secondary mini">
+                  Atualizar
+                </button>
+              </div>
+              <p id="code-side-path" class="mono muted tiny"></p>
+              <ul id="code-files" class="entries code-entries" aria-live="polite"></ul>
+              <div class="code-side-block">
+                <h3>Alterações</h3>
+                <ul id="code-changes" class="change-list"></ul>
+              </div>
+              <div class="code-side-block">
+                <h3>Último resultado</h3>
+                <div id="code-result" class="code-result muted tiny">
+                  Nada executado ainda.
+                </div>
+              </div>
+            </aside>
           </div>
         </section>
 

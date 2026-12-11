@@ -17,6 +17,7 @@ export type BridgeInfo = {
   autonomy: string;
   workspace: string;
   tools: number;
+  code?: boolean;
 };
 
 export type SessionInfo = {

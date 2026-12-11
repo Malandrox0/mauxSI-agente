@@ -10,8 +10,9 @@ import {
   type SessionInfo,
 } from "./lib/bridge";
 import { NanoOrb } from "./orb";
+import { CodeView } from "./code";
 
-type ViewName = "chat" | "operar";
+type ViewName = "chat" | "operar" | "codar";
 type ThemeName = "nano" | "contraste";
 
 type ToolRunResult = {
@@ -37,6 +38,7 @@ let sessions: SessionInfo[] = [];
 let currentSessionId: string | null = null;
 let currentDir = "";
 let orb: NanoOrb | null = null;
+let codeView: CodeView | null = null;
 let voiceMode = false;
 let lastAssistantText = "";
 let voicePulseTimer = 0;
@@ -103,6 +105,7 @@ function applyTheme(name: ThemeName): void {
       : "Alternar para o tema Alto contraste";
   }
   orb?.setTheme();
+  codeView?.setTheme();
 }
 
 function updateVoiceButton(): void {
@@ -270,17 +273,23 @@ function selectView(view: ViewName): void {
   document.querySelectorAll<HTMLElement>(".view").forEach((secao) => {
     secao.classList.toggle("active", secao.id === view);
   });
+  document.body.dataset.view = view;
   if (view === "chat") {
+    codeView?.stop();
     orb?.refresh();
+  } else if (view === "codar") {
+    orb?.stop();
+    codeView?.start();
   } else {
     orb?.stop();
+    codeView?.stop();
   }
 }
 
 document.querySelectorAll<HTMLButtonElement>("[data-view]").forEach((botao) => {
   botao.addEventListener("click", () => {
     const view = botao.dataset.view;
-    if (view === "chat" || view === "operar") {
+    if (view === "chat" || view === "operar" || view === "codar") {
       selectView(view);
     }
   });
@@ -765,6 +774,16 @@ async function init(): Promise<void> {
       render: (dt) => orb?.render(dt),
     };
   }
+  codeView = new CodeView();
+  (window as unknown as { mauxsiCode?: unknown }).mauxsiCode = {
+    debug: () => codeView?.debug() ?? null,
+    runCommand: (comando: string) => codeView?.executarComando(comando),
+    view: (nome: string) => {
+      if (nome === "chat" || nome === "operar" || nome === "codar") {
+        selectView(nome);
+      }
+    },
+  };
   applyTheme(savedTheme());
   selectView("chat");
   bridge = await resolveBridge();
@@ -779,6 +798,7 @@ async function init(): Promise<void> {
   }
   try {
     info = await bridge.info();
+    codeView?.setBridge(bridge, info);
     const alvo = document.querySelector<HTMLElement>("#workspace-path");
     if (alvo) {
       alvo.textContent = info.workspace;
