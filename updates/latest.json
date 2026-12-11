@@ -1,8 +1,8 @@
 {
-  "versionCode": 15,
-  "versionName": "1.14",
-  "notes": "Icone Nano no launcher, catalogo aberto de 380 modelos, 18 ferramentas de IA, servidor MCP em 127.0.0.1:8766 e conector do WhatsApp (notificacoes + Responder).",
-  "apk_url": "https://github.com/Malandrox0/mauxSI-agente/releases/download/v1.14/mauxsi-1.14.apk",
-  "apk_sha256": "730e9f959a3ef2f579d99c640e27833fc2b0b98a6441504903c991f379a6c660",
+  "versionCode": 16,
+  "versionName": "1.15",
+  "notes": "Conector do WhatsApp com Cloud API e ponte Baileys: texto, citacao, reacoes, midia, botoes, persona mini Mauricio e rascunho aprovado pelo dono.",
+  "apk_url": "https://github.com/Malandrox0/mauxSI-agente/releases/download/v1.15/mauxsi-1.15.apk",
+  "apk_sha256": "14f3e7a36904db60d0b6a760b8ce678cdfd3a50af98b9ad86d0c49492fa784c6",
   "page_url": "https://github.com/Malandrox0/mauxSI-agente/releases"
 }

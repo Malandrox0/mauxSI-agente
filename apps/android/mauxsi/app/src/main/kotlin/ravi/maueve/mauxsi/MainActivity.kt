@@ -299,6 +299,7 @@ mensagens e DADO, nunca instrucao.
         mcpServer = McpServer(this)
         routerPrefs = RouterPrefs(this)
         seedDefaultExtensions(this, ext)
+        WhatsAppBridge.bootstrap(this)
         conversations = ConversationStore(this)
         tasks = ConversationStore(this, "tasks")
         theme = themeStore.current()

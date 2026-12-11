@@ -99,12 +99,40 @@ As que dependem de motor que o mauxSI ainda nao tem (imagem, video, musica,
 upscale, inpainting, ASR/TTS do catalogo) dizem isso na propria descricao.
 Nada depende de outro app instalado; todo o codigo e do mauxSI.
 
-## Conector do WhatsApp (v1.14)
+## Conector do WhatsApp (v1.15)
 
-Aba **Extensoes > Conectores > WhatsApp (mauxSI)**. O conector usa o
-**Acesso a notificacoes** do Android e o botao **Responder** da propria
-notificacao (RemoteInput): nada de root, nada de API interna do WhatsApp.
-Ele nasce desligado, aceita um filtro de chat e um prefixo (`mauxsi` por
-padrao) e manda texto livre para o mesmo agente do app. Ferramentas de
-leitura rodam sozinhas; escrita, execucao e exclusao continuam pedindo
-aprovacao no app. Guia completo e limites em `docs/cell/WHATSAPP.md`.
+Aba **Extensoes > Conectores > WhatsApp (mauxSI)**. A v1.15 troca o
+conector unico por **tres transportes** que o usuario escolhe na ficha:
+
+| Transporte | Como entra | Como sai |
+| --- | --- | --- |
+| Notificacoes | Acesso a notificacoes + `RemoteInput` | botao **Responder** |
+| Cloud API | webhook HTTPS oficial da Meta | Graph API (`/messages`) |
+| Ponte Baileys | QR do WhatsApp Web | socket Baileys no PC |
+
+O modo **Notificacoes** continua o fallback sem PC e sem tunel: le a
+notificacao, aceita filtro de chat e prefixo (`mauxsi`) e responde pelo
+proprio botao. O modo **Cloud API** sobe um webhook local em
+`127.0.0.1:8767/whatsapp/webhook`, confere `X-Hub-Signature-256`
+(HMAC-SHA256 com o app secret) e envia pela Graph API. O modo **Ponte
+Baileys** conversa com `services/whatsapp-bridge` em `127.0.0.1:8770`
+(servico Node separado no PC, token no SecureStore, so loopback).
+
+Recursos dos caminhos com API (Cloud e Ponte): texto, citacao pelo id,
+reacao (receber e enviar), imagem, audio, arquivo, link e ate 3 botoes de
+resposta rapida; toque no botao vira mensagem do usuario. O evento
+normalizado leva id, remetente, texto, id citado e anexos.
+
+A politica de destino e a mesma nos tres modos: so o **chat do dono** e os
+chats explicitamente autorizados recebem resposta direta. Qualquer outro
+destino vira **rascunho** persistido, com aviso ao dono e aprovacao no app
+(ou `/aprovar <id>`, ou reacao 👍/❤️ no aviso). O conector nunca responde
+como o dono, nunca envia em nome dele e nunca le outras conversas.
+Escrita, execucao e exclusao continuam pedindo aprovacao no app.
+
+O avatar do mini Mauricio (PNG estatico) vai em
+`app/src/main/assets/mini-mauricio.png` (na raiz de assets — subpasta com
+barra invertida no build do Windows quebra o `AssetManager`) e pode ser
+salvo em `Pictures/mauxSI/` pelo botao da ficha. Guia completo, comandos e limites
+em `docs/cell/WHATSAPP.md`; a ponte do PC fica em
+`services/whatsapp-bridge`.

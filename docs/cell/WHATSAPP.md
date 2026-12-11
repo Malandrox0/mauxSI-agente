@@ -1,66 +1,119 @@
 # mauxSI no WhatsApp
 
-**Estado:** conector nativo do app (v1.14), desligado por padrao.
-**O que ele e:** uma ponte nossa, feita com APIs publicas do Android, para
-mandar ordens ao mauxSI e receber a resposta dentro do WhatsApp.
+**Estado:** conector nativo do app (v1.15), desligado por padrao.
+**O que ele e:** uma ponte nossa para mandar ordens ao mauxSI e receber a
+resposta dentro do WhatsApp, com o mini Mauricio como persona.
 **O que ele nao e:** nao usa o codigo do WhatsApp, nao pede root, nao le
-outros apps e nao depende de nenhum aplicativo de terceiros.
+outras conversas e nao depende de aplicativo de terceiros.
 
 ---
 
-## 1. Como o Muse faz (pesquisa publica)
+## 1. Os tres caminhos
 
-O Muse e o agente pessoal da Meta. No WhatsApp, a documentacao publica diz:
+O usuario escolhe em **Extensoes > Conectores > WhatsApp (mauxSI)**.
 
-- O Muse conversa em **um chat proprio**. Ele le apenas esse chat (mensagens,
-  fotos, arquivos e o que a pessoa encaminhar); nao le as outras conversas
-  nem a lista de contatos.
-- O WhatsApp e so a **janela**. O trabalho acontece em um computador virtual
-  por usuario, com arquivos, terminal e navegador, inclusive em segundo plano.
-- Compras, reservas e envio de e-mail passam por **aprovacao em um cartao no
-  app**, fora do chat, para que uma instrucao escondida em uma pagina nao
-  aprove sozinha.
-- Ele chega a lojas por **conectores** com marcas parceiras e por um
-  **navegador** que le a arvore de acessibilidade da pagina.
-- No Brasil, o Muse chegou em 03/12/2026; a integracao com o WhatsApp esta
-  em testes e depende de conta Meta e da versao mais recente do WhatsApp.
+| Caminho | Como entra | Como sai | Quando usar |
+| --- | --- | --- | --- |
+| **Notificacoes** | Acesso a notificacoes do Android | botao **Responder** (RemoteInput) | fallback simples, sem tunel e sem PC |
+| **Cloud API** | webhook HTTPS oficial da Meta | Graph API oficial | numero dedicado, uso profissional |
+| **Ponte Baileys** | QR code do WhatsApp Web | socket Baileys no PC | numero pessoal, sem tunel e sem API oficial |
 
-Fontes publicas: central de ajuda do WhatsApp (Muse), pagina de seguranca do
-Muse e o anuncio da Meta no Brasil (03/12/2026).
+Os tres convivem no codigo; so um fica ativo por vez. O conector nasce
+**desligado** e sem permissao.
 
-### O que o mauxSI faz diferente
+## 2. Cloud API (oficial)
 
-| | Muse no WhatsApp | mauxSI no WhatsApp |
-| --- | --- | --- |
-| Onde conversa | so no chat do Muse | chat permitido por voce (ou qualquer um com o prefixo) |
-| Como entra | integracao nativa da Meta | Acesso a notificacoes + botao Responder |
-| Onde executa | computador virtual da Meta | no seu aparelho, dentro do mauxSI |
-| Modelo | modelo da Meta | GGUF local ou provedor que voce configurar |
-| Aprovacao | cartao no app | escrita/execucao/exclusao barradas; aprovacao no app |
-| Dados | vao para a Meta | ficam no aparelho; nenhuma chave vai para log |
+1. Crie um app de desenvolvedor na Meta e um numero no WhatsApp Business.
+2. Copie o **phone number ID**, o **token permanente**, o **verify token**
+   (voce inventa) e o **app secret**.
+3. No mauxSI, escolha **Cloud API**, cole os quatro valores e salve.
+4. Toque em **Iniciar webhook**. O receptor local sobe em
+   `127.0.0.1:8767/whatsapp/webhook`.
+5. Para a Meta alcancar o celular, rode um tunel HTTPS para a porta 8767:
 
-O mauxSI e mais aberto (pode responder em varios chats e usar o seu modelo),
-e por isso o padrao e mais conservador: **desligado**, com filtro de chat e
-prefixo, e ferramentas de escrita sempre pedindo aprovacao no app.
+   ```powershell
+   cloudflared tunnel --url http://127.0.0.1:8767
+   ```
 
----
+6. Cole no painel da Meta a URL publica `https://.../whatsapp/webhook`, o
+   mesmo verify token e assine o campo **messages**.
+7. Toque em **Testar conector** e mande `mauxsi /status` para o numero.
 
-## 2. Como ligar
+O POST do webhook **exige** `X-Hub-Signature-256` (HMAC-SHA256 do corpo com
+o app secret). Sem assinatura valida, responde 403 e nao processa nada.
 
-1. Abra **Extensoes > Conectores > WhatsApp (mauxSI)**.
-2. Toque em **Acesso a notificacoes** e ligue o mauxSI na lista do Android.
-3. Volte e marque **Ligar conector do WhatsApp**.
-4. (Opcional) Informe o **chat permitido**: o titulo exato de uma conversa
-   ou grupo. Nesse chat o prefixo pode ser dispensado.
-5. (Opcional) Troque o **prefixo** (padrao `mauxsi`).
-6. Toque em **Salvar** e em **Testar conector**.
+## 3. Ponte Baileys (local, PC)
 
-Sem a permissao de notificacoes, o Android nao entrega nenhuma mensagem ao
-mauxSI. Sem a chave ligada, nada e lido e nada e enviado.
+A ponte fica em `services/whatsapp-bridge` no repositorio do PC.
 
-## 3. Como usar
+```powershell
+cd services/whatsapp-bridge
+npm install
+npm start
+```
 
-Com o prefixo (em qualquer conversa):
+O terminal mostra o QR code. No WhatsApp: **Dispositivos conectados >
+Conectar dispositivo** e leia o QR. O token da ponte fica em
+`services/whatsapp-bridge/data/token.txt`.
+
+No celular, escolha **Ponte Baileys** e informe a URL e o token. A ponte so
+aceita `127.0.0.1`, `localhost` ou `::1`; para usar o PC com o celular por
+USB, rode `adb reverse tcp:8770 tcp:8770` (ou rode a ponte no proprio
+aparelho com Termux + Node). Nada e exposto na rede local.
+
+A ponte usa o protocolo multi-dispositivo do WhatsApp Web (Baileys), pareia
+por QR e escuta apenas eventos novos (`messages.upsert`), sem baixar o
+historico. Ela nao e uma API oficial e pode quebrar quando o WhatsApp mudar
+o protocolo.
+
+## 4. Dono, terceiros e aprovacao
+
+O campo **Dono** e o seu numero (ex.: `5511999999999`) ou o titulo exato do
+seu chat. E a unica conversa com resposta direta.
+
+- **Dono:** resposta direta (o chat do agente).
+- **Chat autorizado:** o campo "Chat com resposta direta" funciona como
+  aprovacao previa daquele chat.
+- **Qualquer outro chat:** a resposta vira **rascunho**. Nada e enviado.
+  O dono recebe um aviso e aprova no app ou responde `/aprovar <id>`.
+- **Reacao 👍/❤️ do dono** no aviso de rascunho tambem aprova.
+
+O mauxSI nunca responde como se fosse o dono, nunca envia em nome dele,
+nunca agenda envio automatico para terceiros e nunca le outras conversas.
+Ferramentas de leitura rodam sozinhas; escrita, execucao e exclusao pedem
+aprovacao no app.
+
+## 5. Mensagens, citacao, reacoes e midia
+
+O evento normalizado carrega: **id**, **remetente**, **texto**, **id da
+mensagem citada** e **anexos** (imagem, audio, video, documento, sticker).
+A sessao e por conversa.
+
+| Recurso | Cloud API | Ponte Baileys | Notificacoes |
+| --- | --- | --- | --- |
+| Responder texto | sim | sim | sim |
+| Citar mensagem | sim (`context.message_id`) | sim (`quoted`) | nao |
+| Reagir | sim (`reaction`) | sim (`react`) | nao |
+| Imagem / arquivo | sim (upload) | sim | nao |
+| Audio (voz) | TTS do Android (WAV; a API pode exigir OGG) | TTS do PC (WAV/AIFF) | nao |
+| Botoes de resposta rapida | sim (ate 3) | sim (com fallback para texto) | nao |
+| Interpretar botao tocado | sim | sim | nao |
+
+Reacoes tambem sao lidas: o emoji que o usuario poe numa mensagem vira
+contexto para o agente. Reacoes automaticas: coracao para carinho e
+agradecimento, risada para engraçado, joinha para confirmacao, check para
+concluido.
+
+O agente pode emitir diretivas no texto:
+
+```text
+[[reagir:❤️]]
+[[botoes:Sim|Não|Depois]]
+```
+
+Elas sao removidas da mensagem e viram reacao/botoes de verdade.
+
+## 6. Comandos
 
 ```text
 mauxsi /status
@@ -68,61 +121,73 @@ mauxsi /listar /storage/emulated/0/Download
 mauxsi /ler /storage/emulated/0/Download/relatorio.txt
 mauxsi /buscar contrato /storage/emulated/0/Projeto
 mauxsi resuma o arquivo relatorio.txt
-mauxsi organize os arquivos da pasta do projeto
+mauxsi /rascunho 5511999999999 oi, tudo bem?
+mauxsi /rascunhos
+mauxsi /aprovar r12345678
+mauxsi /cancelar r12345678
+mauxsi /reagir ❤️
+mauxsi /botoes Posso ajudar? | Sim | Não
+mauxsi /audio bom dia
+mauxsi /perfil
 ```
 
-No chat permitido, o prefixo e opcional:
+No chat do dono o prefixo e opcional. O `/perfil` salva a foto estatica do
+mini Mauricio (PNG 1024x1024) em `Pictures/mauxSI/`; o WhatsApp nao tem foto
+de perfil animada, entao o usuario a define manualmente.
 
-```text
-/status
-quais arquivos tem na pasta do projeto?
-```
+## 7. O que o mini Mauricio faz
 
-### Comandos diretos
+- conversa como amigo, curto e direto, em portugues brasileiro;
+- resume projeto e arquivos;
+- lembra de tarefas e avisa de coisa nova no projeto;
+- prepara ordem pronta para copiar;
+- rascunha mensagem para terceiro e espera aprovacao;
+- manda print, imagem e arquivo do projeto (quando o transporte permite);
+- usa as ferramentas do nucleo com aprovacao por risco.
 
-| Comando | O que faz |
-| --- | --- |
-| `/ajuda` | lista os comandos |
-| `/status` | nucleo, modelo local e estado do conector |
-| `/ler <caminho>` | le um arquivo de texto |
-| `/listar <pasta>` | lista arquivos e pastas |
-| `/buscar <texto> [pasta]` | procura texto nos arquivos |
-| `/ferramenta <nome> {json}` | chama uma ferramenta do nucleo |
+## 8. Limites honestos
 
-Texto livre (sem `/`) vai para o agente: modelo local GGUF, se estiver
-carregado, ou o provedor online que voce configurou. O agente pode usar
-ferramentas de **leitura** sozinho. Escrita, execucao e exclusao devolvem
-`approval_required`; a confirmacao e sempre no app.
+- **Cloud API:** so conversa com quem mandou mensagem nas ultimas 24h
+  (janela de atendimento). Fora disso, a Meta exige template aprovado.
+  Cloud API nao entrega grupos; para grupo, use Baileys.
+- **Baileys:** nao oficial; quebra quando o protocolo muda e pode levar
+  banimento se usado em massa. Use com moderacao.
+- **Notificacoes:** depende do formato da notificacao; conversa aberta,
+  mensagem silenciosa ou conteudo oculto podem impedir a leitura.
+- **Audio:** o TTS gera WAV. A Cloud API costuma exigir OGG/Opus; se
+  recusar, o app manda como documento ou texto. A ponte Baileys tenta WAV.
+- **Anexos recebidos** sao baixados, mas o modelo atual nao analisa imagem
+  nem transcreve audio sozinho; o agente diz isso em vez de inventar.
+- O nucleo precisa estar ligado para ferramentas; sem modelo, o agente
+  avisa em vez de responder.
+- Nada disso e uma API oficial do WhatsApp no modo Baileys/notificacoes.
 
-## 4. Limites honestos
+## 9. Privacidade e seguranca
 
-- O conector depende da **notificacao do WhatsApp**. Se a conversa estiver
-  aberta e a notificacao sumir antes da resposta, o mauxSI mostra a resposta
-  em uma notificacao propria.
-- Se o WhatsApp estiver com "mensagens silenciosas" ou o conteudo oculto na
-  notificacao, o texto pode nao chegar.
-- Nao ha suporte a anexos (foto/audio/documento) nesta versao: so texto.
-- O nucleo precisa estar ligado (**Iniciar nucleo**) para ferramentas.
-- Responder em grupo pode mencionar o mauxSI para todos; use o filtro de chat.
-- Nada disso e uma API oficial do WhatsApp. E uma ponte local, com permissao
-  do usuario, que usa o botao Responder da notificacao.
+- Desligado por padrao; so funciona com permissao/chave e com a chave
+  ligada em Extensoes.
+- Token e app secret no Keystore (SecureStore); nada vai para log.
+- O webhook compara assinatura e verify token em tempo constante.
+- A ponte escuta so loopback e exige Bearer token.
+- Rascunhos ficam no armazenamento privado do app.
+- Toda acao passa pelo nucleo com aprovacao por risco.
 
-## 5. Privacidade e seguranca
-
-- Desligado por padrao; so funciona com a permissao de notificacoes.
-- O filtro de chat e o prefixo evitam responder onde nao foi chamado.
-- Nenhuma chave, token ou conteudo de conversa vai para log.
-- Ferramentas de escrita/execucao/exclusao nunca sao aprovadas pelo WhatsApp;
-  a aprovacao acontece no app.
-- O servidor MCP continua em `127.0.0.1`; nada e exposto na rede.
-
-## 6. Teste no celular
+## 10. Teste no celular
 
 1. Instale a versao 1.15 ou mais nova.
-2. Ligue o conector e conceda Acesso a notificacoes.
-3. Mande `mauxsi /status` para qualquer conversa (ou para o chat permitido).
-4. Confira se a resposta chega pelo proprio WhatsApp.
-5. Mande `mauxsi /listar /storage/emulated/0/Download` e veja a lista.
-6. Peça uma escrita (`mauxsi crie um arquivo teste.txt`) e confirme que o
-   mauxSI responde pedindo aprovacao no app.
-7. Desligue o conector e confirme que ele para de responder.
+2. Abra **Extensoes > Conectores > WhatsApp (mauxSI)**.
+3. Escolha o transporte e preencha o **Dono**.
+4. **Notificacoes:** conceda Acesso a notificacoes, ligue o conector e mande
+   `mauxsi /status` para o seu proprio chat.
+5. **Cloud API:** salve os quatro valores, inicie o webhook, suba o tunel e
+   mande `mauxsi /status`. Confira a resposta e o `/health` local.
+6. **Ponte Baileys:** rode a ponte no PC, leia o QR, copie o token, salve e
+   mande `mauxsi /status` pelo WhatsApp.
+7. Mande `mauxsi /listar /storage/emulated/0/Download` com o nucleo ligado.
+8. Peca uma escrita (`mauxsi crie um arquivo teste.txt`) e confirme que o
+   app pede aprovacao.
+9. De um terceiro (outro numero), mande `mauxsi oi`; confirme que **nada**
+   e enviado e que aparece um rascunho para aprovar.
+10. Aprove o rascunho no app e confirme que so entao a mensagem sai.
+11. Toque em **Salvar foto do perfil** e confira `Pictures/mauxSI/`.
+12. Desligue o conector e confirme que ele para de responder.

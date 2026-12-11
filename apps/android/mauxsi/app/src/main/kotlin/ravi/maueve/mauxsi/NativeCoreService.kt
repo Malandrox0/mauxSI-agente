@@ -69,6 +69,7 @@ class NativeCoreService : Service() {
                 mcp = null
                 core?.stopHttp()
                 core = null
+                WhatsAppWebhookServer.stop()
                 stopForeground(true)
                 stopSelf(startId)
                 return START_NOT_STICKY
@@ -105,6 +106,11 @@ class NativeCoreService : Service() {
                     }
                 }
                 startForeground(NOTIFICATION_ID, notification())
+                if (WhatsAppBridge.isEnabled(this) &&
+                    WhatsAppBridge.mode(this) == WhatsAppBridge.MODE_CLOUD
+                ) {
+                    WhatsAppWebhookServer.ensureStarted(this)
+                }
                 return START_STICKY
             }
         }
@@ -136,6 +142,7 @@ class NativeCoreService : Service() {
         mcp = null
         core?.stopHttp()
         core = null
+        WhatsAppWebhookServer.stop()
         super.onDestroy()
     }
 }

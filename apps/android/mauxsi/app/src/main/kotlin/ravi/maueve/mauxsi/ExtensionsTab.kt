@@ -664,17 +664,69 @@ class ExtensionsTabView(
 
     private fun buildWhatsAppCard(): View {
         val card = ui.card(16f)
-        card.addFull(ui.section("WhatsApp (mauxSI)"))
+        card.addFull(ui.section("WhatsApp (mauxSI)"), 0f)
         card.addFull(
-            ui.caption("Use o mauxSI dentro do WhatsApp: mande uma mensagem com o prefixo no chat que quiser e ele responde pelo botao Responder da notificacao. O conector so le notificacoes depois que voce concede Acesso a notificacoes; nada de root, nem chave do WhatsApp. Escrita, execucao e exclusao continuam exigindo aprovacao no app."),
+            ui.caption("Conecte o mauxSI ao WhatsApp por um dos tres caminhos. O mini Mauricio conversa no seu chat e prepara mensagens para terceiros; nada e enviado a outra pessoa sem a sua aprovacao. Sem root, sem API interna e sem ler outras conversas."),
             3f
         )
         card.addFull(ui.caption(WhatsAppBridge.statusLine(activity)), 6f)
+
+        // --- transporte -------------------------------------------------
+        card.addFull(ui.caption("Transporte", theme.text), 6f)
+        val modes = ui.row()
+        modes.addView(ui.chip("Notificacoes", WhatsAppBridge.mode(activity) == WhatsAppBridge.MODE_NOTIFICATIONS) {
+            WhatsAppBridge.setMode(activity, WhatsAppBridge.MODE_NOTIFICATIONS)
+            callbacks.log("WhatsApp: transporte Notificacoes")
+            callbacks.refresh()
+        })
+        modes.addView(ui.chip("Cloud API", WhatsAppBridge.mode(activity) == WhatsAppBridge.MODE_CLOUD) {
+            WhatsAppBridge.setMode(activity, WhatsAppBridge.MODE_CLOUD)
+            if (WhatsAppBridge.isEnabled(activity)) WhatsAppWebhookServer.ensureStarted(activity)
+            callbacks.log("WhatsApp: transporte Cloud API")
+            callbacks.refresh()
+        })
+        modes.addView(ui.chip("Ponte Baileys", WhatsAppBridge.mode(activity) == WhatsAppBridge.MODE_BRIDGE) {
+            WhatsAppBridge.setMode(activity, WhatsAppBridge.MODE_BRIDGE)
+            callbacks.log("WhatsApp: transporte Ponte Baileys")
+            callbacks.refresh()
+        })
+        card.addFull(modes, 6f)
+        card.addFull(
+            ui.caption(
+                when (WhatsAppBridge.mode(activity)) {
+                    WhatsAppBridge.MODE_CLOUD -> "Cloud API oficial da Meta: o webhook recebe mensagens e reacoes, e o envio usa a Graph API. Precisa de tunel HTTPS para a porta 8767."
+                    WhatsAppBridge.MODE_BRIDGE -> "Ponte Baileys no PC: pareia pelo QR code e conversa pelo protocolo do WhatsApp Web. A ponte roda em 127.0.0.1 (ou via USB) e usa um token."
+                    else -> "Modo de compatibilidade: le a notificacao e responde pelo botao Responder. A Meta nao garante o formato das notificacoes."
+                }
+            ),
+            4f
+        )
+
+        // --- identidade e regras ---------------------------------------
+        card.addFull(ui.caption("Dono e regras", theme.text), 8f)
+        val ownerField = ui.editText(
+            "Seu numero no WhatsApp (ex.: 5511999999999) ou titulo exato do seu chat",
+            WhatsAppBridge.owner(activity)
+        )
+        card.addFull(ownerField, 6f)
+        val chatField = ui.editText(
+            "Chat com resposta direta (titulo exato ou numero; vazio = so o dono)",
+            WhatsAppBridge.chatFilter(activity)
+        )
+        card.addFull(chatField, 4f)
+        val prefixField = ui.editText("Prefixo das ordens", WhatsAppBridge.prefix(activity), mono = true)
+        card.addFull(prefixField, 4f)
         card.addFull(
             ui.checkBox("Ligar conector do WhatsApp", WhatsAppBridge.isEnabled(activity)) { on ->
                 WhatsAppBridge.setEnabled(activity, on)
+                if (on && WhatsAppBridge.mode(activity) == WhatsAppBridge.MODE_CLOUD) {
+                    WhatsAppWebhookServer.ensureStarted(activity)
+                }
+                if (!on) WhatsAppWebhookServer.stop()
                 callbacks.log("WhatsApp: " + (if (on) "ligado" else "desligado"))
-                if (on && !WhatsAppBridge.hasNotificationAccess(activity)) {
+                if (on && WhatsAppBridge.mode(activity) == WhatsAppBridge.MODE_NOTIFICATIONS &&
+                    !WhatsAppBridge.hasNotificationAccess(activity)
+                ) {
                     callbacks.toast("Conceda Acesso a notificacoes para o mauxSI.")
                     WhatsAppBridge.openNotificationSettings(activity)
                 }
@@ -683,26 +735,27 @@ class ExtensionsTabView(
             8f
         )
         card.addFull(
-            ui.checkBox("Enviar as respostas", WhatsAppBridge.replyEnabled(activity)) { on ->
+            ui.checkBox("Enviar as respostas pelo transporte escolhido", WhatsAppBridge.replyEnabled(activity)) { on ->
                 WhatsAppBridge.setReplyEnabled(activity, on)
                 callbacks.refresh()
             },
-            4f
+            2f
         )
-        val chatField = ui.editText(
-            "Chat permitido (titulo exato; vazio = qualquer um com prefixo)",
-            WhatsAppBridge.chatFilter(activity)
+        card.addFull(
+            ui.checkBox("Reagir sozinho (coracao, risada, joinha) quando fizer sentido", WhatsAppBridge.autoReaction(activity)) { on ->
+                WhatsAppBridge.setAutoReaction(activity, on)
+                callbacks.refresh()
+            },
+            2f
         )
-        card.addFull(chatField, 8f)
-        val prefixField = ui.editText("Prefixo das ordens", WhatsAppBridge.prefix(activity), mono = true)
-        card.addFull(prefixField, 4f)
         card.addFull(
             ui.buttonRow(
                 ui.primaryButton("Salvar") {
+                    WhatsAppBridge.setOwner(activity, ownerField.text.toString())
                     WhatsAppBridge.setChatFilter(activity, chatField.text.toString())
                     WhatsAppBridge.setPrefix(activity, prefixField.text.toString())
-                    callbacks.toast("Conector do WhatsApp salvo.")
-                    callbacks.log("WhatsApp: filtro e prefixo atualizados")
+                    callbacks.toast("Regras do WhatsApp salvas.")
+                    callbacks.log("WhatsApp: dono, chat e prefixo atualizados")
                     callbacks.refresh()
                 },
                 ui.ghostButton("Acesso a notificacoes") {
@@ -711,17 +764,181 @@ class ExtensionsTabView(
             ),
             8f
         )
+
+        // --- Cloud API --------------------------------------------------
+        if (WhatsAppBridge.mode(activity) == WhatsAppBridge.MODE_CLOUD) {
+            val cloud = WaCloudConfigStore.load(activity)
+            card.addFull(ui.caption("Cloud API (Meta)", theme.text), 10f)
+            val phoneField = ui.editText("ID do numero (phone number ID)", cloud.phoneNumberId)
+            card.addFull(phoneField, 6f)
+            val versionField = ui.editText("Versao da Graph API", cloud.version, mono = true)
+            card.addFull(versionField, 4f)
+            val tokenField = ui.editText(
+                if (cloud.token.isBlank()) "Token permanente da Cloud API" else "Token configurado (vazio mantem)",
+                "", password = true
+            )
+            card.addFull(tokenField, 4f)
+            val verifyField = ui.editText("Verify token (voce inventa e cola no painel da Meta)", cloud.verifyToken, mono = true)
+            card.addFull(verifyField, 4f)
+            val secretField = ui.editText(
+                if (cloud.appSecret.isBlank()) "App secret (assinatura do webhook)" else "App secret configurado (vazio mantem)",
+                "", password = true
+            )
+            card.addFull(secretField, 4f)
+            val publicField = ui.editText(
+                "URL publica do webhook (https://.../whatsapp/webhook)",
+                cloud.publicUrl, uri = true
+            )
+            card.addFull(publicField, 4f)
+            card.addFull(
+                ui.buttonRow(
+                    ui.primaryButton("Salvar Cloud") {
+                        WaCloudConfigStore.save(
+                            activity,
+                            phoneField.text.toString(),
+                            tokenField.text.toString().ifBlank { cloud.token },
+                            verifyField.text.toString(),
+                            secretField.text.toString().ifBlank { cloud.appSecret },
+                            versionField.text.toString(),
+                            publicField.text.toString()
+                        )
+                        callbacks.toast("Cloud API salva.")
+                        callbacks.log("WhatsApp: Cloud API atualizada")
+                        callbacks.refresh()
+                    },
+                    ui.ghostButton("Iniciar webhook") {
+                        val ok = WhatsAppWebhookServer.ensureStarted(activity)
+                        callbacks.toast(
+                            if (ok) "Webhook local em 127.0.0.1:8767/whatsapp/webhook"
+                            else "Webhook nao subiu: " + WhatsAppWebhookServer.lastError
+                        )
+                        callbacks.refresh()
+                    }
+                ),
+                8f
+            )
+            card.addFull(
+                ui.caption(
+                    "Para a Meta alcancar o celular, rode um tunel HTTPS para http://127.0.0.1:8767 e cole a URL no painel. Ex.: cloudflared tunnel --url http://127.0.0.1:8767"
+                ),
+                4f
+            )
+        }
+
+        // --- Ponte Baileys ---------------------------------------------
+        if (WhatsAppBridge.mode(activity) == WhatsAppBridge.MODE_BRIDGE) {
+            card.addFull(ui.caption("Ponte Baileys (PC)", theme.text), 10f)
+            val urlField = ui.editText("URL da ponte (127.0.0.1)", WhatsAppBridge.bridgeUrl(activity), uri = true)
+            card.addFull(urlField, 6f)
+            val bridgeTokenField = ui.editText(
+                if (WhatsAppBridge.bridgeToken(activity).isBlank()) "Token da ponte" else "Token configurado (vazio mantem)",
+                "", password = true
+            )
+            card.addFull(bridgeTokenField, 4f)
+            card.addFull(
+                ui.buttonRow(
+                    ui.primaryButton("Salvar ponte") {
+                        WhatsAppBridge.setBridgeUrl(activity, urlField.text.toString())
+                        val token = bridgeTokenField.text.toString()
+                        if (token.isNotBlank()) WhatsAppBridge.setBridgeToken(activity, token)
+                        callbacks.toast("Ponte salva.")
+                        callbacks.refresh()
+                    },
+                    ui.ghostButton("Testar ponte") {
+                        Thread {
+                            val status = WaBridgeClient.status(activity)
+                            activity.runOnUiThread { callbacks.toast(status.take(200)) }
+                        }.start()
+                    }
+                ),
+                8f
+            )
+            card.addFull(
+                ui.caption("A ponte fica em services/whatsapp-bridge no repositorio. Rode `npm start` no PC, pareie o QR e copie o token do arquivo de configuracao."),
+                4f
+            )
+        }
+
+        // --- teste e foto ----------------------------------------------
         card.addFull(
-            ui.ghostButton("Testar conector (mostra o status)") {
-                Thread {
-                    val text = WhatsAppBridge.answer(activity, "/status")
-                    activity.runOnUiThread { callbacks.toast(text.take(180)) }
-                }.start()
+            ui.buttonRow(
+                ui.ghostButton("Testar conector") {
+                    Thread {
+                        val text = WhatsAppBridge.test(activity)
+                        activity.runOnUiThread { callbacks.toast(text.take(220)) }
+                    }.start()
+                },
+                ui.ghostButton("Salvar foto do perfil") {
+                    Thread {
+                        val caminho = WhatsAppMedia.saveProfilePhoto(activity)
+                        activity.runOnUiThread {
+                            callbacks.toast(
+                                if (caminho == null) "Nao consegui salvar a foto."
+                                else "Foto salva em $caminho"
+                            )
+                        }
+                    }.start()
+                }
+            ),
+            10f
+        )
+        if (WhatsAppBridge.mode(activity) != WhatsAppBridge.MODE_NOTIFICATIONS) {
+            card.addFull(
+                ui.ghostButton("Enviar teste para mim") {
+                    Thread {
+                        val r = WhatsAppBridge.sendOwnerTest(activity, "Teste do mauxSI no WhatsApp. Se chegou, o conector esta pronto.")
+                        activity.runOnUiThread {
+                            callbacks.toast(if (r.ok) "Teste enviado." else "Nao enviei: " + r.error)
+                        }
+                    }.start()
+                },
+                4f
+            )
+        }
+
+        // --- rascunhos --------------------------------------------------
+        val drafts = try { WaDraftStore.list(activity).take(6) } catch (_: Exception) { emptyList() }
+        card.addFull(ui.caption("Rascunhos para terceiros (${drafts.size})", theme.text), 12f)
+        if (drafts.isEmpty()) {
+            card.addFull(
+                ui.caption("Nenhum pendente. Quando alguem chamar o mauxSI, a resposta vira rascunho e espera sua aprovacao aqui."),
+                4f
+            )
+        } else {
+            drafts.forEach { draft ->
+                card.addFull(
+                    ui.caption("${draft.id} · ${draft.chatName}\n${draft.preview(200)}"),
+                    4f
+                )
+                card.addFull(
+                    ui.buttonRow(
+                        ui.primaryButton("Aprovar ${draft.id}") {
+                            Thread {
+                                val r = WhatsAppBridge.approveDraft(activity, draft.id, true)
+                                activity.runOnUiThread {
+                                    callbacks.toast(if (r.ok) "Rascunho enviado." else "Nao enviei: " + r.error)
+                                    callbacks.refresh()
+                                }
+                            }.start()
+                        },
+                        ui.dangerButton("Cancelar") {
+                            WhatsAppBridge.cancelDraft(activity, draft.id)
+                            callbacks.toast("Rascunho cancelado.")
+                            callbacks.refresh()
+                        }
+                    ),
+                    4f
+                )
+            }
+        }
+        card.addFull(
+            ui.ghostButton("Atualizar rascunhos") {
+                callbacks.refresh()
             },
             4f
         )
         card.addFull(
-            ui.caption("Exemplos: \"mauxsi /status\", \"mauxsi /listar /storage/emulated/0/Download\", \"mauxsi resuma o arquivo relatorio.txt\". O prefixo so e dispensado no chat permitido."),
+            ui.caption("Exemplos: \"mauxsi /status\", \"mauxsi /listar /storage/emulated/0/Download\", \"mauxsi resuma o relatorio.txt\", \"mauxsi /rascunho 5511999999999 oi, tudo bem?\", \"mauxsi /audio bom dia\". O prefixo so e dispensado no chat do dono."),
             8f
         )
         return card
