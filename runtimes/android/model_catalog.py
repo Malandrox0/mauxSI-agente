@@ -234,20 +234,57 @@ def recommend(profile, catalog=CATALOG):
         if item["ram_ok"] and item["storage_ok"]:
             best = item  # ordenado por RAM: o último que cabe é o maior
     if best is not None:
-        message = "Recomendado: %s (%s, pede ~%s de RAM)." % (
-            best["name"], best["quant"], format_size(best["min_ram_bytes"]))
+        message = "Recomendado: %s (%s, pede ~%s de RAM e %s livres)." % (
+            best["name"], best["quant"], format_size(best["min_ram_bytes"]),
+            format_size(best["need_storage"]))
         if best["verdict"] == "tight":
             message += (
                 " A RAM livre agora (%s) e menor que o minimo; feche outros "
                 "apps antes de carregar." % format_size(available))
     else:
         smallest = min(catalog, key=lambda m: m["min_ram_bytes"])
-        message = (
-            "Nenhum modelo cabe neste aparelho. O menor pede ~%s de RAM e o "
-            "aparelho tem %s. Você ainda pode importar um GGUF para ver os "
-            "detalhes, mas ele não vai rodar aqui."
-            % (format_size(smallest["min_ram_bytes"]), format_size(total))
-        )
+        need = smallest["size_bytes"] + STORAGE_MARGIN
+        ram_block = total < smallest["min_ram_bytes"]
+        storage_unknown = storage <= 0
+        storage_block = storage_unknown or storage < need
+        if storage_unknown:
+            storage_text = "nao consegui ler o espaco livre"
+        else:
+            storage_text = "ha %s livres" % format_size(storage)
+        head = "Nenhum modelo cabe neste aparelho. "
+        if ram_block and storage_block:
+            detail = (
+                "O menor (%s) pede ~%s de RAM e %s livres; o aparelho tem "
+                "%s de RAM e %s." % (
+                    smallest["name"], format_size(smallest["min_ram_bytes"]),
+                    format_size(need), format_size(total), storage_text))
+        elif ram_block:
+            detail = (
+                "O menor (%s) pede ~%s de RAM e o aparelho tem %s. A RAM e o "
+                "bloqueio; o armazenamento (%s) e suficiente." % (
+                    smallest["name"], format_size(smallest["min_ram_bytes"]),
+                    format_size(total), storage_text))
+        else:
+            fits_ram = [m for m in catalog
+                        if total >= m["min_ram_bytes"]]
+            largest = max(fits_ram, key=lambda m: m["min_ram_bytes"]) \
+                if fits_ram else None
+            ram_part = ""
+            if largest is not None:
+                ram_part = ("a RAM (%s) comporta ate o %s, mas "
+                            % (format_size(total), largest["name"]))
+            detail = (
+                "O menor (%s, %s) precisa de %s livres e %s. O bloqueio e o "
+                "espaco, nao a RAM: %sfalta espaco para o arquivo." % (
+                    smallest["name"], format_size(smallest["size_bytes"]),
+                    format_size(need), storage_text, ram_part))
+        unknown = ""
+        if storage_unknown:
+            unknown = (" Sem leitura do armazenamento, trate como sem espaco "
+                       "ate liberar o volume.")
+        message = (head + detail + unknown +
+                   " Voce ainda pode importar um GGUF para ver os detalhes, "
+                   "mas ele nao vai rodar aqui.")
     return {
         "device": profile,
         "models": items,

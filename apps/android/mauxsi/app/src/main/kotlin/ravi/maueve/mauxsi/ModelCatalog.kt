@@ -62,7 +62,7 @@ object ModelCatalog {
             file = "SmolLM2-135M-Instruct-Q4_K_M.gguf",
             repo = "bartowski/SmolLM2-135M-Instruct-GGUF",
             license = "Apache-2.0",
-            note = "Menor opcao; util para aparelhos muito limitados e testes."
+            note = "Menor opcao; util para testes. Modelo fraco: tende a repetir frases em respostas longas. Prefira o Qwen2.5 1.5B quando couber."
         ),
         ModelSpec(
             id = "qwen2.5-0.5b",
@@ -239,7 +239,8 @@ object ModelCatalog {
         val best = items.lastOrNull { it.ramOk && it.storageOk }
         val message = if (best != null) {
             val base = "Recomendado: " + best.spec.name + " (" + best.spec.quant +
-                ", pede ~" + format(best.spec.minRamBytes) + " de RAM)."
+                ", pede ~" + format(best.spec.minRamBytes) + " de RAM e " +
+                format(best.needStorage) + " livres)."
             if (best.verdict == TIGHT) {
                 base + " A RAM livre agora (" + format(device.ramAvailable) +
                     ") e menor que o minimo; feche outros apps antes de carregar."
@@ -247,13 +248,58 @@ object ModelCatalog {
                 base
             }
         } else {
-            val smallest = models.minByOrNull { it.minRamBytes } ?: models.first()
-            "Nenhum modelo cabe neste aparelho. O menor pede ~" +
-                format(smallest.minRamBytes) + " de RAM e o aparelho tem " +
-                format(device.ramTotal) + ". Voce ainda pode importar um GGUF para " +
-                "ver os detalhes, mas ele nao vai rodar aqui."
+            blockedMessage(device)
         }
 
         return Recommendation(device, items, best, message)
+    }
+
+    /**
+     * Mensagem de "nenhum modelo cabe" que diz o motivo certo.
+     *
+     * Antes esta funcao assumia sempre RAM. Em aparelho com 3,4 GB de RAM e
+     * pouco espaco, o bloqueio e o armazenamento, e o texto precisa dizer
+     * isso (e qual modelo caberia) em vez de culpar a RAM.
+     */
+    private fun blockedMessage(device: DeviceProfile): String {
+        val smallest = models.minByOrNull { it.minRamBytes } ?: models.first()
+        val need = smallest.sizeBytes + STORAGE_MARGIN
+        val ramBlock = device.ramTotal < smallest.minRamBytes
+        val storageUnknown = device.storageFree <= 0L
+        val storageBlock = storageUnknown || device.storageFree < need
+        val storageText = if (storageUnknown) {
+            "nao consegui ler o espaco livre"
+        } else {
+            "ha " + format(device.storageFree) + " livres"
+        }
+        val head = "Nenhum modelo cabe neste aparelho. "
+        val detail = if (ramBlock && storageBlock) {
+            "O menor (" + smallest.name + ") pede ~" + format(smallest.minRamBytes) +
+                " de RAM e " + format(need) + " livres; o aparelho tem " +
+                format(device.ramTotal) + " de RAM e " + storageText + "."
+        } else if (ramBlock) {
+            "O menor (" + smallest.name + ") pede ~" + format(smallest.minRamBytes) +
+                " de RAM e o aparelho tem " + format(device.ramTotal) + ". A RAM e o " +
+                "bloqueio; o armazenamento (" + storageText + ") e suficiente."
+        } else {
+            val fitsRam = models.filter { device.ramTotal >= it.minRamBytes }
+            val largestRam = fitsRam.maxByOrNull { it.minRamBytes }
+            val ramPart = if (largestRam != null) {
+                "a RAM (" + format(device.ramTotal) + ") comporta ate o " + largestRam.name +
+                    ", mas "
+            } else {
+                ""
+            }
+            "O menor (" + smallest.name + ", " + format(smallest.sizeBytes) + ") precisa de " +
+                format(need) + " livres e " + storageText + ". O bloqueio e o espaco, nao a RAM: " +
+                ramPart + "falta espaco para o arquivo."
+        }
+        val unknown = if (storageUnknown) {
+            " Sem leitura do armazenamento, trate como sem espaco ate liberar o volume."
+        } else {
+            ""
+        }
+        return head + detail + unknown + " Voce ainda pode importar um GGUF para ver os " +
+            "detalhes, mas ele nao vai rodar aqui."
     }
 }

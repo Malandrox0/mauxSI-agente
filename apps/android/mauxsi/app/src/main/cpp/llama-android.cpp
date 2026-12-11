@@ -218,6 +218,15 @@ Java_ravi_maueve_mauxsi_LlamaEngine_nativeGenerate(
 
     // Cadeia de amostragem POR CHAMADA: a temperatura vem do Kotlin.
     llama_sampler *chain = llama_sampler_chain_init(llama_sampler_chain_default_params());
+
+    // Pena de repeticao: o problema classico de modelo pequeno (135M) e
+    // repetir a mesma frase ate o limite de tokens. Penaliza tokens que ja
+    // apareceram nos ultimos 64, sem exagerar (1.18) para nao travar a
+    // frase. O Kotlin ainda tem o freio de linha repetida como ultima
+    // barreira.
+    llama_sampler_chain_add(chain, llama_sampler_init_penalties(
+            llama_vocab_n_tokens(vocab), 64, 1.18f, 0.0f, 0.0f));
+
     if (temp <= 0.05f) {
         llama_sampler_chain_add(chain, llama_sampler_init_greedy());
     } else {

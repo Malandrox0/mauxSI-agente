@@ -73,13 +73,14 @@ object ProviderClient {
         messages: List<ChatMsg>,
         tools: List<ToolSpec>,
         stream: Boolean,
+        maxTokens: Int = 1024,
         onDelta: (String) -> Unit,
         cancelled: () -> Boolean
     ): AssistantTurn {
         val chosen = model.trim().ifEmpty { provider.model.trim() }
         if (chosen.isEmpty()) throw IllegalArgumentException("Escolha um modelo para este provedor.")
         return when (provider.kind) {
-            LocalProvider.KIND -> local(chosen, system, messages, tools, onDelta, cancelled)
+            LocalProvider.KIND -> local(chosen, system, messages, tools, maxTokens, onDelta, cancelled)
             "anthropic" -> anthropic(provider, apiKey, chosen, system, messages, tools, cancelled)
             "gemini" -> gemini(provider, apiKey, chosen, system, messages, tools, cancelled)
             else -> openAi(provider, apiKey, chosen, system, messages, tools, stream, onDelta, cancelled)
@@ -102,6 +103,7 @@ object ProviderClient {
         system: String,
         messages: List<ChatMsg>,
         tools: List<ToolSpec>,
+        maxTokens: Int,
         onDelta: (String) -> Unit,
         cancelled: () -> Boolean
     ): AssistantTurn {
@@ -126,13 +128,20 @@ object ProviderClient {
                 append(" (risco ")
                 append(spec.risk)
                 append("): ")
-                append(spec.description)
+                // Descricao curta: prompt grande confunde modelo de 135M e
+                // deixa pouca janela para a resposta.
+                append(spec.description.replace('\n', ' ').trim().take(80))
                 append('\n')
             }
             append(
                 "\nPara usar uma ferramenta, responda SOMENTE um objeto JSON: " +
                     "{\"tool\":\"nome\",\"args\":{...}}. " +
-                    "Se nao precisar de ferramenta, responda em texto normal."
+                    "Se nao precisar de ferramenta, responda em texto normal.\n" +
+                    "Regras de resposta: portugues do Brasil, no maximo 6 linhas. " +
+                    "Nunca repita a mesma frase, linha ou lista. Se o usuario perguntar o que " +
+                    "voce sabe fazer, liste no maximo 5 capacidades reais, uma por linha, " +
+                    "cada uma com um exemplo curto, e pare. Nao transforme a resposta em " +
+                    "lista de ferramentas."
             )
         }
 
@@ -150,18 +159,18 @@ object ProviderClient {
             append("<|im_start|>assistant\n")
         }
 
-        val out = StringBuilder()
-        LlamaEngine.generate(prompt, maxTokens = 1024, temperature = 0.35f) { token ->
+        // O texto final vem do LlamaEngine, que aplica o freio de repeticao e
+        // limpa a ultima linha cortada. Nao usar os tokens crus: eles ainda
+        // trazem o laco que o freio cortou.
+        val text = LlamaEngine.generate(prompt, maxTokens = maxTokens.coerceIn(64, 1024), temperature = 0.5f) { token ->
             if (cancelled()) {
                 LlamaEngine.cancel()
                 throw ProviderCancelled()
             }
-            out.append(token)
             onDelta(token)
         }
         if (cancelled()) throw ProviderCancelled()
 
-        val text = out.toString()
         val calls = parseLocalToolCalls(text)
         return if (calls.isEmpty()) {
             AssistantTurn(text.trim(), emptyList())

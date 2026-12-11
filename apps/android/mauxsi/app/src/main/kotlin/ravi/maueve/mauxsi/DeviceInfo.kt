@@ -5,6 +5,7 @@ import android.content.Context
 import android.os.Build
 import android.os.Environment
 import android.os.StatFs
+import java.io.File
 import java.util.Locale
 
 data class DeviceProfile(
@@ -23,21 +24,58 @@ object DeviceInfo {
         val manager = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
         val memory = ActivityManager.MemoryInfo()
         manager.getMemoryInfo(memory)
-        val stat = try {
-            StatFs(Environment.getDataDirectory().absolutePath)
-        } catch (e: Exception) {
-            null
-        }
-        val free = stat?.availableBytes ?: 0L
         val abi = Build.SUPPORTED_ABIS.firstOrNull() ?: "?"
         return DeviceProfile(
             ramTotal = memory.totalMem,
             ramAvailable = memory.availMem,
-            storageFree = free,
+            storageFree = storageFree(context),
             abi = abi,
             sdk = Build.VERSION.SDK_INT,
             cores = Runtime.getRuntime().availableProcessors()
         )
+    }
+
+    /**
+     * Espaco livre real, no volume onde os modelos sao gravados.
+     *
+     * `/data` sozinho pode falhar em alguns aparelhos (o app nao tem permissao
+     * de leitura nesse diretorio). Tentamos o destino do download e a pasta
+     * interna do app antes de desistir; qualquer um deles esta no mesmo volume
+     * emulado na pratica. Nunca devolve "?" na tela: se todos falharem, quem
+     * mostra o valor escreve "indisponivel".
+     */
+    fun storageFree(context: Context): Long {
+        val candidates = ArrayList<File>()
+        try {
+            candidates.add(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS))
+        } catch (_: Exception) {
+        }
+        try {
+            candidates.add(Environment.getExternalStorageDirectory())
+        } catch (_: Exception) {
+        }
+        context.getExternalFilesDir(null)?.let { candidates.add(it) }
+        candidates.add(context.filesDir)
+        candidates.add(context.cacheDir)
+        try {
+            candidates.add(Environment.getDataDirectory())
+        } catch (_: Exception) {
+        }
+        for (dir in candidates) {
+            val free = freeAt(dir)
+            if (free > 0L) return free
+        }
+        return 0L
+    }
+
+    /** Espaco livre em um caminho especifico (usado antes de copiar um GGUF). */
+    fun freeAt(dir: File?): Long {
+        if (dir == null) return 0L
+        return try {
+            StatFs(dir.absolutePath).availableBytes
+        } catch (_: Exception) {
+            0L
+        }
     }
 
     fun format(bytes: Long): String {
@@ -55,6 +93,13 @@ object DeviceInfo {
             String.format(Locale.US, "%.1f %s", value, units[index])
         }
     }
+
+    /**
+     * Texto para a tela de Modelos. Espaco livre nunca vira "?": se a leitura
+     * falhar, diz "indisponivel" em vez de fingir um numero.
+     */
+    fun storageLabel(bytes: Long): String =
+        if (bytes <= 0L) "indisponivel" else format(bytes)
 
     fun androidName(sdk: Int): String = when {
         sdk >= 36 -> "Android 16 (SDK 36)"

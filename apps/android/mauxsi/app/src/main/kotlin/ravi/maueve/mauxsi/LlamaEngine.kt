@@ -87,18 +87,36 @@ object LlamaEngine {
         }
     }
 
-    /** Gera texto com streaming de tokens. Retorna o texto completo. */
+    /**
+     * Gera texto com streaming de tokens. Retorna o texto completo.
+     *
+     * [maxTokens] e um teto, nao um alvo: modelos pequenos (135M) tendem a
+     * repetir a mesma frase quando a resposta e longa. [RepetitionBrake]
+     * acompanha os tokens e pede a parada na terceira repeticao; o texto
+     * final volta limpo (sem a repeticao e sem a ultima linha cortada).
+     */
     fun generate(prompt: String, maxTokens: Int = 512, temperature: Float = 0.35f, onToken: (String) -> Unit = {}): String {
         if (!loaded) throw IllegalStateException("Nenhum modelo local carregado.")
         if (generating) throw IllegalStateException("Geracao ja em andamento.")
         generating = true
         return try {
             val out = StringBuilder()
+            val brake = RepetitionBrake.Stream()
             nativeGenerate(prompt, maxTokens, temperature) { token ->
-                out.append(token)
-                onToken(token)
+                if (!brake.stopped) {
+                    out.append(token)
+                    onToken(token)
+                    if (brake.feed(token)) {
+                        // Freio: o laco nativo checa g_cancel a cada token.
+                        try {
+                            nativeCancel()
+                        } catch (e: Throwable) {
+                            // motor ausente: a geracao termina sozinha
+                        }
+                    }
+                }
             }
-            out.toString()
+            if (brake.stopped) brake.trimmed(out.toString()) else out.toString()
         } finally {
             generating = false
         }

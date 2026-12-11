@@ -129,6 +129,23 @@ class RecommendTest(unittest.TestCase):
         for item in report["models"]:
             self.assertEqual(item["verdict"], "no_storage")
         self.assertIn("Nenhum modelo cabe", report["message"])
+        self.assertIn("O bloqueio e o espaco, nao a RAM", report["message"])
+        self.assertIn("comporta ate o Qwen2.5 7B", report["message"])
+
+    def test_3_4gb_com_pouco_espaco_culpa_o_armazenamento(self):
+        # Cenario do aparelho do usuario: RAM de sobra para o 135M, mas o
+        # arquivo nao cabe no volume. A mensagem nao pode culpar a RAM.
+        report = cat.recommend(profile(int(3.4 * GIB), int(3.4 * GIB), 200 * MIB))
+        self.assertIsNone(report["best"])
+        self.assertIn("Nenhum modelo cabe", report["message"])
+        self.assertIn("O bloqueio e o espaco, nao a RAM", report["message"])
+        self.assertIn("SmolLM2 135M", report["message"])
+        self.assertIn("200 MB", report["message"])
+
+    def test_100mb_de_ram_culpa_a_ram(self):
+        report = cat.recommend(profile(100 * MIB, 100 * MIB, 64 * GIB))
+        self.assertIn("A RAM e o bloqueio", report["message"])
+        self.assertNotIn("O bloqueio e o espaco", report["message"])
 
     def test_espaco_medio_exclui_apenas_os_grandes(self):
         # 4 GB de RAM, mas só 2 GB livres: o 3B cabe em RAM e não em disco.

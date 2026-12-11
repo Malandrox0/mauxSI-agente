@@ -24,7 +24,8 @@ O `.so` é pequeno; os modelos é que são pesados. Por isso o motor é
 
 - **llama.cpp:** `758aae5` (clone raso do `ggml-org/llama.cpp`).
 - **NDK:** `r27c` (27.2.12479018).
-- **ABI empacotada nesta versão:** `arm64-v8a`.
+- **ABIs empacotadas nesta versão:** `arm64-v8a` (celular) e `x86_64`
+  (emulador/ChromeOS).
 - **API usada:** C estável (`llama.h`): `llama_model_load_from_file`,
   `llama_init_from_model`, `llama_sampler_chain_*`, `llama_decode`,
   `llama_token_to_piece`, `llama_memory_clear`.
@@ -32,12 +33,12 @@ O `.so` é pequeno; os modelos é que são pesados. Por isso o motor é
 Ao trocar a versão do llama.cpp, recompile e teste um GGUF real antes de
 publicar: a API muda entre releases.
 
-## Build desta versão (1.12)
+## Build desta versão (1.19)
 
 | ABI | `libllama-android.so` | SHA-256 |
 | --- | --- | --- |
-| `arm64-v8a` | 7.081.360 bytes | `f64e1672f61db0611e6918d0e472c6f39010147fd86a776af061246dbf597c60` |
-| `x86_64` (emulador/ChromeOS) | 7.743.504 bytes | `a3baa2af2883cc35255c7e6493e28e7b058a4ffeb0ea32fc73a0cbacf6644585` |
+| `arm64-v8a` | 7.081.424 bytes | `3A468078979CA5BBA8CA80BBF53B3CDE0624F872548661A0B0489089BF3A53EA` |
+| `x86_64` (emulador/ChromeOS) | 7.743.552 bytes | `7335D0B1F5085432860866CF00ED60794D2D92F9064AEA0C391BE4FE30E71BAB` |
 
 Só dependem de `libc`, `libm`, `libdl`, `liblog` e `libandroid` — o llama.cpp
 entra estático, então não existe `libllama.so` separado para empacotar.
@@ -50,6 +51,11 @@ entra estático, então não existe `libllama.so` separado para empacotar.
   A posição é explícita (o `n_past` é controlado por nós).
 - A cadeia de samplers é criada **por chamada** (a temperatura vem do Kotlin).
   Cadeia vazia = zero tokens, sem erro nenhum.
+- **Pena de repetição (desde a 1.19):** antes do top-k/top-p entra
+  `llama_sampler_init_penalties(n_vocab, 64, 1.18, 0, 0)` - penaliza tokens
+  dos últimos 64, sem exagero para não travar a frase. É a primeira defesa
+  contra o laço do modelo de 135M; o freio Kotlin (`RepetitionBrake`) corta
+  linha/frase repetida como última barreira.
 - `n_batch`/`n_ubatch` = 128: o compute buffer cresce com `n_ubatch`
   (com 512 eram ~68 MB só de buffer de cálculo).
 - `llama_batch_get_one`/`llama_decode` continuam no header marcados
@@ -125,7 +131,7 @@ trata isso como texto normal, nunca como ordem.
   Modelos grandes carregam devagar e podem ser mortos pelo sistema.
 - Sem GPU: Vulkan/OpenCL ficam para um extra opcional (aumenta o `.so`).
 - Uma geração por vez (mutex no wrapper) — o app já serializa Chat/Operar.
-- `arm64-v8a` só: ARMv7/x86 ficam de fora; aparelhos 32 bits não rodam
-  o motor offline (online continua funcionando).
+- `arm64-v8a` e `x86_64`: ARMv7 e x86 de 32 bits ficam de fora (aparelhos
+  32 bits não rodam o motor offline; online continua funcionando).
 - O `.so` **não** entra no repositório: é gerado no PC e empacotado no
   APK (binário grande, e o código-fonte vem do llama.cpp, licença MIT).
