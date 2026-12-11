@@ -1,8 +1,8 @@
 {
-  "versionCode": 17,
-  "versionName": "1.16",
-  "notes": "WhatsApp em um toque: Conectar abre o WhatsApp e volta conectado; Desconectar no cartao; transporte, dono, webhook e ponte ficam em Avancado. Rolagem estavel em todas as abas. MCP proprio com busca glob e desfazer exclusao corrigidos. Inclui servidor MCP na nuvem somente leitura, token obrigatorio.",
-  "apk_url": "https://github.com/Malandrox0/mauxSI-agente/releases/download/v1.16/mauxsi-1.16.apk",
-  "apk_sha256": "1310f729de79b6b8b9dce3f295199c0d0c04b2f80cdf6d5f47a93bca0a3d9b8c",
+  "versionCode": 19,
+  "versionName": "1.18",
+  "notes": "Esfera Nano viva no Inicio e no Chat (gradiente colorido animado, 120 particulas, 12 eletrons e 3 aneis), tema Nano padrao em todo o app, token MCP explicado com mostrar/copiar/gerar/apagar e WhatsApp conectando em um toque com transporte, numero e Desconectar.",
+  "apk_url": "https://github.com/Malandrox0/mauxSI-agente/releases/download/v1.18/mauxsi-1.18.apk",
+  "apk_sha256": "\\f60bb5332bfe609ac2dd83d9abf4e08b4ee0456814c7944345ddaa901025ee9f",
   "page_url": "https://github.com/Malandrox0/mauxSI-agente/releases"
 }
