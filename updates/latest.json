@@ -1,8 +1,8 @@
 {
-  "versionCode": 19,
-  "versionName": "1.18",
-  "notes": "Esfera Nano viva no Inicio e no Chat (gradiente colorido animado, 120 particulas, 12 eletrons e 3 aneis), tema Nano padrao em todo o app, token MCP explicado com mostrar/copiar/gerar/apagar e WhatsApp conectando em um toque com transporte, numero e Desconectar.",
-  "apk_url": "https://github.com/Malandrox0/mauxSI-agente/releases/download/v1.18/mauxsi-1.18.apk",
-  "apk_sha256": "f60bb5332bfe609ac2dd83d9abf4e08b4ee0456814c7944345ddaa901025ee9f",
+  "versionCode": 20,
+  "versionName": "1.19",
+  "notes": "1.19: resposta local sem repetir, limite por modo e Modelos com espaco real. Qwen 1.5B recomendado; SmolLM2 so como ultimo recurso.",
+  "apk_url": "https://github.com/Malandrox0/mauxSI-agente/releases/download/v1.19/mauxsi-1.19.apk",
+  "apk_sha256": "9c628b7bed2630dbc5f7f2fd7f84abd7dc03b876494c411d447b9bff22837f10",
   "page_url": "https://github.com/Malandrox0/mauxSI-agente/releases"
 }
