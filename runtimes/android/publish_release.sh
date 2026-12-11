@@ -120,11 +120,15 @@ PY
 )
 [ "${MAGIC:0:4}" = "504b" ] || die "não parece um APK/ZIP (magic $MAGIC)"
 
-if command -v sha256sum >/dev/null 2>&1; then
-  SHA="$(sha256sum "$APK" | awk '{print $1}')"
-else
-  SHA="$(shasum -a 256 "$APK" | awk '{print $1}')"
-fi
+SHA="$(python3 - "$APK" <<'PY'
+import hashlib, sys
+h = hashlib.sha256()
+with open(sys.argv[1], "rb") as f:
+    for chunk in iter(lambda: f.read(1024 * 1024), b""):
+        h.update(chunk)
+print(h.hexdigest())
+PY
+)"
 
 info "repositório: $REPO"
 info "branch:      $BRANCH"
