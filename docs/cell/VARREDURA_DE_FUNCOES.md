@@ -71,16 +71,16 @@ próprios. Nada de copiar marca, ícone, texto ou código.
 | **Droid Agent** | 3 backends de "mãos" (Shizuku, ADB sem fio, Termux); ler tela como texto com coordenadas; agendar execuções; sub-agentes markdown; anexos; seletor de modelo com filtros visão/ferramentas; exportar conversa em JSON | C8, C4, C6, C7 |
 | **RikkaHub Agent** | 80+ ferramentas nativas ligáveis uma a uma; detalhes de tool call com "re-executar"; fila de mensagens; modo voz; gerenciador de arquivos completo; workspace Linux; SSH; skills markdown; sub-agentes | C7, C8, C9 |
 | **Locus** | plan mode + checklist ao vivo; compactação de contexto; sub-agentes; recibos de tarefa (tempo, arquivos, custo); fallback de modelos/chaves; chats temporários; importar conversas | C4, C5, C6 |
-| **AntiGem** | agente lê saída estruturada de CLIs; checkpoints antes de cada mensagem; terminal + editor + Git; MCP embutido; REA para APK/Flutter/nativo; interceptor de rede | C7, C9, C10 |
+| **AntiGem** | agente lê saída estruturada de CLIs; checkpoints antes de cada mensagem; terminal + editor + Git; MCP embutido; inspetor de APK/Flutter/nativo; interceptor de rede | C7, C9, C10 |
 | **AndroidHarness** | `/doctor` que testa famílias de ferramentas; workspace com read-only; diffs por chat + undo; dashboard de build/teste | C10, C7 |
 | **Explorador de arquivos** | duas colunas, inspector de APK, editor com destaque, compactados, hash, multi-seleção, servidor FTP local | C2, C7 |
 | **Termux** | sessão persistente; o núcleo já mora lá | C6 |
 | **Tasker** | gatilhos "quando X, faça Y" | C8/C10 |
 
-> **Engenharia reversa:** o REA foi restaurado neste PC e já analisa APK (JADX
-> 0.7.1) e dispositivos via ADB/Frida. Ele serve para **entender comportamento**
-> de apps de referência e para inspecionar o nosso próprio APK — nunca para copiar
-> código de terceiros.
+> **Inspetor de APK:** o mauxSI inspeciona APKs com as ferramentas próprias
+> `apk_info` e `apk_search` (pacote, versão, permissões, assinatura). Serve para
+> **entender comportamento** de apps de referência e para conferir o nosso próprio
+> APK — nunca para copiar código de terceiros.
 
 ---
 
@@ -192,15 +192,14 @@ Isso transforma o app de "casca bonita" em **agente utilizável**.
 
 ---
 
-## 6. Como usar o REA neste trabalho
+## 6. Como usar o inspetor de APK neste trabalho
 
 | Objetivo | Ferramenta |
 |---|---|
-| Entender um APK de referência (manifesto, classes, métodos) | `inspect_android_package`, `search_android_classes`, `inspect_android_method` |
-| Ver o nosso APK publicado | `inspect_android_package` em `mauxsi-1.5.apk` |
-| Testar no aparelho por ADB sem fio | `list_adb_devices`, `inspect_adb_package`, `read_adb_logcat`, `capture_adb_screen` |
-| Puxar APK instalado | `pull_adb_package` |
-| Análise nativa (.so) | Ghidra 12.1.x (o 12.2 instalado ainda não é aceito pelo REA) |
+| Ver pacote, versão, permissões e assinatura de um APK | `apk_info` |
+| Buscar texto dentro de um APK (manifesto, textos, dados) | `apk_search` |
+| Conferir o nosso APK publicado | `apk_info` em `mauxsi-1.5.apk` |
+| Testar no aparelho por ADB sem fio | ferramentas de ADB do núcleo |
 
-> Limite ético: analisar para **aprender comportamento**, nunca copiar código,
+> Limite ético: inspecionar para **aprender comportamento**, nunca copiar código,
 > recursos ou identidade visual de terceiros.

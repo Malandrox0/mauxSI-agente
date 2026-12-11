@@ -170,8 +170,8 @@ no aparelho fica marcado para quando o CodeAssist voltar.
 2. **PC, agora:** servidor `/tool` (feito) e testes.
 3. **Código Android no repositório:** base visual (tema, fundo animado, ícones),
    Operar, modelos, voz, provedores (UI + armazenamento cifrado). **Feito (app 1.5).**
-4. **Build no PC sem Gradle:** compilar Kotlin, gerar recursos com aapt2, DEX com
-   d8, assinar com apksigner. **Feito.** Falta instalar/testar no aparelho e publicar.
+4. **Build no PC sem Gradle:** compilar Kotlin, gerar recursos com aapt2, empacotar
+   e assinar com apksigner. **Feito.** Falta instalar/testar no aparelho e publicar.
 5. **Depois:** execução local (llama.cpp), STT/TTS locais, MCP completo.
 
 ## 11. O que NÃO fazer
