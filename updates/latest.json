@@ -1,8 +1,8 @@
 {
-  "versionCode": 16,
-  "versionName": "1.15",
-  "notes": "Conector do WhatsApp com Cloud API e ponte Baileys: texto, citacao, reacoes, midia, botoes, persona mini Mauricio e rascunho aprovado pelo dono.",
-  "apk_url": "https://github.com/Malandrox0/mauxSI-agente/releases/download/v1.15/mauxsi-1.15.apk",
-  "apk_sha256": "14f3e7a36904db60d0b6a760b8ce678cdfd3a50af98b9ad86d0c49492fa784c6",
+  "versionCode": 17,
+  "versionName": "1.16",
+  "notes": "WhatsApp em um toque: Conectar abre o WhatsApp e volta conectado; Desconectar no cartao; transporte, dono, webhook e ponte ficam em Avancado. Rolagem estavel em todas as abas. MCP proprio com busca glob e desfazer exclusao corrigidos. Inclui servidor MCP na nuvem somente leitura, token obrigatorio.",
+  "apk_url": "https://github.com/Malandrox0/mauxSI-agente/releases/download/v1.16/mauxsi-1.16.apk",
+  "apk_sha256": "1310f729de79b6b8b9dce3f295199c0d0c04b2f80cdf6d5f47a93bca0a3d9b8c",
   "page_url": "https://github.com/Malandrox0/mauxSI-agente/releases"
 }
