@@ -142,6 +142,8 @@ class ExtensionsTabView(
     private var listHost: LinearLayout? = null
     private var costLine: TextView? = null
     private var planHost: LinearLayout? = null
+    /** Secao Avancado do WhatsApp fechada por padrao; sobrevive ao refresh. */
+    private var whatsAppAdvanced = false
 
     private fun LinearLayout.addFull(view: View, topMargin: Float = 0f) {
         val params = LinearLayout.LayoutParams(
@@ -664,15 +666,58 @@ class ExtensionsTabView(
 
     private fun buildWhatsAppCard(): View {
         val card = ui.card(16f)
-        card.addFull(ui.section("WhatsApp (mauxSI)"), 0f)
-        card.addFull(
-            ui.caption("Conecte o mauxSI ao WhatsApp por um dos tres caminhos. O mini Mauricio conversa no seu chat e prepara mensagens para terceiros; nada e enviado a outra pessoa sem a sua aprovacao. Sem root, sem API interna e sem ler outras conversas."),
-            3f
-        )
-        card.addFull(ui.caption(WhatsAppBridge.statusLine(activity)), 6f)
+        card.addFull(ui.section("WhatsApp"), 0f)
 
-        // --- transporte -------------------------------------------------
-        card.addFull(ui.caption("Transporte", theme.text), 6f)
+        val conectado = WhatsAppBridge.isConnected(activity)
+        if (conectado) {
+            val head = ui.row()
+            head.addView(ui.chip("Conectado", true) {})
+            card.addFull(head, 6f)
+            val numero = WhatsAppBridge.connectionNumber(activity)
+            card.addFull(
+                ui.caption(
+                    if (numero.isBlank()) "Numero: defina em Avancado"
+                    else "Numero: " + numero
+                ),
+                4f
+            )
+            card.addFull(
+                ui.dangerButton("Desconectar") {
+                    WhatsAppBridge.disconnect(activity)
+                    callbacks.log("WhatsApp: desconectado")
+                    callbacks.refresh()
+                },
+                10f
+            )
+        } else {
+            card.addFull(
+                ui.caption("Converse com o mini Mauricio no seu WhatsApp. O botao abre o WhatsApp e volta com o conector ligado; nada e enviado a outra pessoa sem a sua aprovacao."),
+                3f
+            )
+            card.addFull(
+                ui.primaryButton("Conectar WhatsApp") {
+                    val abriu = WhatsAppBridge.connect(activity)
+                    if (!abriu) callbacks.toast("WhatsApp nao encontrado neste aparelho.")
+                    callbacks.log("WhatsApp: conexao iniciada")
+                    callbacks.refresh()
+                },
+                10f
+            )
+        }
+
+        card.addFull(
+            ui.ghostButton(if (whatsAppAdvanced) "Avancado (fechar)" else "Avancado") {
+                whatsAppAdvanced = !whatsAppAdvanced
+                callbacks.refresh()
+            },
+            8f
+        )
+
+        if (whatsAppAdvanced) {
+            card.addFull(ui.caption(WhatsAppBridge.statusLine(activity)), 6f)
+
+            // --- transporte -------------------------------------------------
+            card.addFull(ui.caption("Transporte", theme.text), 6f)
         val modes = ui.row()
         modes.addView(ui.chip("Notificacoes", WhatsAppBridge.mode(activity) == WhatsAppBridge.MODE_NOTIFICATIONS) {
             WhatsAppBridge.setMode(activity, WhatsAppBridge.MODE_NOTIFICATIONS)
@@ -941,6 +986,7 @@ class ExtensionsTabView(
             ui.caption("Exemplos: \"mauxsi /status\", \"mauxsi /listar /storage/emulated/0/Download\", \"mauxsi resuma o relatorio.txt\", \"mauxsi /rascunho 5511999999999 oi, tudo bem?\", \"mauxsi /audio bom dia\". O prefixo so e dispensado no chat do dono."),
             8f
         )
+        }
         return card
     }
 

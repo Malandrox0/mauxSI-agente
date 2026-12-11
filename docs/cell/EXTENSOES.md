@@ -81,6 +81,21 @@ A aba **Extensões** reúne Skills, Plugins e Conectores num só lugar (Skills |
 
 O cliente MCP (`McpClient.kt`) fala **Streamable HTTP** apenas (sem stdio no Android): `initialize` → `notifications/initialized` → `tools/list` → `tools/call`, versão de protocolo `2025-06-18`, com `mcp-session-id` e token do SecureStore (Bearer / X-Api-Key) quando o conector tiver um. O teste real de conexão está na aba Extensões (botão "Testar MCP"). As ferramentas MCP ainda NÃO estão ligadas ao loop do agente nem à Policy Engine: o cliente lista e chama ferramentas, mas o agente ainda não as usa.
 
+### Servidor MCP na nuvem (v1.16)
+
+`runtimes/cloud/` traz o servidor MCP para rodar fora do aparelho (Manufact,
+Docker). Ele é **somente leitura por padrão** (`list_dir`, `read_file`,
+`search_text`), exige `MAUXSI_MCP_TOKEN` com no mínimo 32 caracteres (sem
+token o processo nem sobe), confina tudo em `MAUXSI_CLOUD_ROOT` e recusa
+fuga por `..`/link simbólico. Escrita e criação de pasta só aparecem com
+`MAUXSI_CLOUD_ALLOW_WRITES=1` e cada chamada ainda exige `approve: true`;
+`run_command`, `delete`, `copy`, `move` e `apk_sign` não existem na nuvem.
+Sem token, `/mcp` responde 401; `/health` não pede token e não expõe
+segredo. O servidor escuta em `0.0.0.0:$PORT` **dentro do container**, e a
+proteção de rede fica no gateway (HTTPS, IP allowlist, rate limit).
+Passo a passo em `runtimes/cloud/README.md`; testes em
+`tests/cell/test_mcp_cloud.py`.
+
 ### Roteador multi-modelo e pasta de projeto
 
 Ver `docs/cell/ROADMAP.md`, seção 8 (App 1.10): papéis visão/texto/voz com o GGUF de cada papel registrado em preferências (a troca real de modelo depende do motor de inferência, C3.4, que ainda não existe) e organizador de pasta de projeto com confirmação antes de mover.
@@ -99,10 +114,16 @@ As que dependem de motor que o mauxSI ainda nao tem (imagem, video, musica,
 upscale, inpainting, ASR/TTS do catalogo) dizem isso na propria descricao.
 Nada depende de outro app instalado; todo o codigo e do mauxSI.
 
-## Conector do WhatsApp (v1.15)
+## Conector do WhatsApp (v1.16)
 
-Aba **Extensoes > Conectores > WhatsApp (mauxSI)**. A v1.15 troca o
-conector unico por **tres transportes** que o usuario escolhe na ficha:
+Aba **Extensoes > Conectores > WhatsApp (mauxSI)**. A tela principal tem um
+botao grande **Conectar WhatsApp**: ele liga o conector, pede o Acesso a
+notificacoes quando falta e abre o WhatsApp; quando o usuario volta, o
+cartao mostra **Conectado**, o numero do dono e **Desconectar**. Todo o
+resto fica em **Avancado**, fechado por padrao.
+
+A v1.15 trocou o conector unico por **tres transportes** que o usuario
+escolhe em Avancado:
 
 | Transporte | Como entra | Como sai |
 | --- | --- | --- |

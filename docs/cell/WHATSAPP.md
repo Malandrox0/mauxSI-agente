@@ -1,10 +1,23 @@
 # mauxSI no WhatsApp
 
-**Estado:** conector nativo do app (v1.15), desligado por padrao.
+**Estado:** conector nativo do app (v1.16), desligado por padrao.
 **O que ele e:** uma ponte nossa para mandar ordens ao mauxSI e receber a
 resposta dentro do WhatsApp, com o mini Mauricio como persona.
 **O que ele nao e:** nao usa o codigo do WhatsApp, nao pede root, nao le
 outras conversas e nao depende de aplicativo de terceiros.
+
+---
+
+## 0. Tela do conector (v1.16)
+
+A ficha em **Extensoes > Conectores > WhatsApp** comeca com um botao so:
+**Conectar WhatsApp**. Ele liga o conector, pede o Acesso a notificacoes
+quando falta e abre o WhatsApp; ao voltar, o cartao mostra **Conectado**,
+o numero do dono e **Desconectar**.
+
+Transporte, dono/regras, Cloud API, ponte Baileys, testar conector, foto e
+rascunhos ficam em **Avancado**, fechado por padrao. Quem nunca mexeu em
+API nao precisa ver nada disso.
 
 ---
 
@@ -174,20 +187,26 @@ de perfil animada, entao o usuario a define manualmente.
 
 ## 10. Teste no celular
 
-1. Instale a versao 1.15 ou mais nova.
+1. Instale a versao 1.16 ou mais nova.
 2. Abra **Extensoes > Conectores > WhatsApp (mauxSI)**.
-3. Escolha o transporte e preencha o **Dono**.
-4. **Notificacoes:** conceda Acesso a notificacoes, ligue o conector e mande
-   `mauxsi /status` para o seu proprio chat.
-5. **Cloud API:** salve os quatro valores, inicie o webhook, suba o tunel e
+3. Toque em **Conectar WhatsApp**: autorize o Acesso a notificacoes quando
+   o Android pedir e volte; o WhatsApp abre e, ao retornar, o cartao mostra
+   **Conectado** e o numero do dono.
+4. Toque em **Desconectar** e confirme que o cartao volta ao botao unico.
+5. Abra **Avancado** e confira transporte, dono/regras, Cloud API, ponte,
+   testar, foto e rascunhos (fechado por padrao).
+6. **Notificacoes:** mande `mauxsi /status` para o seu proprio chat.
+7. **Cloud API:** salve os quatro valores, inicie o webhook, suba o tunel e
    mande `mauxsi /status`. Confira a resposta e o `/health` local.
-6. **Ponte Baileys:** rode a ponte no PC, leia o QR, copie o token, salve e
+8. **Ponte Baileys:** rode a ponte no PC, leia o QR, copie o token, salve e
    mande `mauxsi /status` pelo WhatsApp.
-7. Mande `mauxsi /listar /storage/emulated/0/Download` com o nucleo ligado.
-8. Peca uma escrita (`mauxsi crie um arquivo teste.txt`) e confirme que o
-   app pede aprovacao.
-9. De um terceiro (outro numero), mande `mauxsi oi`; confirme que **nada**
-   e enviado e que aparece um rascunho para aprovar.
-10. Aprove o rascunho no app e confirme que so entao a mensagem sai.
-11. Toque em **Salvar foto do perfil** e confira `Pictures/mauxSI/`.
-12. Desligue o conector e confirme que ele para de responder.
+9. Mande `mauxsi /listar /storage/emulated/0/Download` com o nucleo ligado.
+10. Peca uma escrita (`mauxsi crie um arquivo teste.txt`) e confirme que o
+    app pede aprovacao.
+11. De um terceiro (outro numero), mande `mauxsi oi`; confirme que **nada**
+    e enviado e que aparece um rascunho para aprovar.
+12. Aprove o rascunho no app e confirme que so entao a mensagem sai.
+13. Role ate o fim de uma aba longa, toque em varios botoes seguidos e
+    confirme que a pagina nao sobe.
+14. Toque em **Salvar foto do perfil** e confira `Pictures/mauxSI/`.
+15. Desligue o conector e confirme que ele para de responder.

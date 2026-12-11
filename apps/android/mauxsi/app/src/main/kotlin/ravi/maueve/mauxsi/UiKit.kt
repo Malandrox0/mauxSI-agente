@@ -39,9 +39,19 @@ class MaxHeightScrollView(context: Context) : ScrollView(context) {
 class TopPinnedScrollView(context: Context) : ScrollView(context) {
     private val createdAt = SystemClock.uptimeMillis()
 
+    /** Quando >= 0, o proximo layout restaura esta posicao em vez de fixar o topo. */
+    var restoreY: Int = -1
+    var autoPin: Boolean = true
+
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
         super.onLayout(changed, l, t, r, b)
-        if (SystemClock.uptimeMillis() - createdAt < 1200 && scrollY != 0) {
+        if (restoreY >= 0) {
+            scrollTo(0, restoreY)
+            restoreY = -1
+            autoPin = false
+            return
+        }
+        if (autoPin && SystemClock.uptimeMillis() - createdAt < 1200 && scrollY != 0) {
             scrollTo(0, 0)
         }
     }
@@ -319,6 +329,7 @@ class Ui(private val activity: Activity, val theme: ThemeSpec) {
     // --- paineis ---------------------------------------------------------
     fun scrollPanel(): Pair<ScrollView, LinearLayout> {
         val scroll = TopPinnedScrollView(activity)
+        scroll.tag = "mauxsi-scroll"
         scroll.isFillViewport = false
         scroll.clipToPadding = false
         scroll.overScrollMode = View.OVER_SCROLL_NEVER

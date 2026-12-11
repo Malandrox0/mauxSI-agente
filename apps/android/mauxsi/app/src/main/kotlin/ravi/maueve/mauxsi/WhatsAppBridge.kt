@@ -172,6 +172,116 @@ object WhatsAppBridge {
         context.startActivity(intent)
     }
 
+    // ------------------------------------------------------------------
+    // Conexao em um toque (tela principal do conector)
+    // ------------------------------------------------------------------
+
+    @Volatile private var resumeRefresh = false
+    @Volatile private var autoOpenWhatsApp = false
+
+    private fun requestResumeRefresh() {
+        resumeRefresh = true
+    }
+
+    /**
+     * A MainActivity chama no onResume. Se o usuario saiu para autorizar o
+     * acesso, ao voltar o WhatsApp abre uma vez; depois disso o cartao so
+     * mostra "Conectado".
+     */
+    fun consumeResumeRefresh(context: Context): Boolean {
+        val pendente = resumeRefresh
+        resumeRefresh = false
+        if (pendente && autoOpenWhatsApp) {
+            autoOpenWhatsApp = false
+            if (isEnabled(context) && mode(context) == MODE_NOTIFICATIONS &&
+                hasNotificationAccess(context)
+            ) {
+                openWhatsApp(context)
+            }
+        }
+        return pendente
+    }
+
+    fun hasWhatsApp(context: Context): Boolean {
+        val pm = context.packageManager
+        return pm.getLaunchIntentForPackage("com.whatsapp") != null ||
+            pm.getLaunchIntentForPackage("com.whatsapp.w4b") != null
+    }
+
+    /**
+     * Abre o WhatsApp instalado. Sem WhatsApp, nao abre navegador nem site
+     * nenhum: devolve false e o app avisa. Assim o botao unico nunca joga o
+     * usuario num Chrome vazio por engano.
+     */
+    fun openWhatsApp(context: Context): Boolean {
+        val pm = context.packageManager
+        val intent = pm.getLaunchIntentForPackage("com.whatsapp")
+            ?: pm.getLaunchIntentForPackage("com.whatsapp.w4b")
+            ?: return false
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        return try {
+            context.startActivity(intent)
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    /** O transporte escolhido tem o minimo para funcionar. */
+    fun transportReady(context: Context): Boolean = when (mode(context)) {
+        MODE_CLOUD -> WaCloudConfigStore.load(context).ready()
+        MODE_BRIDGE -> bridgeToken(context).isNotBlank()
+        else -> hasNotificationAccess(context)
+    }
+
+    /** "Conectado" so quando o transporte ativo esta de fato pronto. */
+    fun isConnected(context: Context): Boolean = when (mode(context)) {
+        MODE_CLOUD -> isEnabled(context) &&
+            WaCloudConfigStore.load(context).ready() &&
+            WhatsAppWebhookServer.isRunning
+        MODE_BRIDGE -> isEnabled(context) && bridgeToken(context).isNotBlank()
+        else -> isEnabled(context) && hasNotificationAccess(context)
+    }
+
+    /**
+     * Um toque: liga o conector, pede o acesso a notificacoes quando falta e
+     * abre o WhatsApp. O transporte simples (notificacoes) e o padrao; quem
+     * configurou Cloud/Ponte no Avancado continua no transporte escolhido.
+     */
+    fun connect(context: Context): Boolean {
+        if (mode(context) != MODE_NOTIFICATIONS && !transportReady(context)) {
+            setMode(context, MODE_NOTIFICATIONS)
+        }
+        if (mode(context) == MODE_NOTIFICATIONS && !hasWhatsApp(context)) {
+            return false
+        }
+        setEnabled(context, true)
+        requestResumeRefresh()
+        return when (mode(context)) {
+            MODE_CLOUD -> {
+                WhatsAppWebhookServer.ensureStarted(context)
+                true
+            }
+            MODE_BRIDGE -> true
+            else -> {
+                if (!hasNotificationAccess(context)) {
+                    autoOpenWhatsApp = true
+                    openNotificationSettings(context)
+                    true
+                } else {
+                    openWhatsApp(context)
+                }
+            }
+        }
+    }
+
+    fun disconnect(context: Context) {
+        setEnabled(context, false)
+        WhatsAppWebhookServer.stop()
+    }
+
+    fun connectionNumber(context: Context): String = owner(context).trim()
+
     fun modeLabel(context: Context): String = when (mode(context)) {
         MODE_CLOUD -> "Cloud API"
         MODE_BRIDGE -> "Ponte Baileys"

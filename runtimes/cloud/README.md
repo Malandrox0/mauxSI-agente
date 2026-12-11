@@ -16,7 +16,7 @@ o servidor do celular/PC.
 ## Deploy na Manufact
 
 - Repositorio: `Malandrox0/mauxSI-agente`
-- Branch: `coiso/mcp-nuvem` (esta adaptacao, em draft PR)
+- Branch: `cell/import-apk-v0` (o PR #13 foi fundido e trazido por cherry-pick)
 - `dockerfilePath`: `runtimes/cloud/Dockerfile`
 - `startCommand`: `python3 runtimes/cloud/mcp_server_cloud.py`
 - `port`: `3000`
@@ -50,3 +50,15 @@ PORT=3000 MAUXSI_MCP_TOKEN=$(python3 -c "import secrets; print(secrets.token_hex
 ```
 
 Nao rode com `MAUXSI_CLOUD_ALLOW_WRITES=1` fora de um teste controlado.
+
+## Testes automatizados
+
+```sh
+python tests/cell/test_mcp_cloud.py
+# ou a suite inteira
+python -m pytest tests/cell tests -q
+```
+
+Os testes sobem o servidor em 127.0.0.1 (porta efemera) e conferem token
+ausente/curto, 401 sem token, as 3 ferramentas de leitura, escrita
+desligada por padrao, recusa de fuga da raiz e escrita com `approve`.

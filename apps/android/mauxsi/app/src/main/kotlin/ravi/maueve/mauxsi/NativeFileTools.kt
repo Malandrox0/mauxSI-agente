@@ -156,7 +156,16 @@ class NativeFileTools(
                     savedCurrent = begin(src.path, "undo-replaced")
                     deleteEntry(src)
                 }
-                dst.renameTo(src)
+                val voltou = dst.renameTo(src) || run {
+                    try {
+                        copyEntry(dst, src)
+                        deleteEntry(dst)
+                        true
+                    } catch (e: Exception) {
+                        false
+                    }
+                }
+                if (!voltou) throw IllegalStateException("nao consegui desfazer o move: ${src.path}")
                 dir.deleteRecursively()
                 return JSONObject().put("restored", src.path).put("removed", dst.path).put("saved_current", savedCurrent)
             }
@@ -183,7 +192,17 @@ class NativeFileTools(
                 deleteEntry(original)
             }
             original.parentFile?.mkdirs()
-            payload.renameTo(original)
+            val voltou = payload.renameTo(original) || run {
+                try {
+                    copyEntry(payload, original)
+                    true
+                } catch (e: Exception) {
+                    false
+                }
+            }
+            if (!voltou) {
+                throw IllegalStateException("nao consegui restaurar ${original.path}")
+            }
             dir.deleteRecursively()
             return JSONObject().put("restored", original.path).put("removed", "").put("saved_current", savedCurrent)
         }
@@ -260,7 +279,15 @@ class NativeFileTools(
         val options = if (caseSensitive) emptySet() else setOf(RegexOption.IGNORE_CASE)
         val matcher = Regex(expr, options)
         val glob = Regex(
-            "^" + Regex.escape(include).replace("\\*", ".*").replace("\\?", ".") + "$",
+            "^" + buildString {
+                for (ch in include) {
+                    when (ch) {
+                        '*' -> append(".*")
+                        '?' -> append('.')
+                        else -> append(Regex.escape(ch.toString()))
+                    }
+                }
+            } + "$",
             if (caseSensitive) emptySet() else setOf(RegexOption.IGNORE_CASE)
         )
         val out = JSONArray()

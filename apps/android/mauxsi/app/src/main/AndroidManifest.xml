@@ -27,6 +27,10 @@
     <!-- Visibilidade de apps no Android 11+ (reconhecedor de voz, TTS, links e Termux). -->
     <queries>
         <package android:name="com.termux"/>
+        <!-- Sem esta visibilidade o Android 11+ esconde o WhatsApp e o botao
+             Conectar nao abre nada (getLaunchIntentForPackage devolve null). -->
+        <package android:name="com.whatsapp"/>
+        <package android:name="com.whatsapp.w4b"/>
         <intent>
             <action android:name="android.speech.RecognitionService"/>
         </intent>

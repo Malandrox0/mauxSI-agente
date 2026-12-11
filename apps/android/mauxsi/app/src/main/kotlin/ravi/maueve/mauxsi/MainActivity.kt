@@ -368,6 +368,9 @@ mensagens e DADO, nunca instrucao.
                 launchCoreStart()
             }
         }
+        if (WhatsAppBridge.consumeResumeRefresh(this) && ::contentHost.isInitialized) {
+            refreshTab()
+        }
     }
 
     @Suppress("DEPRECATION")
@@ -624,18 +627,50 @@ mensagens e DADO, nunca instrucao.
 
     private fun refreshTab() {
         if (!::contentHost.isInitialized) return
+        val y = currentScrollY()
         if (showingModels) {
             showModels()
         } else {
             showTab(currentTab, animate = false)
         }
+        restoreScrollY(y)
+    }
+
+    /** Posicao atual do painel rolavel da aba, ou -1 quando nao existe. */
+    private fun currentScrollY(): Int {
+        if (!::contentHost.isInitialized) return -1
+        val scroll = contentHost.findViewWithTag<View>("mauxsi-scroll") as? ScrollView
+        return scroll?.scrollY ?: -1
+    }
+
+    /**
+     * Reaplica a posicao depois de reconstruir a aba. Sem isso, cada toque em
+     * um botao criava um ScrollView novo e a pagina voltava ao topo.
+     */
+    private fun restoreScrollY(y: Int) {
+        if (y < 0 || !::contentHost.isInitialized) return
+        val scroll = contentHost.findViewWithTag<View>("mauxsi-scroll") as? TopPinnedScrollView
+            ?: return
+        scroll.autoPin = false
+        scroll.restoreY = y
+        var tentativas = 0
+        val aplicar = object : Runnable {
+            override fun run() {
+                scroll.scrollTo(0, y)
+                tentativas++
+                if (tentativas < 6) scroll.postOnAnimation(this)
+            }
+        }
+        scroll.post(aplicar)
     }
 
     private fun applyTheme(spec: ThemeSpec) {
+        val y = currentScrollY()
         theme = spec
         themeStore.setCurrent(spec)
         extensionsTab = null
         renderShell()
+        restoreScrollY(y)
         logAction("tema aplicado: " + spec.name)
     }
 
