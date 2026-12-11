@@ -1,8 +1,8 @@
 {
-  "versionCode": 20,
-  "versionName": "1.19",
+  "versionCode": 21,
+  "versionName": "1.20",
   "notes": "Esfera Nano com a paleta completa do cabelo (rosa, magenta, roxo, azul, ciano, verde-agua, verde e amarelo). Gradiente linear sem fatias, girando e deslizando, com veios de cor orbitando dentro da esfera, mechas sedosas, nucleo curto e 24 estrelinhas. Sem nucleo a esfera fica apagada, mas continua pastel.",
-  "apk_url": "https://github.com/Malandrox0/mauxSI-agente/releases/download/v1.19/mauxsi-1.19.apk",
+  "apk_url": "https://github.com/Malandrox0/mauxSI-agente/releases/download/v1.20/mauxsi-1.20.apk",
   "apk_sha256": "5bca6f3aed1ef6c290f89b559ee54a9e68583771493e209d0037edc1145f8dcb",
   "page_url": "https://github.com/Malandrox0/mauxSI-agente/releases"
 }
