@@ -1,8 +1,8 @@
 {
   "versionCode": 20,
   "versionName": "1.19",
-  "notes": "1.19: resposta local sem repetir, limite por modo e Modelos com espaco real. Qwen 1.5B recomendado; SmolLM2 so como ultimo recurso.",
+  "notes": "Esfera Nano com a paleta completa do cabelo (rosa, magenta, roxo, azul, ciano, verde-agua, verde e amarelo). Gradiente linear sem fatias, girando e deslizando, com veios de cor orbitando dentro da esfera, mechas sedosas, nucleo curto e 24 estrelinhas. Sem nucleo a esfera fica apagada, mas continua pastel.",
   "apk_url": "https://github.com/Malandrox0/mauxSI-agente/releases/download/v1.19/mauxsi-1.19.apk",
-  "apk_sha256": "9c628b7bed2630dbc5f7f2fd7f84abd7dc03b876494c411d447b9bff22837f10",
+  "apk_sha256": "5bca6f3aed1ef6c290f89b559ee54a9e68583771493e209d0037edc1145f8dcb",
   "page_url": "https://github.com/Malandrox0/mauxSI-agente/releases"
 }
