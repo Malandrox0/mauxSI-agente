@@ -183,11 +183,11 @@ Dá para provar o fluxo inteiro com um único APK:
 
 ## 8. Segredos e automação (leia antes de pensar em "token escondido")
 
-**Token dentro do APK não existe.** O APK é um ZIP: qualquer pessoa baixa,
-descompacta e roda `strings` (ou abre no jadx/apktool — que estão instalados no
-próprio aparelho de teste). Comprimir, criptografar e ofuscar não muda isso: se
-o app precisa usar o token, ele precisa decifrá-lo em execução, e a chave para
-isso também vai no APK. O tempo para extrair é de minutos, não de dias.
+**Token dentro do APK não existe.** O APK é um ZIP: qualquer pessoa baixa
+e lê o conteúdo do pacote (por exemplo, com `strings`). Comprimir, criptografar
+e ofuscar não muda isso: se o app precisa usar o token, ele precisa decifrá-lo em
+execução, e a chave para isso também vai no APK. O conteúdo fica legível em
+minutos, não em dias.
 
 Além do risco técnico, o GitHub **varre repositórios públicos** em busca de
 tokens válidos e **revoga automaticamente** o que encontra. Pior: um token com
