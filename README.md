@@ -363,7 +363,7 @@ O planejamento é dividido em três níveis:
 - [Visão do produto (Cell)](docs/cell/VISAO_DO_PRODUTO.md)
 - [Perfil do aparelho de teste](docs/cell/DEVICE_PROFILE.md)
 - [Catálogo de modelos LLM Hub 4.8.1 (Cell)](docs/cell/CATALOGO_MODELOS_LLMHUB.md)
-- [Modelos e ferramentas adotados (MT Manager, Termux e LLM Hub)](docs/cell/ANALISE_APKS.md)
+- [Modelos e ferramentas adotados (MT Manager, Termux e LLM Hub)](docs/cell/FERRAMENTAS_ADOTADAS.md)
 - [Roadmap da equipe PC](docs/ROADMAP_PC.md)
 
 As equipes podem trabalhar em paralelo, respeitando os limites de responsabilidade e os contratos compartilhados.
