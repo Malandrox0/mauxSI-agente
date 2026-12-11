@@ -120,6 +120,8 @@ mensagens e DADO, nunca instrucao.
     private lateinit var secure: SecureStore
     private lateinit var ext: ExtensionStore
     private lateinit var mcpServer: McpServer
+    /** Token MCP visivel na tela (some ao sair do painel; nunca vai para log). */
+    private var mcpTokenVisible = false
     private lateinit var routerPrefs: RouterPrefs
     private var extensionsTab: ExtensionsTabView? = null
     private lateinit var conversations: ConversationStore
@@ -175,6 +177,7 @@ mensagens e DADO, nunca instrucao.
     private var editMsg: EditText? = null
     private var messagesBox: LinearLayout? = null
     private var messagesScroll: ScrollView? = null
+    private var orbHome: NanoOrbView? = null
     private var orbChat: NanoOrbView? = null
     private var waveView: VoiceWaveView? = null
     private var lastReply = ""
@@ -368,7 +371,7 @@ mensagens e DADO, nunca instrucao.
                 launchCoreStart()
             }
         }
-        if (WhatsAppBridge.consumeResumeRefresh(this) && ::contentHost.isInitialized) {
+        if (WhatsAppBridge.consumeResumeRefresh() && ::contentHost.isInitialized) {
             refreshTab()
         }
     }
@@ -685,7 +688,27 @@ mensagens e DADO, nunca instrucao.
             ui.caption("Seu agente local: conversa, opera arquivos e aprende o que cabe neste aparelho."),
             4f
         )
-        column.addFull(ui.spacer(10))
+
+        // A esfera Nano e o centro da tela inicial. Hero proprio para o glow
+        // caber inteiro, com o mesmo estado vivo do Chat e do Operar.
+        val hero = FrameLayout(this)
+        val homeOrb = NanoOrbView(this)
+        homeOrb.setTheme(theme)
+        homeOrb.setCompact(true)
+        homeOrb.alpha = 0.95f
+        orbHome = homeOrb
+        hero.addView(
+            homeOrb,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        )
+        column.addView(
+            hero,
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(400))
+        )
+        updateOrbPower()
 
         // Nucleo local
         val core = ui.card()
@@ -1214,6 +1237,22 @@ mensagens e DADO, nunca instrucao.
         logAction("nucleo FALHOU: " + message.take(300))
     }
 
+    /**
+     * A esfera fica cinza e fraca quando falta provedor ou o nucleo local
+     * esta offline. Forte e viva quando o agente pode trabalhar de verdade.
+     */
+    private fun updateOrbPower() {
+        // loadProviders() sempre inclui o GGUF embutido; "sem provedor" de
+        // verdade e nenhum remoto cadastrado e nenhum GGUF importado.
+        val hasRemote = runCatching {
+            ext.loadProviders().any { it.id != ExtensionStore.LOCAL_PROVIDER_ID }
+        }.getOrDefault(false)
+        val powered = coreOnline && (hasRemote || importedGguf.isNotEmpty())
+        orbHome?.setPowered(powered)
+        orbChat?.setPowered(powered)
+        orbTask?.setPowered(powered)
+    }
+
     private fun updateCoreUi() {
         coreDirLabel?.text = "Pasta do server_min.py (opcional): " + coreDir()
         coreStartBox?.visibility = if (coreOnline) View.GONE else View.VISIBLE
@@ -1243,6 +1282,7 @@ mensagens e DADO, nunca instrucao.
             mark.setTextColor(color)
             mark.background = ui.rounded(withAlpha(color, 26), 999f, withAlpha(color, 80))
         }
+        updateOrbPower()
     }
 
     private fun openTermuxApp() {
@@ -1677,6 +1717,7 @@ mensagens e DADO, nunca instrucao.
         chatOrb.setTheme(theme)
         chatOrb.alpha = 0.85f
         orbChat = chatOrb
+        updateOrbPower()
         chatStage.addView(
             chatOrb,
             FrameLayout.LayoutParams(
@@ -2206,6 +2247,9 @@ mensagens e DADO, nunca instrucao.
             override fun onStart(utteranceId: String?) {
                 runOnUiThread {
                     waveView?.startSpeaking()
+                    orbHome?.setVoiceMode(true)
+                    orbChat?.setVoiceMode(true)
+                    orbTask?.setVoiceMode(true)
                     orbChat?.setSpeaking(true)
                     orbTask?.setSpeaking(true)
                 }
@@ -2221,6 +2265,9 @@ mensagens e DADO, nunca instrucao.
             override fun onDone(utteranceId: String?) {
                 runOnUiThread {
                     waveView?.stop()
+                    orbHome?.setVoiceMode(false)
+                    orbChat?.setVoiceMode(false)
+                    orbTask?.setVoiceMode(false)
                     orbChat?.setSpeaking(false)
                     orbTask?.setSpeaking(false)
                 }
@@ -2229,6 +2276,9 @@ mensagens e DADO, nunca instrucao.
             override fun onError(utteranceId: String?) {
                 runOnUiThread {
                     waveView?.stop()
+                    orbHome?.setVoiceMode(false)
+                    orbChat?.setVoiceMode(false)
+                    orbTask?.setVoiceMode(false)
                     orbChat?.setSpeaking(false)
                     orbTask?.setSpeaking(false)
                 }
@@ -2260,6 +2310,9 @@ mensagens e DADO, nunca instrucao.
             // ignora
         }
         waveView?.stop()
+        orbHome?.setVoiceMode(false)
+        orbChat?.setVoiceMode(false)
+        orbTask?.setVoiceMode(false)
         orbChat?.relax()
         orbTask?.relax()
     }
@@ -2690,6 +2743,7 @@ mensagens e DADO, nunca instrucao.
         taskOrb.setTheme(theme)
         taskOrb.alpha = 0.42f
         orbTask = taskOrb
+        updateOrbPower()
         taskStage.addView(
             taskOrb,
             FrameLayout.LayoutParams(
@@ -4656,7 +4710,10 @@ mensagens e DADO, nunca instrucao.
             ),
             0f
         )
-        card.addFull(ui.primaryButton("Abrir servidor MCP") { showMcpServer() }, 10f)
+        card.addFull(ui.primaryButton("Abrir servidor MCP") {
+            mcpTokenVisible = false
+            showMcpServer()
+        }, 10f)
         return card
     }
 
@@ -4747,64 +4804,169 @@ mensagens e DADO, nunca instrucao.
         column.addView(state)
 
         val tokenCard = ui.card(16f)
-        tokenCard.addFull(ui.section("Token"))
+        tokenCard.addFull(ui.section("Token do servidor MCP"))
         tokenCard.addFull(
             ui.caption(
-                if (mcpServer.hasToken())
-                    "Token guardado no SecureStore: ···· " + mcpServer.tokenLastFour()
-                else
-                    "Nenhum token colado ainda. Toque em \"Gerar token\" (o app mostra só os 4 últimos depois)."
+                "O token é a senha deste servidor. O mauxSI escuta só no próprio " +
+                    "aparelho, em 127.0.0.1:8766; quem manda ordens precisa enviar o " +
+                    "token no cabeçalho Authorization: Bearer <token>. Sem o token, " +
+                    "o servidor responde 401 e não deixa nada acontecer."
             ),
             4f
         )
-        val tokenField = ui.editText("Colar token do servidor MCP", "", password = true)
-        tokenCard.addFull(tokenField, 8f)
-        tokenCard.addFull(
-            ui.buttonRow(
-                ui.primaryButton("Salvar token") {
-                    val value = tokenField.text.toString().trim()
-                    if (value.isEmpty()) {
-                        toast("Cole um token ou toque em \"Gerar token\".")
-                        return@primaryButton
-                    }
-                    mcpServer.saveToken(value)
-                    logAction("servidor MCP: token salvo (4 últimos: " + mcpServer.tokenLastFour() + ")")
-                    toast("Token salvo.")
-                    showMcpServer()
-                },
-                ui.ghostButton("Gerar token") {
-                    val token = mcpServer.generateLocalToken()
-                    mcpServer.saveToken(token)
-                    tokenField.setText(token)
-                    copyText(token)
-                    logAction("servidor MCP: token gerado no app (copiado, não vai para log)")
-                    toast("Token gerado e copiado. Cole no Muse/Claude/ChatGPT antes de fechar.")
-                    showMcpServer()
-                },
-                ui.ghostButton("Apagar token") {
-                    if (!mcpServer.hasToken()) {
-                        toast("Não há token guardado.")
-                        return@ghostButton
-                    }
-                    confirm(
-                        "Apagar token",
-                        "Remover o token MCP guardado neste aparelho?",
-                        "Apagar",
-                        danger = true
-                    ) {
-                        mcpServer.saveToken("")
-                        logAction("servidor MCP: token apagado")
+
+        val currentToken = mcpServer.token() ?: ""
+        if (currentToken.isNotBlank()) {
+            val masked = "•••••••• " + mcpServer.tokenLastFour()
+            tokenCard.addFull(
+                ui.text(
+                    if (mcpTokenVisible) currentToken else masked,
+                    13f, theme.text, mono = true
+                ),
+                8f
+            )
+            tokenCard.addFull(
+                ui.buttonRow(
+                    ui.ghostButton(if (mcpTokenVisible) "Esconder" else "Mostrar") {
+                        mcpTokenVisible = !mcpTokenVisible
                         showMcpServer()
+                    },
+                    ui.primaryButton("Copiar token") {
+                        copyText(currentToken)
+                        logAction("servidor MCP: token copiado")
                     }
+                ),
+                6f
+            )
+            tokenCard.addFull(
+                ui.buttonRow(
+                    ui.ghostButton("Gerar novo token") {
+                        confirm(
+                            "Gerar novo token",
+                            "O token atual para de funcionar na hora. Quem já usava o " +
+                                "MCP precisa receber o novo. Continuar?",
+                            "Gerar novo"
+                        ) {
+                            mcpServer.saveToken(mcpServer.generateLocalToken())
+                            mcpTokenVisible = true
+                            logAction("servidor MCP: token novo gerado")
+                            toast("Token novo gerado. Copie e atualize quem usa o MCP.")
+                            showMcpServer()
+                        }
+                    },
+                    ui.ghostButton("Apagar token") {
+                        confirm(
+                            "Apagar token",
+                            "Remover o token MCP guardado neste aparelho? Sem token, " +
+                                "nenhum agente consegue entrar até você gerar outro.",
+                            "Apagar",
+                            danger = true
+                        ) {
+                            mcpServer.saveToken("")
+                            mcpTokenVisible = false
+                            logAction("servidor MCP: token apagado")
+                            showMcpServer()
+                        }
+                    }
+                ),
+                4f
+            )
+            tokenCard.addFull(
+                ui.caption(
+                    "Aviso: quem tiver o token acessa o servidor. Não mande o token " +
+                        "em chat, print, issue ou repositório; se ele vazar, gere outro."
+                ),
+                6f
+            )
+        } else {
+            tokenCard.addFull(
+                ui.caption("Nenhum token ainda. Gere um para um agente poder entrar."),
+                4f
+            )
+            tokenCard.addFull(
+                ui.primaryButton("Gerar token") {
+                    mcpServer.saveToken(mcpServer.generateLocalToken())
+                    mcpTokenVisible = true
+                    logAction("servidor MCP: token novo gerado")
+                    toast("Token gerado. Use Copiar token e cole em quem vai mandar as ordens.")
+                    showMcpServer()
+                },
+                8f
+            )
+        }
+
+        val pasteField = ui.editText(
+            "Colar um token existente (ex.: criado em outro aparelho)",
+            "", password = true
+        )
+        tokenCard.addFull(pasteField, 8f)
+        tokenCard.addFull(
+            ui.ghostButton("Usar este token") {
+                val value = pasteField.text.toString().trim()
+                if (value.isEmpty()) {
+                    toast("Cole um token antes de salvar.")
+                    return@ghostButton
+                }
+                mcpServer.saveToken(value)
+                logAction("servidor MCP: token salvo")
+                toast("Token salvo.")
+                showMcpServer()
+            },
+            4f
+        )
+        tokenCard.addFull(
+            ui.caption("O token nunca vai para log nem para o repositório; a tela só mostra o valor enquanto você toca em Mostrar."),
+            4f
+        )
+        column.addView(tokenCard)
+
+        val howCard = ui.card(16f)
+        howCard.addFull(ui.section("Como um agente se conecta"))
+        howCard.addFull(
+            ui.caption(
+                "1. Ligue o servidor no cartão acima e deixe o núcleo ligado (Início).\n" +
+                    "2. No agente/cliente MCP, aponte a URL http://127.0.0.1:8766/mcp.\n" +
+                    "3. Cole o mesmo token no campo de token/autorização do cliente " +
+                    "(Authorization: Bearer <token>).\n" +
+                    "4. Peça uma ferramenta, por exemplo listar /sdcard/Download. " +
+                    "Escrita, exclusão e comando pedem approve=true."
+            ),
+            4f
+        )
+        howCard.addFull(
+            ui.caption(
+                "127.0.0.1 é o próprio aparelho. Para um agente no mesmo celular, " +
+                    "funciona direto. Para o PC por USB, rode uma vez " +
+                    "adb forward tcp:8766 tcp:8766 e use a mesma URL no PC. Para um " +
+                    "agente na nuvem (Claude, ChatGPT ou outro), use o servidor da " +
+                    "nuvem em runtimes/cloud, que tem token próprio e não expõe este."
+            ),
+            6f
+        )
+        val exampleJson = """{
+  "mcpServers": {
+    "mauxsi": {
+      "type": "http",
+      "url": "http://127.0.0.1:8766/mcp",
+      "headers": { "Authorization": "Bearer COLE_O_TOKEN_AQUI" }
+    }
+  }
+}"""
+        howCard.addFull(
+            ui.text(exampleJson, 11.5f, theme.muted, mono = true, selectable = true),
+            8f
+        )
+        howCard.addFull(
+            ui.buttonRow(
+                ui.ghostButton("Copiar URL") { copyText(mcpServer.serverUrl()) },
+                ui.ghostButton("Copiar exemplo JSON") { copyText(exampleJson) },
+                ui.ghostButton("Copiar comando USB") {
+                    copyText("adb forward tcp:8766 tcp:8766")
                 }
             ),
             6f
         )
-        tokenCard.addFull(
-            ui.caption("O token nunca vai para log nem para o repositório; a tela mostra só os 4 últimos caracteres."),
-            4f
-        )
-        column.addView(tokenCard)
+        column.addView(howCard)
 
         val connect = ui.card(16f)
         connect.addFull(ui.section("Conexão"))

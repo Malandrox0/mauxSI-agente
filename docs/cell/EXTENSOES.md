@@ -81,6 +81,20 @@ A aba **Extensões** reúne Skills, Plugins e Conectores num só lugar (Skills |
 
 O cliente MCP (`McpClient.kt`) fala **Streamable HTTP** apenas (sem stdio no Android): `initialize` → `notifications/initialized` → `tools/list` → `tools/call`, versão de protocolo `2025-06-18`, com `mcp-session-id` e token do SecureStore (Bearer / X-Api-Key) quando o conector tiver um. O teste real de conexão está na aba Extensões (botão "Testar MCP"). As ferramentas MCP ainda NÃO estão ligadas ao loop do agente nem à Policy Engine: o cliente lista e chama ferramentas, mas o agente ainda não as usa.
 
+### Painel do token MCP (v1.17)
+
+Em **Mais > Abrir servidor MCP**, o cartao **Token do servidor MCP** explica
+em portugues simples o que o token e ("a senha deste servidor"), que ele
+anda no cabecalho `Authorization: Bearer <token>` e que quem tiver o token
+acessa o servidor. O valor aparece mascarado por padrao; **Mostrar** revela,
+**Esconder** volta, **Copiar token** copia, **Gerar novo token** cria outro
+de 64 caracteres (o antigo para de funcionar na hora, porque o servidor
+confere o token a cada chamada) e **Apagar token** remove. O cartao **Como
+um agente se conecta** lista os passos, mostra o exemplo JSON do cliente MCP
+e traz os botoes de copiar URL, copiar exemplo e copiar o comando
+`adb forward tcp:8766 tcp:8766` para o PC por USB. Nada disso vai para log:
+o historico registra so "token copiado/gerado/salvo/apagado".
+
 ### Servidor MCP na nuvem (v1.16)
 
 `runtimes/cloud/` traz o servidor MCP para rodar fora do aparelho (Manufact,

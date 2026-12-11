@@ -1,12 +1,15 @@
 package ravi.maueve.mauxsi
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Context
 import android.text.Editable
+import android.text.InputType
 import android.text.TextWatcher
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.widget.EditText
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -664,23 +667,88 @@ class ExtensionsTabView(
         return card
     }
 
+    /**
+     * Primeiro toque em Conectar: se o dono ainda nao foi definido, pergunta o
+     * numero uma unica vez (a politica so responde direto no chat do dono) e
+     * depois abre o WhatsApp. "Agora nao" segue sem numero; da para preencher
+     * em Avancado.
+     */
+    private fun askOwnerThenConnect() {
+        if (WhatsAppBridge.owner(activity).isNotBlank()) {
+            startConnect()
+            return
+        }
+        val box = LinearLayout(activity)
+        box.orientation = LinearLayout.VERTICAL
+        box.setPadding(ui.dp(20), ui.dp(6), ui.dp(20), 0)
+        val field = EditText(activity)
+        field.hint = "Ex.: 5511999999999"
+        field.inputType = InputType.TYPE_CLASS_PHONE
+        field.setSingleLine(true)
+        box.addView(field)
+        AlertDialog.Builder(activity)
+            .setTitle("Qual e o seu numero no WhatsApp?")
+            .setMessage(
+                "O mauxSI responde direto so no chat do dono. Informe o numero com " +
+                    "DDI e DDD. Pode pular e preencher depois em Avancado."
+            )
+            .setView(box)
+            .setPositiveButton("Salvar e abrir") { _, _ ->
+                val valor = field.text.toString().trim()
+                if (valor.isNotEmpty()) WhatsAppBridge.setOwner(activity, valor)
+                startConnect()
+            }
+            .setNegativeButton("Agora nao") { _, _ -> startConnect() }
+            .show()
+    }
+
+    private fun startConnect() {
+        val abriu = WhatsAppBridge.connect(activity)
+        if (!abriu) {
+            callbacks.toast("WhatsApp nao encontrado neste aparelho.")
+        } else {
+            callbacks.log("WhatsApp: conexao iniciada")
+        }
+        callbacks.refresh()
+    }
+
     private fun buildWhatsAppCard(): View {
         val card = ui.card(16f)
         card.addFull(ui.section("WhatsApp"), 0f)
 
+        val ligado = WhatsAppBridge.isEnabled(activity)
         val conectado = WhatsAppBridge.isConnected(activity)
-        if (conectado) {
+        if (ligado) {
             val head = ui.row()
-            head.addView(ui.chip("Conectado", true) {})
-            card.addFull(head, 6f)
-            val numero = WhatsAppBridge.connectionNumber(activity)
-            card.addFull(
-                ui.caption(
-                    if (numero.isBlank()) "Numero: defina em Avancado"
-                    else "Numero: " + numero
-                ),
-                4f
+            head.addView(
+                ui.chip(if (conectado) "Conectado" else "Conectado - falta 1 passo", conectado) {}
             )
+            card.addFull(head, 6f)
+            card.addFull(ui.labelValue("Transporte", WhatsAppBridge.modeLabel(activity)), 2f)
+            val numero = WhatsAppBridge.connectionNumber(activity).trim()
+            card.addFull(
+                ui.labelValue(
+                    "Numero do dono",
+                    if (numero.isBlank()) "defina em Avancado" else numero
+                ),
+                2f
+            )
+            if (WhatsAppBridge.needsNotificationAccess(activity)) {
+                card.addFull(
+                    ui.caption(
+                        "Falta liberar o Acesso a notificacoes. E por ele que o mini " +
+                            "Mauricio ve a mensagem e responde no seu chat; sem isso o " +
+                            "WhatsApp abre, mas o mauxSI nao recebe nada."
+                    ),
+                    8f
+                )
+                card.addFull(
+                    ui.ghostButton("Permitir acesso as notificacoes") {
+                        WhatsAppBridge.openNotificationSettings(activity)
+                    },
+                    4f
+                )
+            }
             card.addFull(
                 ui.dangerButton("Desconectar") {
                     WhatsAppBridge.disconnect(activity)
@@ -691,16 +759,17 @@ class ExtensionsTabView(
             )
         } else {
             card.addFull(
-                ui.caption("Converse com o mini Mauricio no seu WhatsApp. O botao abre o WhatsApp e volta com o conector ligado; nada e enviado a outra pessoa sem a sua aprovacao."),
+                ui.caption(
+                    "Um toque: o mauxSI liga o conector, abre o WhatsApp e, quando voce " +
+                        "volta, mostra Conectado com o seu numero. So o seu chat responde " +
+                        "direto; terceiros viram rascunho para voce aprovar. O Acesso a " +
+                        "notificacoes, quando o Android pedir, e o que deixa o mini " +
+                        "Mauricio ver e responder - o app explica esse passo depois."
+                ),
                 3f
             )
             card.addFull(
-                ui.primaryButton("Conectar WhatsApp") {
-                    val abriu = WhatsAppBridge.connect(activity)
-                    if (!abriu) callbacks.toast("WhatsApp nao encontrado neste aparelho.")
-                    callbacks.log("WhatsApp: conexao iniciada")
-                    callbacks.refresh()
-                },
+                ui.primaryButton("Conectar WhatsApp") { askOwnerThenConnect() },
                 10f
             )
         }
@@ -741,7 +810,7 @@ class ExtensionsTabView(
                 when (WhatsAppBridge.mode(activity)) {
                     WhatsAppBridge.MODE_CLOUD -> "Cloud API oficial da Meta: o webhook recebe mensagens e reacoes, e o envio usa a Graph API. Precisa de tunel HTTPS para a porta 8767."
                     WhatsAppBridge.MODE_BRIDGE -> "Ponte Baileys no PC: pareia pelo QR code e conversa pelo protocolo do WhatsApp Web. A ponte roda em 127.0.0.1 (ou via USB) e usa um token."
-                    else -> "Modo de compatibilidade: le a notificacao e responde pelo botao Responder. A Meta nao garante o formato das notificacoes."
+                    else -> "Notificacoes do Android: o sistema entrega a notificacao do WhatsApp e o mauxSI responde pelo botao Responder. E por isso que este transporte pede o Acesso a notificacoes; sem ele nada e lido nem respondido."
                 }
             ),
             4f
@@ -769,12 +838,6 @@ class ExtensionsTabView(
                 }
                 if (!on) WhatsAppWebhookServer.stop()
                 callbacks.log("WhatsApp: " + (if (on) "ligado" else "desligado"))
-                if (on && WhatsAppBridge.mode(activity) == WhatsAppBridge.MODE_NOTIFICATIONS &&
-                    !WhatsAppBridge.hasNotificationAccess(activity)
-                ) {
-                    callbacks.toast("Conceda Acesso a notificacoes para o mauxSI.")
-                    WhatsAppBridge.openNotificationSettings(activity)
-                }
                 callbacks.refresh()
             },
             8f

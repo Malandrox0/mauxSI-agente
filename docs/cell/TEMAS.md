@@ -31,9 +31,13 @@ era o que o Mauricio pediu. O app que estava em **Alto contraste**
 amarelo, por isso ficava esquisito. Depois de atualizar, escolher
 **Nano** em Mais → Temas.
 
-A esfera (`NanoOrbView.kt`) usa as cores do tema: brilho, aneis,
-particulas e eletrons seguem `colorA`/`colorB`. Trocar o tema troca
-a cor da esfera.
+A esfera (`NanoOrbView.kt`) e um **gradiente colorido animado**: verde
+`#00E676` → agua → ciano → azul `#2196FF` → violeta → rosa, girando
+devagar (o gradiente se move, nao e duas cores chapadas). O tema Nano e
+o padrao, entao a esfera ja aparece certa sem o usuario trocar nada;
+trocar de tema nao apaga o gradiente da esfera. Na versao 1.18 os
+recursos nativos (cursor, ripple, barra de status) tambem usam o verde +
+azul do Nano, sem amarelo/ciano.
 
 ## Formato
 

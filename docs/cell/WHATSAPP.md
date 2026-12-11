@@ -8,12 +8,19 @@ outras conversas e nao depende de aplicativo de terceiros.
 
 ---
 
-## 0. Tela do conector (v1.16)
+## 0. Tela do conector (v1.17)
 
 A ficha em **Extensoes > Conectores > WhatsApp** comeca com um botao so:
-**Conectar WhatsApp**. Ele liga o conector, pede o Acesso a notificacoes
-quando falta e abre o WhatsApp; ao voltar, o cartao mostra **Conectado**,
-o numero do dono e **Desconectar**.
+**Conectar WhatsApp**. No primeiro uso ele pergunta o seu numero (o dono) e
+depois abre o WhatsApp de verdade; ao voltar, o cartao mostra **Conectado**,
+o **transporte** usado, o **numero do dono** e **Desconectar**.
+
+O Acesso a notificacoes nao e pedido no meio da conexao: o WhatsApp abre
+primeiro. Se o transporte por notificacoes ainda nao tiver o acesso, o
+cartao explica em portugues simples para que ele serve ("e por ele que o
+mini Mauricio ve a mensagem e responde") e oferece o botao **Permitir
+acesso as notificacoes**. Sem o acesso o WhatsApp abre, mas o mauxSI nao
+recebe nada.
 
 Transporte, dono/regras, Cloud API, ponte Baileys, testar conector, foto e
 rascunhos ficam em **Avancado**, fechado por padrao. Quem nunca mexeu em
@@ -187,18 +194,22 @@ de perfil animada, entao o usuario a define manualmente.
 
 ## 10. Teste no celular
 
-1. Instale a versao 1.16 ou mais nova.
+1. Instale a versao 1.17 ou mais nova.
 2. Abra **Extensoes > Conectores > WhatsApp (mauxSI)**.
-3. Toque em **Conectar WhatsApp**: autorize o Acesso a notificacoes quando
-   o Android pedir e volte; o WhatsApp abre e, ao retornar, o cartao mostra
-   **Conectado** e o numero do dono.
-4. Toque em **Desconectar** e confirme que o cartao volta ao botao unico.
-5. Abra **Avancado** e confira transporte, dono/regras, Cloud API, ponte,
+3. Toque em **Conectar WhatsApp**: informe seu numero quando o app perguntar
+   (ou pule) e confirme que o **WhatsApp abre de verdade**, nao a tela de
+   Ajustes. Ao voltar, o cartao mostra **Conectado**, o transporte, o numero
+   do dono e **Desconectar**.
+4. Se o transporte por notificacoes ainda nao tiver o acesso, leia a
+   explicacao no cartao e toque em **Permitir acesso as notificacoes**.
+   Sem esse passo o WhatsApp abre, mas o mauxSI nao recebe mensagem.
+5. Toque em **Desconectar** e confirme que o cartao volta ao botao unico.
+6. Abra **Avancado** e confira transporte, dono/regras, Cloud API, ponte,
    testar, foto e rascunhos (fechado por padrao).
-6. **Notificacoes:** mande `mauxsi /status` para o seu proprio chat.
-7. **Cloud API:** salve os quatro valores, inicie o webhook, suba o tunel e
+7. **Notificacoes:** mande `mauxsi /status` para o seu proprio chat.
+8. **Cloud API:** salve os quatro valores, inicie o webhook, suba o tunel e
    mande `mauxsi /status`. Confira a resposta e o `/health` local.
-8. **Ponte Baileys:** rode a ponte no PC, leia o QR, copie o token, salve e
+9. **Ponte Baileys:** rode a ponte no PC, leia o QR, copie o token, salve e
    mande `mauxsi /status` pelo WhatsApp.
 9. Mande `mauxsi /listar /storage/emulated/0/Download` com o nucleo ligado.
 10. Peca uma escrita (`mauxsi crie um arquivo teste.txt`) e confirme que o

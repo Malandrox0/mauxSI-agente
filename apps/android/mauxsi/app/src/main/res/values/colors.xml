@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="primary">#FF6C5CE7</color>
-    <color name="accent">#FF00E5C0</color>
+    <!-- Tema Nano (padrao): verde #00E676 com azul #2196FF. -->
+    <color name="primary">#FF00E676</color>
+    <color name="accent">#FF2196FF</color>
     <color name="on_primary">#FFFFFFFF</color>
-    <color name="bg">#FF070B14</color>
-    <color name="surface">#FF111827</color>
-    <color name="stop">#FFFF5C7A</color>
-    <color name="ic_launcher_background">#FF6C5CE7</color>
+    <color name="bg">#FF04050E</color>
+    <color name="surface">#FF0A1024</color>
+    <color name="stop">#FFFF4D6D</color>
+    <color name="ic_launcher_background">#FF04050E</color>
 </resources>

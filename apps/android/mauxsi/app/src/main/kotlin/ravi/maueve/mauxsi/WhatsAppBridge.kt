@@ -177,28 +177,15 @@ object WhatsAppBridge {
     // ------------------------------------------------------------------
 
     @Volatile private var resumeRefresh = false
-    @Volatile private var autoOpenWhatsApp = false
 
     private fun requestResumeRefresh() {
         resumeRefresh = true
     }
 
-    /**
-     * A MainActivity chama no onResume. Se o usuario saiu para autorizar o
-     * acesso, ao voltar o WhatsApp abre uma vez; depois disso o cartao so
-     * mostra "Conectado".
-     */
-    fun consumeResumeRefresh(context: Context): Boolean {
+    /** A MainActivity chama no onResume para redesenhar o cartao do conector. */
+    fun consumeResumeRefresh(): Boolean {
         val pendente = resumeRefresh
         resumeRefresh = false
-        if (pendente && autoOpenWhatsApp) {
-            autoOpenWhatsApp = false
-            if (isEnabled(context) && mode(context) == MODE_NOTIFICATIONS &&
-                hasNotificationAccess(context)
-            ) {
-                openWhatsApp(context)
-            }
-        }
         return pendente
     }
 
@@ -244,36 +231,33 @@ object WhatsAppBridge {
     }
 
     /**
-     * Um toque: liga o conector, pede o acesso a notificacoes quando falta e
-     * abre o WhatsApp. O transporte simples (notificacoes) e o padrao; quem
-     * configurou Cloud/Ponte no Avancado continua no transporte escolhido.
+     * Um toque: liga o conector e abre o WhatsApp de verdade. O Acesso a
+     * notificacoes NAO e pedido aqui: ele e um passo do transporte por
+     * notificacoes, explicado no cartao depois que o usuario volta.
+     * Quem configurou Cloud/Ponte no Avancado continua no transporte escolhido.
      */
     fun connect(context: Context): Boolean {
         if (mode(context) != MODE_NOTIFICATIONS && !transportReady(context)) {
             setMode(context, MODE_NOTIFICATIONS)
         }
-        if (mode(context) == MODE_NOTIFICATIONS && !hasWhatsApp(context)) {
-            return false
-        }
+        if (!hasWhatsApp(context)) return false
         setEnabled(context, true)
         requestResumeRefresh()
-        return when (mode(context)) {
-            MODE_CLOUD -> {
-                WhatsAppWebhookServer.ensureStarted(context)
-                true
-            }
-            MODE_BRIDGE -> true
-            else -> {
-                if (!hasNotificationAccess(context)) {
-                    autoOpenWhatsApp = true
-                    openNotificationSettings(context)
-                    true
-                } else {
-                    openWhatsApp(context)
-                }
-            }
+        if (mode(context) == MODE_CLOUD) {
+            WhatsAppWebhookServer.ensureStarted(context)
+            return true
         }
+        return openWhatsApp(context)
     }
+
+    /**
+     * O transporte ativo exige o Acesso a notificacoes e ele ainda nao foi
+     * concedido. Serve para a tela explicar o passo em vez de abrir Ajustes
+     * no meio da conexao.
+     */
+    fun needsNotificationAccess(context: Context): Boolean =
+        isEnabled(context) && mode(context) == MODE_NOTIFICATIONS &&
+            !hasNotificationAccess(context)
 
     fun disconnect(context: Context) {
         setEnabled(context, false)
@@ -283,9 +267,9 @@ object WhatsAppBridge {
     fun connectionNumber(context: Context): String = owner(context).trim()
 
     fun modeLabel(context: Context): String = when (mode(context)) {
-        MODE_CLOUD -> "Cloud API"
-        MODE_BRIDGE -> "Ponte Baileys"
-        else -> "Notificacoes"
+        MODE_CLOUD -> "Cloud API oficial (Meta)"
+        MODE_BRIDGE -> "Ponte Baileys (PC)"
+        else -> "Notificacoes do Android"
     }
 
     fun statusLine(context: Context): String {
