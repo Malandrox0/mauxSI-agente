@@ -37,6 +37,7 @@ import android.widget.LinearLayout
 import android.widget.RadioButton
 import android.widget.RadioGroup
 import android.widget.ScrollView
+import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
 import org.json.JSONArray
@@ -4604,6 +4605,7 @@ que voce sabe fazer, liste no maximo 5 capacidades reais com um exemplo curto.
         column.addView(modelsCard)
 
         column.addView(buildThemeCard())
+        column.addView(buildEsferaCard())
         column.addView(buildProviderCard())
         column.addView(buildMcpServerCard())
         column.addView(buildConnectorCard())
@@ -4611,6 +4613,96 @@ que voce sabe fazer, liste no maximo 5 capacidades reais com um exemplo curto.
         column.addView(buildVoiceCard())
         column.addView(buildAboutCard())
         return scroll
+    }
+
+
+    /**
+     * Ajustes > Esfera: modelo, paleta e ajustes da esfera de fumaca neon.
+     * O padrao e a configuracao aprovada pelo Mauricio no estudio; todas as
+     * outras opcoes do estudio ficam aqui. Trocar muda a esfera na hora.
+     */
+    private fun buildEsferaCard(): View {
+        val store = EsferaStore(this)
+        var preset = store.atual()
+        val card = ui.card(16f)
+        card.addFull(ui.section("Esfera"))
+        card.addFull(
+            ui.caption("Fumaca neon animada. Padrao: Fumaca + aneis, Natureza, velocidade 42%, tamanho 71%, brilho 20%, cintilancia 300%, fumaca 57%."),
+            3f
+        )
+        fun aplicar(novo: EsferaPreset) {
+            preset = novo
+            store.salvar(novo)
+            orbHome?.setPreset(novo)
+            orbChat?.setPreset(novo)
+            orbTask?.setPreset(novo)
+        }
+        fun chips(titulo: String, opcoes: List<String>, atual: () -> String, escolher: (String) -> Unit) {
+            card.addFull(ui.caption(titulo), 8f)
+            var i = 0
+            while (i < opcoes.size) {
+                val row = LinearLayout(this)
+                row.orientation = LinearLayout.HORIZONTAL
+                for (j in 0..1) {
+                    if (i + j < opcoes.size) {
+                        val nome = opcoes[i + j]
+                        val chip = ui.chip(nome, nome == atual()) {
+                            escolher(nome)
+                            refreshTab()
+                        }
+                        val params = LinearLayout.LayoutParams(
+                            0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
+                        )
+                        if (j == 1) params.marginStart = ui.dp(6)
+                        row.addView(chip, params)
+                    } else {
+                        row.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+                    }
+                }
+                card.addFull(row, 6f)
+                i += 2
+            }
+        }
+        chips("Modelo", EsferaPreset.MODELOS, { preset.modelo }) {
+            aplicar(preset.copy(modelo = it))
+        }
+        chips("Cores", PALETAS.keys.toList(), { preset.paleta }) {
+            aplicar(preset.copy(paleta = it))
+        }
+        fun ajuste(
+            titulo: String, valor: Float, min: Float, max: Float,
+            mudar: (Float) -> EsferaPreset
+        ) {
+            val rotulo = ui.caption(titulo + ": " + (valor * 100).toInt() + "%")
+            card.addFull(rotulo, 8f)
+            val seek = SeekBar(this)
+            seek.max = ((max - min) * 100).toInt()
+            seek.progress = ((valor - min) * 100).toInt()
+            seek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(bar: SeekBar?, progresso: Int, doUsuario: Boolean) {
+                    if (!doUsuario) return
+                    val novo = min + progresso / 100f
+                    rotulo.text = titulo + ": " + (novo * 100).toInt() + "%"
+                    aplicar(mudar(novo))
+                }
+                override fun onStartTrackingTouch(bar: SeekBar?) {}
+                override fun onStopTrackingTouch(bar: SeekBar?) {}
+            })
+            card.addFull(seek, 2f)
+        }
+        ajuste("Velocidade", preset.velocidade, 0f, 2f) { preset.copy(velocidade = it) }
+        ajuste("Tamanho", preset.tamanho, 0.4f, 1.2f) { preset.copy(tamanho = it) }
+        ajuste("Brilho", preset.brilho, 0.2f, 2f) { preset.copy(brilho = it) }
+        ajuste("Cintilancia", preset.cintilancia, 0f, 3f) { preset.copy(cintilancia = it) }
+        ajuste("Fumaca", preset.fumaca, 0.2f, 3f) { preset.copy(fumaca = it) }
+        card.addFull(
+            ui.ghostButton("Voltar ao padrao aprovado") {
+                aplicar(store.voltarAoPadrao())
+                refreshTab()
+            },
+            10f
+        )
+        return card
     }
 
     private fun buildThemeCard(): View {

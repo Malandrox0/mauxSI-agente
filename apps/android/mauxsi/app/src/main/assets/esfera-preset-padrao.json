@@ -1,0 +1,16 @@
+{
+  "nome": "Esfera Nano",
+  "versao": 1,
+  "modelo": "Fumaça + anéis",
+  "paleta": "Natureza",
+  "cores": ["#C0CA33", "#7CB342", "#26A69A", "#FDD835", "#8BC34A"],
+  "matiz": 65,
+  "estado": "Parada",
+  "velocidade": 0.42,
+  "tamanho": 0.71,
+  "brilho": 0.2,
+  "cintilancia": 3.0,
+  "fumaca": 0.57,
+  "fundo": "#04050E",
+  "autor": "Maurício da Silva"
+}
